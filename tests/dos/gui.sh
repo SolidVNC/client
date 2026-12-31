@@ -199,6 +199,7 @@ band_visible() {
   screen now.png
   [ "$(part_of '#D1E3FF')" -gt 5 ]
 }
+band_hidden() { ! band_visible; }
 
 # Tell if the remote program got a text.
 #
@@ -254,6 +255,8 @@ check "the program keeps the address" grep -q "$address" "$(settings_file recent
 check "the connection manager opens" start svncmgr.exe manager
 type_text studio
 user key Return
+# The manager is white too, thus wait until it is not on the screen.
+eventually band_hidden
 check "a search and the Return key connect" dialog manager-sign-in
 type_text secret
 user key Return
