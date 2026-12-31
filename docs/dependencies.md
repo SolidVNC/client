@@ -1,0 +1,32 @@
+# Dependencies
+
+`cmake/dependencies.cmake` and `cmake/mfc.cmake` give the exact commit of
+each dependency.
+
+| Name | License | Used in |
+| --- | --- | --- |
+| [SolidVNC core](https://github.com/solidvnc/core) | The same as this project | All programs |
+| [clang-retro MFC](https://github.com/clang-retro/mfc) | Apache-2.0 with LLVM exception | `solidvnc` |
+| [doctest](https://github.com/doctest/doctest) | MIT | The tests only |
+
+The core has more dependencies. Refer to its
+[list](https://github.com/solidvnc/core/blob/main/docs/dependencies.md).
+A release of the client must show the license notices of Mbed TLS and of the
+word list.
+
+`cmake/clang-retro.cmake` is a copy from the
+[clang-retro CMake template](https://github.com/clang-retro/cmake-template).
+It is in the public domain (The Unlicense).
+
+A dependency must permit use in the AGPL version and in the commercial
+version. Thus GPL and AGPL libraries from other projects are not possible.
+
+## Changes to MFC
+
+CMake applies the files in `patches` to MFC:
+
+| Patch | Function |
+| --- | --- |
+| `0001-window-focus.patch` | Prevents a failure when X11 refuses the focus. Tells a window on Linux and macOS when a different program becomes active. |
+
+Remove a patch when MFC contains the change.
