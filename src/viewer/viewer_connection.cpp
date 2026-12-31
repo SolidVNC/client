@@ -50,6 +50,16 @@ void sendInput(Session& session, const Input& input) {
     std::visit(Sender{session}, input);
 }
 
+/**
+ * Tell if an event replaces an earlier one of the same type.
+ * @param item  The event.
+ */
+bool onlyLastCounts(const Event& item) {
+    return std::holds_alternative<event::NameChanged>(item) || std::holds_alternative<event::SizeChanged>(item) ||
+           std::holds_alternative<event::CursorChanged>(item) ||
+           std::holds_alternative<event::ClipboardChanged>(item) || std::holds_alternative<event::Bell>(item);
+}
+
 /** The number of damaged areas from which the picture draws its full size. */
 constexpr std::size_t kMaxDamage = 512;
 
@@ -332,6 +342,11 @@ private:
     void post(Event item) {
         {
             const std::scoped_lock lock(mutex_);
+            // A server can send these again and again. Only the last one is
+            // important, thus do not let the list grow.
+            if (onlyLastCounts(item)) {
+                std::erase_if(events_, [&](const Event& old) { return old.index() == item.index(); });
+            }
             events_.push_back(std::move(item));
         }
         wake();

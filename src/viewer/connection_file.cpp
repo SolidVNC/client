@@ -42,6 +42,14 @@ SavedConnection parseConnection(std::string_view text, const ViewerOptions& defa
     return result;
 }
 
+SavedConnection openConnectionFile(const std::string& path, const ViewerOptions& defaults) {
+    const auto text = readFile(path);
+    if (!text) throw OptionError("Cannot read the file " + path + ".");
+    SavedConnection connection = parseConnection(*text, defaults);
+    connection.options.require256Bit |= defaults.require256Bit;
+    return connection;
+}
+
 std::string formatConnection(const SavedConnection& connection, const ViewerOptions* omit) {
     std::string text;
     const auto add = [&text](std::string_view name, std::string_view value) {

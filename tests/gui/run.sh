@@ -112,6 +112,9 @@ eventually() {
 # Operate the local mouse and keyboard. The parameters are those of xdotool.
 user() { DISPLAY=$local_display xdotool "$@"; }
 
+# Tell that a command, which the parameters give, has no success.
+not() { ! "$@"; }
+
 # Find a visible window by a part of its title.
 window() { user search --onlyvisible --name "$1" >/dev/null; }
 
@@ -287,11 +290,28 @@ test_viewer() {
   check "the server gets F10" eventually received xev.txt 'keysym 0x[0-9a-f]+, F10\)'
   user click 4
   check "the server gets the mouse wheel" eventually received xev.txt 'button 4'
+
+  menu v
+  check "the title shows the view-only mode" eventually window 'view only'
+  settle
+  user key --delay 60 F2
+  user click 3
+  # The next key comes to the server after the others, thus no wait is necessary.
+  menu v
+  check "the view-only mode stops" eventually no_window 'view only'
+  settle
+  user key --delay 60 F3
+  check "the server gets keys again" eventually received xev.txt 'keysym 0x[0-9a-f]+, F3\)'
+  check "view-only sends no keys" not received xev.txt 'keysym 0x[0-9a-f]+, F2\)'
+  check "view-only sends no clicks" not received xev.txt 'button 3'
 }
 
 test_sizes() {
   DISPLAY=$remote_display vncconfig -nowin >/dev/null 2>&1 &
+  printf 'an old secret' | DISPLAY=$local_display xclip -selection clipboard
   connect
+  settle
+  check "text from before the connection stays here" not clipboard_is "$remote_display" 'an old secret'
   printf 'from the server' | DISPLAY=$remote_display xclip -selection clipboard
   check "text comes from the server" eventually clipboard_is "$local_display" 'from the server'
   # The viewer examines the clipboard when its window becomes active.

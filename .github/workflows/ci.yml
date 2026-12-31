@@ -7,6 +7,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -53,7 +54,7 @@ jobs:
               elif grep -qE '^(src|tests)/cli/' <<<"$files"; then
                 tests='console'
               fi
-              if grep -qE '^(src|tests)/gui/' <<<"$files"; then gui=true; fi
+              if grep -qE '^((src|tests)/(gui|dos)|packaging)/' <<<"$files"; then gui=true; fi
             fi
           fi
           { echo "tests=$tests"; echo "gui=$gui"; echo "all=$all"; } | tee -a "$GITHUB_OUTPUT"
@@ -171,6 +172,7 @@ jobs:
       - name: Collect the programs
         run: |
           mkdir programs
+          cp build/third-party.txt programs/
           cp build/solidvnc-cli* build/src/gui/solidvnc{,-manager}{,.exe} \
             build/tests/test_viewer* build/tests/test_console* programs/ 2>/dev/null || true
           ls -l programs
@@ -284,6 +286,143 @@ jobs:
             build/src/gui/*.exe
           retention-days: 7
 
+  # The packages for Linux. Debian 12 has an old C library, thus the programs
+  # also start on other systems that are not new.
+  package-linux:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: x86_64, os: ubuntu-24.04 }
+          - { name: aarch64, os: ubuntu-24.04-arm }
+    name: package (Linux ${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    container: debian:12
+    env:
+      CC: clang-16
+      CXX: clang++-16
+    steps:
+      - name: Install the tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends sudo git ca-certificates clang-16 llvm-16 \
+            make cmake python3 file rpm libx11-dev
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: package-${{ matrix.name }}
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+          cmake --build build
+          cd build
+          cpack
+          mkdir ../packages
+          mv solidvnc[-_]*.deb solidvnc-*.rpm solidvnc-*.tar.gz ../packages
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux-${{ matrix.name }}
+          path: packages
+          retention-days: 7
+
+  # Install each package on other systems. The container has no tools that
+  # can hide a dependency that the package does not name.
+  package-linux-test:
+    needs: package-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: 'ubuntu:22.04', kind: deb }
+          - { system: 'debian:stable', kind: deb }
+          - { system: 'fedora:latest', kind: rpm }
+          - { system: 'opensuse/tumbleweed', kind: rpm }
+    name: install (${{ matrix.system }})
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.system }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-linux-x86_64
+          path: packages
+      - run: sh tests/packaging/linux.sh packages/*.${{ matrix.kind }}
+
+  # One installer for all versions of Windows.
+  package-windows:
+    needs: retro
+    name: package (Windows)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: retro-win*
+          path: programs
+      - name: Make the installer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nsis
+          for file in programs/retro-*; do mv "$file" "programs/${file#programs/retro-}"; done
+          cp programs/win7-x64/third-party.txt programs/
+          packaging/windows/build.sh programs "packages/SolidVNC-$(packaging/version.sh)-Setup.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: packages
+          retention-days: 7
+
+  package-windows-test:
+    needs: package-windows
+    name: install (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-windows
+          path: packages
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -q pillow
+      - shell: pwsh
+        run: tests/packaging/windows.ps1 (Get-Item packages/*-Setup.exe)
+
+  # The disk image for macOS. Only macOS has the tools to make it.
+  package-macos:
+    needs: retro
+    name: package (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: retro-macos*
+          path: programs
+      - name: Make the disk image
+        run: |
+          for file in programs/retro-*; do mv "$file" "programs/${file#programs/retro-}"; done
+          cp programs/macos11-arm64/third-party.txt programs/
+          packaging/macos/build.sh programs "packages/SolidVNC-$(packaging/version.sh).dmg"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-macos
+          path: packages
+          retention-days: 7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Test the disk image
+        run: |
+          python -m pip install -q pillow
+          tests/packaging/macos.sh packages/*.dmg
+
   # The compilers of the systems. They build all but the windows.
   native:
     needs: changes
@@ -308,7 +447,41 @@ jobs:
   # One result for the branch rules. A job that did not run is not a failure.
   result:
     if: always()
-    needs: [changes, unit, linux, retro, retro-test, dos, native]
+    needs: [changes, unit, linux, retro, retro-test, dos, native, package-linux, package-linux-test,
+      package-windows, package-windows-test, package-macos]
     runs-on: ubuntu-24.04
     steps:
-      - run: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      # Permit only the known good results. A job that got no computer has a
+      # result that is not "failure" and not "cancelled".
+      - run: jq --exit-status 'map_values(.result) | ., all(. == "success" or . == "skipped")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+
+  # A tag makes a draft release. A person examines it, and then publishes it.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: result
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: packages
+      - name: Compare the tag with the version
+        run: test "$GITHUB_REF_NAME" = "v$(packaging/version.sh)"
+      - name: Write the checksums
+        run: cd packages && sha256sum * | tee SHA256SUMS
+      # This shows that GitHub made the files from this source.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: packages/*
+      - name: Make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes packages/*

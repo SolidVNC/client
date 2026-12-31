@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=SolidVNC
+GenericName=Remote Desktop Viewer
+Comment=See and control your saved computers
+Exec=solidvnc-manager
+Icon=solidvnc
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=vnc;remote;desktop;

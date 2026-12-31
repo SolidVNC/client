@@ -31,9 +31,24 @@ std::vector<std::string> programArguments() {
     return result;
 }
 
+/**
+ * Do not load libraries from the current directory. When the user opens a
+ * connection file, that is the directory of the file, for example Downloads.
+ */
+void protectLibraries() {
+#ifdef _WIN32
+    using SetDirectory = BOOL(WINAPI*)(LPCSTR);
+    // Windows XP is the first version that has the function.
+    const auto function = reinterpret_cast<SetDirectory>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandle(_T("kernel32.dll")), "SetDllDirectoryA")));
+    if (function != nullptr) function("");
+#endif
+}
+
 }  // namespace
 
 BOOL ViewerApp::InitInstance() {
+    protectLibraries();
     CWinApp::InitInstance();
     INITCOMMONCONTROLSEX controls{sizeof controls, ICC_WIN95_CLASSES};
     InitCommonControlsEx(&controls);

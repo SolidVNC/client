@@ -42,6 +42,9 @@ solidvnc --full-screen --scaling fit office-pc:1
 An option on the command line has priority over a connection file. A
 connection file or a saved computer has priority over the settings file.
 
+There is one exception. A connection file cannot switch off
+`require-256-bit`, because a stranger can send you such a file.
+
 ## Connection files
 
 The name of a connection file ends with `.solidvnc`. The file is UTF-8 text:

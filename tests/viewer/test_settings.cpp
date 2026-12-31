@@ -148,6 +148,17 @@ TEST_CASE("The command line wins over the file, and the file over the saved sett
     CHECK(connection.options.scaling == ScaleMode::Resize);
 }
 
+TEST_CASE("A connection file cannot make the encryption weaker") {
+    const TemporaryFile file("test.solidvnc");
+    writeFile(file.path, "address = pc\nrequire-256-bit = no\n");
+    ViewerOptions saved;
+    CHECK_FALSE(parse({file.path}, saved).options.require256Bit);
+    saved.require256Bit = true;
+    CHECK(parse({file.path}, saved).options.require256Bit);
+    // The user can, on the command line.
+    CHECK_FALSE(parse({file.path, "--require-256-bit=no"}, saved).options.require256Bit);
+}
+
 TEST_CASE("The command line refuses wrong arguments") {
     for (const std::vector<std::string>& arguments : std::vector<std::vector<std::string>>{
              {"--no-such-option"}, {"--scaling"}, {"--scaling=big"}, {"pc1", "pc2"}, {"none.solidvnc"}}) {
@@ -177,6 +188,12 @@ TEST_CASE("ServerTrust asks only when it is necessary") {
     CHECK(again.examine(server, &second) == TrustQuestion::Changed);
     CHECK(again.examine(server, nullptr) == TrustQuestion::Missing);
     CHECK(again.examine({"office-pc", 5902}, &first) == TrustQuestion::New);
+
+    // Two windows can be open at the same time. Keep the computers of both.
+    ServerTrust other(file.path);
+    trust.accept({"pc1", 5900}, first);
+    other.accept({"pc2", 5900}, second);
+    CHECK_FALSE(ServerTrust(file.path).examine({"pc1", 5900}, &first));
 
     writeFile(file.path, "damaged");
     CHECK_THROWS_WITH_AS(ServerTrust(file.path), doctest::Contains("test-servers.txt"), std::runtime_error);
