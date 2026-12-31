@@ -49,6 +49,7 @@ protected:
     afx_msg void OnUpdateFullScreen(CCmdUI* item);
     afx_msg void OnUpdateScaling(CCmdUI* item);
     afx_msg void OnUpdateViewOnly(CCmdUI* item);
+    afx_msg void OnUpdateSendKeys(CCmdUI* item);
     DECLARE_MESSAGE_MAP()
 
 private:

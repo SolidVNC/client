@@ -32,16 +32,18 @@ Windows 11, macOS and Linux.
 
 This is early work, and there is no release. You can connect, see the
 screen, use the keyboard, the mouse and the clipboard, and save your
-computers. Installers come next.
+computers. The installers are ready for the first release.
 
 Some VNC servers have no encryption. Use them only on a network that you
 trust.
 
 ## More information
 
+- [How to install it](docs/installing.md)
 - [How to use the windows](docs/windows.md)
 - [How to use the settings and the connection files](docs/files.md)
 - [How to build it](docs/building.md)
+- [How to make the packages](docs/packaging.md)
 - [How it works](docs/architecture.md)
 - [How we test it](docs/testing.md)
 - [How fast it is](docs/benchmarks.md)

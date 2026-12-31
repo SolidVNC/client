@@ -1,0 +1,80 @@
+# Make the packages
+
+CI makes all packages, installs each one, and operates the installed
+programs. `CMakeLists.txt` is the only place for the version number.
+
+| Package | Made with | On |
+| --- | --- | --- |
+| `.deb`, `.rpm`, `.tar.gz` | `cmake/packaging.cmake` and CPack | Linux |
+| Windows installer | `packaging/windows/build.sh` and NSIS | Linux |
+| macOS disk image | `packaging/macos/build.sh` | macOS |
+
+Each package has the license, and the file `third-party.txt`.
+`cmake/notices.cmake` makes that file from the licenses of the dependencies.
+
+## Linux
+
+```sh
+cd build
+cpack
+```
+
+CI builds these packages on Debian 12. A program needs the C library of its
+build system or a later one, thus do not use a new system for a release.
+
+## Windows
+
+The installer contains the `win95`, `winxp` and `win7-x64` builds. Put the
+programs in one directory:
+
+```
+programs/third-party.txt
+programs/win95/solidvnc.exe, solidvnc-manager.exe, solidvnc-cli.exe
+programs/winxp/...
+programs/win7-x64/...
+```
+
+```sh
+sudo apt-get install nsis
+packaging/windows/build.sh programs SolidVNC-Setup.exe
+```
+
+| System | Build |
+| --- | --- |
+| Windows 95, 98, ME and NT 4 | `win95` |
+| Windows 2000, XP and Vista, and all 32-bit versions | `winxp` |
+| 64-bit Windows 7 and later | `win7-x64` |
+| Windows 10 on an ARM processor | `winxp` |
+
+The installer itself is an ANSI program, because a Unicode installer does
+not start on Windows 95.
+
+## macOS
+
+The directory `programs` has `macos11-arm64`, `macos11-x86_64` and
+`third-party.txt`:
+
+```sh
+packaging/macos/build.sh programs SolidVNC.dmg
+```
+
+## Sign the packages
+
+The scripts sign the files when these variables have a value. Without a
+certificate, Windows and macOS show a warning about the download.
+
+| Variable | System | Value |
+| --- | --- | --- |
+| `SIGN_COMMAND` | Windows | A command that signs the file at the end of its command line |
+| `SIGN_IDENTITY` | macOS | The name of the Developer ID certificate in the keychain |
+| `NOTARY_PROFILE` | macOS | The keychain profile for `notarytool` |
+
+Never put a key or a password in this repository. CI must get them from the
+secrets of a protected environment.
+
+## Make a release
+
+1. Set the version in `CMakeLists.txt`, and merge the change.
+2. Add the tag `v` and the version to that commit, for example `v0.1.0`.
+3. CI makes a draft release with the packages and `SHA256SUMS`.
+4. Examine the draft on GitHub, and publish it.

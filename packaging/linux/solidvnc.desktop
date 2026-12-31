@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=SolidVNC Quick Launcher
+GenericName=Remote Desktop Viewer
+Comment=Type the name of a computer and connect
+Exec=solidvnc %f
+Icon=solidvnc
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=vnc;remote;desktop;
+MimeType=application/x-solidvnc;
