@@ -12,7 +12,6 @@ connection from the list of saved computers.
 Usage: python smoke.py PROGRAM SCREENSHOT.png
 """
 import ctypes
-import ctypes.wintypes
 import os
 import signal
 import socket
@@ -143,13 +142,13 @@ class WindowsDesktop(Desktop):
         user32.SetProcessDPIAware()
         window = user32.FindWindowW(None, title)
         assert window, f"There is no window with the title {title}."
-        # Click the title bar, as a user does. A push of the Alt key would open
-        # the menu of the window, and the menu would then take the next key.
-        topmost, no_move_or_size = ctypes.c_void_p(-1), 0x0003
-        user32.SetWindowPos(ctypes.c_void_p(window), topmost, 0, 0, 0, 0, no_move_or_size)
-        area = ctypes.wintypes.RECT()
-        user32.GetWindowRect(ctypes.c_void_p(window), ctypes.byref(area))
-        self.click((area.left + area.right) // 2, area.top + 12)
+        # Windows does not let a different program move the keyboard. Thus put
+        # the window above all others (-1), then click its title bar. Do not use
+        # the Alt key, because it opens the menu of the window.
+        user32.SetWindowPos(ctypes.c_void_p(window), ctypes.c_void_p(-1), 0, 0, 0, 0, 0x0003)
+        place = (ctypes.c_long * 4)()
+        user32.GetWindowRect(ctypes.c_void_p(window), place)
+        self.click((place[0] + place[2]) // 2, place[1] + 12)
 
     def click(self, x, y):
         user32 = ctypes.windll.user32
@@ -188,12 +187,17 @@ class MacDesktop(Desktop):
         self.graphics.CGDisplayPixelsWide.restype = ctypes.c_size_t
 
     def prepare(self, process, title):
-        # The connection manager starts one more process for the viewer.
-        children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
-        number = (children.stdout.split() or [process.pid])[-1]
-        script = ('tell application "System Events" to set frontmost of '
-                  f"(first process whose unix id is {number}) to true")
-        subprocess.run(["osascript", "-e", script], timeout=30, check=False)
+        def bring_to_front():
+            """Tell if System Events put the program at the front."""
+            # The connection manager starts one more process for the viewer.
+            children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
+            number = (children.stdout.split() or [process.pid])[-1]
+            script = ('tell application "System Events" to set frontmost of '
+                      f"(first process whose unix id is {number}) to true")
+            return subprocess.run(["osascript", "-e", script], timeout=30, check=False).returncode == 0
+
+        # The window can be on the screen before System Events knows the program.
+        assert eventually(bring_to_front), "macOS does not know the program."
 
     def scale(self, picture):
         display = self.graphics.CGMainDisplayID()
