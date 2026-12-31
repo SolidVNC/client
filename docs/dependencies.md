@@ -27,7 +27,7 @@ CMake applies the files in `patches` to MFC:
 
 | Patch | Function |
 | --- | --- |
-| `0001-window-focus.patch` | Prevents a failure when X11 refuses the focus. Tells a window on Linux and macOS when a different program becomes active. |
-| `0002-message-box-scale.patch` | Makes the buttons of a message box larger on a high-resolution screen. |
+| `0001-window-focus-and-keys.patch` | Prevents a failure when X11 refuses the focus. Gives the keyboard back to a dialog when the window below it gets the focus. Releases an Alt key that X11 did not report. Tells a window on Linux and macOS when a different program becomes active. |
+| `0002-dialogs.patch` | Lets the Tab key leave a combo box. Makes the buttons of a message box larger on a high-resolution screen. |
 
 Remove a patch when MFC contains the change.
