@@ -1,0 +1,20 @@
+diff --git a/port/src/user_dialog.cpp b/port/src/user_dialog.cpp
+index c0b6528..2bed90f 100644
+--- a/port/src/user_dialog.cpp
++++ b/port/src/user_dialog.cpp
+@@ -767,10 +767,13 @@ INT_PTR CALLBACK BoxProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+       DrawTextW(dc, p->text.c_str(), -1, &tr, DT_CALCRECT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
+       TEXTMETRICW tm;
+       GetTextMetricsW(dc, &tm);
++      // The sizes below are for 96 dots per inch, and the font has the
++      // desktop's scale.
++      int dpi = GetDeviceCaps(dc, LOGPIXELSY);
+       SelectObject(dc, old);
+       ReleaseDC(h, dc);
+-      int margin = 12, iconSize = p->icon ? GetSystemMetrics(SM_CXICON) : 0;
+-      int bw = 75, bh = 23, gap = 6;
++      int margin = MulDiv(12, dpi, 96), iconSize = p->icon ? GetSystemMetrics(SM_CXICON) : 0;
++      int bw = MulDiv(75, dpi, 96), bh = MulDiv(23, dpi, 96), gap = MulDiv(6, dpi, 96);
+       int textX = margin + (iconSize ? iconSize + margin : 0);
+       int contentW = textX + (tr.right - tr.left) + margin;
+       int buttonsW = (int)ids.size() * bw + ((int)ids.size() - 1) * gap + 2 * margin;

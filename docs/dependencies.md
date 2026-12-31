@@ -28,5 +28,6 @@ CMake applies the files in `patches` to MFC:
 | Patch | Function |
 | --- | --- |
 | `0001-window-focus.patch` | Prevents a failure when X11 refuses the focus. Tells a window on Linux and macOS when a different program becomes active. |
+| `0002-message-box-scale.patch` | Makes the buttons of a message box larger on a high-resolution screen. |
 
 Remove a patch when MFC contains the change.

@@ -67,8 +67,9 @@ active, the viewer releases all keys.
 
 ## Known limits
 
-- The program does not stop immediately while it connects. It stops when the
-  system gives a result for the address.
+- The search for the name of a computer cannot stop. The window closes
+  immediately, but the search continues in the background until the system
+  gives a result.
 - On Linux with Wayland and without X11, the window does not know when it is
   not active.
 - The program does not save passwords.

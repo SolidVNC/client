@@ -2,6 +2,8 @@
 #include "viewer/viewer_connection.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <thread>
@@ -50,6 +52,9 @@ void sendInput(Session& session, const Input& input) {
 
 /** The number of damaged areas from which the picture draws its full size. */
 constexpr std::size_t kMaxDamage = 512;
+
+/** The maximum time to connect to one network address. */
+constexpr std::chrono::seconds kConnectTime{15};
 
 }  // namespace
 
@@ -117,8 +122,8 @@ public:
             const std::scoped_lock lock(mutex_);
             connecting = connecting_;
         }
-        // A connection attempt can take many seconds, and nothing can stop it.
-        // The thread then ends by itself.
+        // The search for the name of the computer can take many seconds, and
+        // nothing can stop it. The thread then ends by itself.
         if (connecting) thread_.detach();
         else thread_.join();
     }
@@ -260,7 +265,7 @@ private:
     void run() {
         SessionResult result;
         try {
-            std::unique_ptr<Stream> stream = TcpStream::connect(endpoint_);
+            std::unique_ptr<Stream> stream = TcpStream::connect(endpoint_, kConnectTime, &stopping_);
             rfb::ClientSession session(std::move(stream), *this, std::move(options_));
             result = operate(session);
         } catch (const Error& error) {
@@ -347,6 +352,9 @@ private:
     std::mutex wakeMutex_;
     Wake wake_;
 
+    /** The connection attempt reads it without the mutex. All other uses need the mutex. */
+    std::atomic<bool> stopping_{false};
+
     /** Protects all of the members below. */
     std::mutex mutex_;
     std::condition_variable changed_;
@@ -358,7 +366,6 @@ private:
     bool accepted_ = false;
     bool sending_ = false;
     bool connecting_ = true;
-    bool stopping_ = false;
     bool viewOnly_;
 };
 

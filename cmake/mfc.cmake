@@ -75,9 +75,11 @@ if(mfc_old_key STREQUAL mfc_key)
 else()
   file(WRITE "${CMAKE_BINARY_DIR}/mfc_key" "${mfc_key}")
   cmake_host_system_information(RESULT mfc_jobs QUERY NUMBER_OF_LOGICAL_CORES)
+  # Compile everything (-B), because make does not see a different compiler.
   add_custom_command(OUTPUT ${mfc_files}
-    COMMAND ${SOLIDVNC_MAKE} -s -j${mfc_jobs} ${mfc_arguments} ${mfc_files}
+    COMMAND ${SOLIDVNC_MAKE} -B -s -j${mfc_jobs} ${mfc_arguments} ${mfc_files}
     COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_BINARY_DIR}/mfc_key" "${SOLIDVNC_MFC_BUILD}/key"
+    DEPENDS "${CMAKE_BINARY_DIR}/mfc_key"
     WORKING_DIRECTORY "${mfc_SOURCE_DIR}"
     COMMENT "Building the MFC library"
     VERBATIM)

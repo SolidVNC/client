@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <memory>
 #include <mutex>
 #include <optional>
+#include <thread>
 
 #include "fake_server.h"
 #include "local_server.h"
@@ -229,3 +232,20 @@ TEST_CASE("SharedPicture joins the damage of a slow interface") {
     for (int i = 0; i < 2000; ++i) shared.update(picture, {{1, 1, 2, 2}});
     CHECK(shared.takeDamage().size() <= 512);
 }
+
+#ifdef __linux__
+TEST_CASE("ViewerConnection stops while a computer does not answer") {
+    // The server does not accept. Linux ignores new connections when the queue is full.
+    LocalServer server;
+    std::vector<std::unique_ptr<TestViewer>> viewers;
+    for (int i = 0; i < 6; ++i) viewers.push_back(std::make_unique<TestViewer>(server.address()));
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+
+    const auto start = std::chrono::steady_clock::now();
+    for (const auto& viewer : viewers) viewer->connection.stop();
+    for (const auto& viewer : viewers) {
+        CHECK(viewer->next<event::Ended>().result.reason == EndReason::Stopped);
+    }
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
+}
+#endif
