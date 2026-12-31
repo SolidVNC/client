@@ -7,9 +7,17 @@
 #include <utility>
 #include <vector>
 
+#include "viewer/computer_list.h"
 #include "viewer/connection_file.h"
 
 namespace solidvnc::viewer {
+
+/**
+ * Write one argument in the form that a program for Windows expects in its
+ * command line.
+ * @param argument  The argument. It can contain spaces and quotation marks.
+ */
+std::string quoteArgument(std::string_view argument);
 
 /**
  * Reads the command line of a SolidVNC program.
@@ -21,9 +29,13 @@ class CommandLine {
 public:
     /**
      * Start with the saved settings.
-     * @param defaults  The settings that the command line can change.
+     * @param defaults   The settings that the command line can change.
+     * @param computers  The saved computers, or null. The user can give their names.
      */
-    explicit CommandLine(const ViewerOptions& defaults) { connection_.options = defaults; }
+    explicit CommandLine(const ViewerOptions& defaults, const ComputerList* computers = nullptr)
+        : computers_(computers) {
+        connection_.options = defaults;
+    }
     virtual ~CommandLine() = default;
 
     /**
@@ -95,10 +107,11 @@ protected:
 private:
     /**
      * Use an argument that is not an option.
-     * @param argument  An address, or the path of a connection file.
+     * @param argument  The name of a saved computer, an address, or the path of a connection file.
      */
     void readTarget(const std::string& argument);
 
+    const ComputerList* computers_;
     SavedConnection connection_;
     std::vector<std::pair<const OptionInfo*, std::string>> overrides_;
     bool help_ = false;

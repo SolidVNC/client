@@ -24,6 +24,18 @@ std::optional<std::string> readFile(const std::string& path);
 void writeFile(const std::string& path, std::string_view contents);
 
 /**
+ * Delete a file. The function does nothing if there is no file.
+ * @param path  The UTF-8 path.
+ */
+void removeFile(const std::string& path);
+
+/**
+ * Make one directory. On macOS and Linux, only this user can open it.
+ * @param path  The UTF-8 path. A directory that is there does not change.
+ */
+void makeDirectory(const std::string& path);
+
+/**
  * Get the directory for the settings, and make it if necessary.
  *
  * The environment variable SOLIDVNC_CONFIG_DIR replaces the default of the

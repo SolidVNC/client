@@ -89,6 +89,7 @@ const std::vector<OptionInfo>& optionTable() {
         {"clipboard", &ViewerOptions::clipboard, "Share the clipboard text"},
         {"require-256-bit", &ViewerOptions::require256Bit,
          "Refuse a server without a certificate and 256-bit encryption"},
+        {"preview", &ViewerOptions::preview, "Keep a small picture of the screen of a saved computer"},
         {"scaling", &ViewerOptions::scaling, "fit, actual, or resize (change the remote screen)"},
         {"encoding", &ViewerOptions::encoding,
          "auto, tight, zrle, trle, zlib, hextile, rre or raw"},

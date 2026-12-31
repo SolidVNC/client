@@ -24,6 +24,7 @@ struct ViewerOptions {
     bool fullScreen = false;
     bool clipboard = true;
     bool require256Bit = false;
+    bool preview = true;
     ScaleMode scaling = ScaleMode::Fit;
     std::string encoding = "auto";
 

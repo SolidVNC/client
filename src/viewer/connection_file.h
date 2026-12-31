@@ -16,9 +16,23 @@ inline constexpr std::string_view kConnectionExtension = ".solidvnc";
 struct SavedConnection {
     std::string address;
     ViewerOptions options;
+    std::string name{};   ///< The name in the list of saved computers, or empty.
+    std::string group{};  ///< The group in this list, or empty.
+
+    /** Get the text that identifies the computer for the user. */
+    const std::string& label() const noexcept { return name.empty() ? address : name; }
 
     bool operator==(const SavedConnection&) const = default;
 };
+
+/**
+ * Change one value of a connection. The function ignores an unknown name.
+ * @param connection  The connection to change.
+ * @param name        The name in a connection file, for example "address".
+ * @param value       The new value.
+ * @throws OptionError  The value is not correct.
+ */
+void setConnectionValue(SavedConnection& connection, std::string_view name, std::string_view value);
 
 /**
  * Read the text of a connection file. docs/files.md gives the format.
@@ -30,9 +44,10 @@ SavedConnection parseConnection(std::string_view text, const ViewerOptions& defa
 
 /**
  * Make the text of a connection file.
- * @param connection  The computer and the settings. An empty address is not written.
+ * @param connection  The computer and the settings. An empty address, name or group is not written.
+ * @param omit        If this is not null, write only the options that are different from these.
  */
-std::string formatConnection(const SavedConnection& connection);
+std::string formatConnection(const SavedConnection& connection, const ViewerOptions* omit = nullptr);
 
 /**
  * Tell if a path is the path of a connection file.
@@ -61,12 +76,12 @@ public:
      */
     void setDefaults(const ViewerOptions& options);
 
-    /** Get the last addresses. The first one is the newest. */
+    /** Get the last addresses, or the names of saved computers. The first one is the newest. */
     const std::vector<std::string>& recent() const noexcept { return recent_; }
 
     /**
      * Put an address at the start of the list, and save the list.
-     * @param address  The address.
+     * @param address  The address, or the name of a saved computer.
      */
     void addRecent(const std::string& address);
 

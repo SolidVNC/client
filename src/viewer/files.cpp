@@ -63,9 +63,6 @@ std::FILE* openFile(const std::string& path, const char* mode) {
     return _tfopen(native(path).c_str(), native(mode).c_str());
 }
 
-/** Delete a file. */
-void removeFile(const std::string& path) { _tremove(native(path).c_str()); }
-
 /**
  * Give a file a new name. The function replaces the target.
  * @param from  The old name.
@@ -82,9 +79,6 @@ bool replaceFile(const std::string& from, const std::string& to) {
     return MoveFile(source.c_str(), target.c_str()) != 0;
 }
 
-/** Make one directory. */
-void makeDirectory(const std::string& path) { CreateDirectory(native(path).c_str(), nullptr); }
-
 /** Get the directory of the system for the settings of all programs. */
 std::string systemSettings() {
     // Windows 95 has no directory for the settings of a user.
@@ -100,9 +94,6 @@ std::FILE* openFile(const std::string& path, const char* mode) {
     return std::fopen(path.c_str(), mode);
 }
 
-/** Delete a file. */
-void removeFile(const std::string& path) { std::remove(path.c_str()); }
-
 /**
  * Give a file a new name. The function replaces the target.
  * @param from  The old name.
@@ -112,9 +103,6 @@ void removeFile(const std::string& path) { std::remove(path.c_str()); }
 bool replaceFile(const std::string& from, const std::string& to) {
     return std::rename(from.c_str(), to.c_str()) == 0;
 }
-
-/** Make one directory that only this user can open. */
-void makeDirectory(const std::string& path) { ::mkdir(path.c_str(), 0700); }
 
 /** Get the directory of the system for the settings of all programs. */
 std::string systemSettings() {
@@ -139,6 +127,22 @@ struct FileCloser {
 using File = std::unique_ptr<std::FILE, FileCloser>;
 
 }  // namespace
+
+void removeFile(const std::string& path) {
+#ifdef _WIN32
+    _tremove(native(path).c_str());
+#else
+    std::remove(path.c_str());
+#endif
+}
+
+void makeDirectory(const std::string& path) {
+#ifdef _WIN32
+    CreateDirectory(native(path).c_str(), nullptr);
+#else
+    ::mkdir(path.c_str(), 0700);
+#endif
+}
 
 std::optional<std::string> readFile(const std::string& path) {
     const File file(openFile(path, "rb"));

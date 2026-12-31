@@ -16,7 +16,8 @@ namespace {
 void printHelp() {
     std::printf(
         "usage: solidvnc-cli [options] COMPUTER\n"
-        "COMPUTER is HOST, HOST:DISPLAY, HOST::PORT or a .solidvnc file.\n"
+        "COMPUTER is HOST, HOST:DISPLAY, HOST::PORT, a .solidvnc file or the name\n"
+        "of a saved computer.\n"
         "\n"
         "Steps. The program does them in the sequence that you give:\n"
         "%s"
@@ -42,7 +43,14 @@ void printHelp() {
  * @return The exit code.
  */
 int run(const std::vector<std::string>& arguments) {
-    ConsoleCommandLine commandLine(SettingsStore(settingsDirectory()).defaults());
+    ComputerList computers(savedComputersPath());
+    try {
+        computers.reload();
+    } catch (const std::exception& error) {
+        // The user can still connect to an address.
+        std::fprintf(stderr, "solidvnc-cli: %s\n", error.what());
+    }
+    ConsoleCommandLine commandLine(SettingsStore(settingsDirectory()).defaults(), &computers);
     commandLine.parse(arguments);
     if (commandLine.versionWanted()) {
         std::puts("SolidVNC " SOLIDVNC_VERSION);

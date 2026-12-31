@@ -27,10 +27,12 @@ function(solidvnc_test name)
 endfunction()
 
 solidvnc_test(viewer
+  viewer/test_computer_list.cpp
   viewer/test_connection.cpp
   viewer/test_keyboard.cpp
   viewer/test_picture.cpp
   viewer/test_settings.cpp
-  viewer/test_shape.cpp)
+  viewer/test_shape.cpp
+  viewer/test_thumbnail.cpp)
 solidvnc_test(console cli/test_console.cpp)
 target_link_libraries(test_console PRIVATE solidvnc_zlib)

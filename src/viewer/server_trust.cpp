@@ -9,21 +9,13 @@
 #include "viewer/files.h"
 
 namespace solidvnc::viewer {
-namespace {
 
-/**
- * Get the name of a server in the list. All of the notations for one
- * address, for example "PC:1" and "pc::5901", have the same name.
- * @param server  The address.
- */
-std::string listName(const Endpoint& server) {
+std::string serverName(const Endpoint& server) {
     std::string name = server.host + "::" + std::to_string(server.port);
     std::transform(name.begin(), name.end(), name.begin(),
                    [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c; });
     return name;
 }
-
-}  // namespace
 
 const char* trustText(TrustQuestion question) {
     switch (question) {
@@ -53,7 +45,7 @@ ServerTrust::ServerTrust(std::string path) : path_(std::move(path)) {
 
 std::optional<TrustQuestion> ServerTrust::examine(const Endpoint& server,
                                                   const ServerIdentity* identity) const {
-    const std::string name = listName(server);
+    const std::string name = serverName(server);
     if (identity == nullptr) {
         return servers_.knows(name) ? std::optional(TrustQuestion::Missing) : std::nullopt;
     }
@@ -66,7 +58,7 @@ std::optional<TrustQuestion> ServerTrust::examine(const Endpoint& server,
 }
 
 void ServerTrust::accept(const Endpoint& server, const ServerIdentity& identity) {
-    servers_.remember(listName(server), identity);
+    servers_.remember(serverName(server), identity);
     std::ostringstream file;
     servers_.save(file);
     writeFile(path_, file.str());

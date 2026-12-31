@@ -6,72 +6,54 @@
 #include <utility>
 
 #include "viewer/files.h"
+#include "viewer/text_lines.h"
 
 namespace solidvnc::viewer {
 namespace {
 
 constexpr std::string_view kAddress = "address";
+constexpr std::string_view kName = "name";
+constexpr std::string_view kGroup = "group";
 constexpr std::string_view kSettingsFile = "settings.txt";
 constexpr std::string_view kRecentFile = "recent.txt";
 
-/**
- * Remove the white space at the two ends of a text.
- * @param text  The text.
- */
-std::string_view trim(std::string_view text) {
-    constexpr std::string_view kSpace = " \t\r\n";
-    const std::size_t first = text.find_first_not_of(kSpace);
-    if (first == std::string_view::npos) return {};
-    return text.substr(first, text.find_last_not_of(kSpace) - first + 1);
-}
-
-/**
- * Call a function for each line that is not empty.
- * @param text    The text. It can start with a UTF-8 byte order mark.
- * @param action  The function. Its parameters are the line and the line number.
- */
-template <class Action>
-void forEachLine(std::string_view text, Action action) {
-    if (text.starts_with("\xEF\xBB\xBF")) text.remove_prefix(3);
-    for (int number = 1; !text.empty(); ++number) {
-        const std::size_t end = std::min(text.find('\n'), text.size());
-        const std::string_view line = trim(text.substr(0, end));
-        text.remove_prefix(std::min(end + 1, text.size()));
-        if (!line.empty()) action(line, number);
-    }
-}
-
 }  // namespace
+
+void setConnectionValue(SavedConnection& connection, std::string_view name, std::string_view value) {
+    if (name == kAddress) {
+        connection.address = value;
+    } else if (name == kName) {
+        connection.name = value;
+    } else if (name == kGroup) {
+        connection.group = value;
+    } else if (const OptionInfo* info = findOption(name)) {
+        setOption(connection.options, *info, value);
+    }
+    // A newer version can have more options, thus an unknown name is not an error.
+}
 
 SavedConnection parseConnection(std::string_view text, const ViewerOptions& defaults) {
     SavedConnection result{"", defaults};
-    forEachLine(text, [&](std::string_view line, int number) {
+    forEachLine(text, [&](std::string_view line) {
         if (line.front() == '#') return;
-        const std::size_t equals = line.find('=');
-        try {
-            if (equals == std::string_view::npos) throw OptionError("There is no = character.");
-            const std::string_view name = trim(line.substr(0, equals));
-            const std::string_view value = trim(line.substr(equals + 1));
-            if (name == kAddress) {
-                result.address = value;
-            } else if (const OptionInfo* info = findOption(name)) {
-                setOption(result.options, *info, value);
-            }
-            // A newer version can have more options, thus an unknown name is not an error.
-        } catch (const OptionError& error) {
-            throw OptionError("Line " + std::to_string(number) + ": " + error.what());
-        }
+        const auto [name, value] = splitSetting(line);
+        setConnectionValue(result, name, value);
     });
     return result;
 }
 
-std::string formatConnection(const SavedConnection& connection) {
+std::string formatConnection(const SavedConnection& connection, const ViewerOptions* omit) {
     std::string text;
     const auto add = [&text](std::string_view name, std::string_view value) {
         text.append(name).append(" = ").append(value).append("\n");
     };
+    if (!connection.name.empty()) add(kName, connection.name);
+    if (!connection.group.empty()) add(kGroup, connection.group);
     if (!connection.address.empty()) add(kAddress, connection.address);
-    for (const OptionInfo& info : optionTable()) add(info.name, getOption(connection.options, info));
+    for (const OptionInfo& info : optionTable()) {
+        const std::string value = getOption(connection.options, info);
+        if (omit == nullptr || value != getOption(*omit, info)) add(info.name, value);
+    }
     return text;
 }
 
@@ -92,7 +74,7 @@ SettingsStore::SettingsStore(std::string directory) : directory_(std::move(direc
         }
     }
     if (const auto text = readFile(joinPath(directory_, kRecentFile))) {
-        forEachLine(*text, [this](std::string_view line, int) {
+        forEachLine(*text, [this](std::string_view line) {
             if (recent_.size() < kMaxRecent) recent_.emplace_back(line);
         });
     }
