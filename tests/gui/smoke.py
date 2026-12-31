@@ -20,8 +20,9 @@ import time
 
 WIDTH, HEIGHT = 400, 300
 # The colors of the four quarters of the remote screen (red, green, blue).
-LOGO_COLOR = (255, 122, 89)
 COLORS = [(200, 40, 40), (40, 160, 40), (40, 40, 200), (230, 200, 40)]
+# The color of the band at the top of the start window.
+BAND_COLOR = (214, 228, 255)
 
 
 class Server(threading.Thread):
@@ -239,16 +240,19 @@ def eventually(condition, seconds=20):
     return False
 
 
-def shows_logo(picture):
-    """Tell if the logo of the start window is on the screen.
+def shows_band(picture):
+    """Tell if the band of the start window is on the screen.
+
+    The logo is too small for this test, because the icons of a Mac have the
+    same colors.
 
     Parameters:
         picture  The screenshot.
     """
     data = picture.tobytes()
     count = sum(1 for i in range(0, len(data), 3)
-                if all(abs(data[i + part] - LOGO_COLOR[part]) < 30 for part in range(3)))
-    return count >= 20
+                if all(abs(data[i + part] - BAND_COLOR[part]) < 20 for part in range(3)))
+    return count >= 5000
 
 
 def find_colors(picture):
@@ -299,7 +303,8 @@ def main(program, output):
             recent.write(f"127.0.0.1::{server.port}\n")
         process = subprocess.Popen([os.path.abspath(program)], env=environment)
         try:
-            visible = eventually(lambda: shows_logo(desktop.screenshot()))
+            # A Mac translates an Intel program at its first start. This is slow.
+            visible = eventually(lambda: shows_band(desktop.screenshot()), 60)
             check("the start window is on the screen", visible)
             desktop.prepare(process, "SolidVNC")
             time.sleep(1)
