@@ -1,0 +1,48 @@
+# Security
+
+This page tells what the client protects, and how. To report a problem,
+use **Report a vulnerability** on the
+[security page](https://github.com/SolidVNC/client/security) of GitHub.
+
+## What the client does not trust
+
+| Source | Protection |
+| --- | --- |
+| The server and the network | The core examines each length and position. A screen has a maximum of 64 million pixels, and a clipboard text a maximum of 1 MB. The core has a fuzz test for this data. |
+| Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
+| Connection files | A file can give only a computer and options. It cannot start a program, contain a password or switch off `require-256-bit`. |
+| The directory of a connection file | On Windows XP and later, the programs do not load libraries from the current directory. |
+
+## Identity
+
+- On the first connection to a computer with a certificate, the user must
+  accept its catchphrase.
+- The client keeps the SHA-256 fingerprint. It warns when the certificate
+  changes, and when a computer shows no certificate anymore.
+- The client does not examine the certificate against a list of companies.
+  VNC servers usually make their own certificates.
+
+## Private data
+
+- The clipboard goes to the server when the user copies text after the start
+  of the connection. Text from before the connection goes only to a computer
+  with an accepted certificate.
+- The client never saves a password.
+- The settings directory permits access only to its user on macOS and Linux.
+  On Windows, the user profile has the same function. Windows 95 has no
+  protection of files.
+- The pictures of saved computers can show private data. Each computer has an
+  option that stops them.
+
+## Limits
+
+- Many VNC servers have no encryption. The password window tells the user.
+  A person on the network can then read and change all data. Set
+  `require-256-bit` to refuse these servers.
+- A VNC password has a maximum of 8 characters, and its method is weak. Use
+  it only in an encrypted connection.
+- The program deletes its copy of a password after the sign-in. The system
+  can still have a different copy in its memory, for example from the
+  password field.
+- A person who can write the files of the user can also change the list of
+  accepted certificates.

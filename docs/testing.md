@@ -60,6 +60,16 @@ python tests/gui/smoke.py solidvnc-manager.exe screenshot-manager.png
 Do not use the computer during this test. On macOS, the terminal must have
 permission to record the screen and to control the computer.
 
+## Test the packages
+
+`tests/packaging` has one script for each system. A script installs the
+package, operates the programs and removes the package. Use the scripts only
+on a computer that you do not need, because they change the system.
+
+```sh
+sh tests/packaging/linux.sh solidvnc_0.1.0_amd64.deb
+```
+
 ## CI
 
 A pull request builds and tests only the parts that changed:
@@ -68,10 +78,11 @@ A pull request builds and tests only the parts that changed:
 | --- | --- |
 | `src/viewer`, or its tests | All unit tests, and the windows on all systems |
 | `src/cli`, or its tests | The unit tests of `src/cli` |
-| `src/gui`, or its tests | The windows on all systems |
+| `src/gui`, `packaging`, or their tests | The windows and the packages on all systems |
 | The build files | Everything |
 | Documentation | None |
 
-A merge to `main` builds and tests everything. CI keeps the MFC library, the
+A merge to `main` builds and tests everything. A tag also makes a
+[draft release](packaging.md#make-a-release). CI keeps the MFC library, the
 object files and the downloads for the next run. Each run keeps its
 screenshots for 7 days.

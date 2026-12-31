@@ -336,10 +336,8 @@ void LauncherDialog::OnOpenFile() {
                        _T("SolidVNC connections (*.solidvnc)|*.solidvnc||"), this);
     if (dialog.DoModal() != IDOK) return;
     try {
-        const std::string path = fromCString(dialog.GetPathName());
-        const auto text = viewer::readFile(path);
-        if (!text) throw std::runtime_error("Cannot read the file " + path + ".");
-        const viewer::SavedConnection file = viewer::parseConnection(*text, defaults_);
+        const viewer::SavedConnection file =
+            viewer::openConnectionFile(fromCString(dialog.GetPathName()), defaults_);
         defaults_ = file.options;
         SetDlgItemText(IDC_ADDRESS, toCString(file.address));
     } catch (const std::exception& error) {

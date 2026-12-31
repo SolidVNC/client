@@ -43,6 +43,15 @@ void setConnectionValue(SavedConnection& connection, std::string_view name, std:
 SavedConnection parseConnection(std::string_view text, const ViewerOptions& defaults = {});
 
 /**
+ * Read a connection file. A stranger can make such a file, thus it cannot
+ * switch off the option "require-256-bit" of the user.
+ * @param path      The path of the file.
+ * @param defaults  The settings that the file does not have to give.
+ * @throws OptionError  Cannot read the file, or its text is not correct.
+ */
+SavedConnection openConnectionFile(const std::string& path, const ViewerOptions& defaults);
+
+/**
  * Make the text of a connection file.
  * @param connection  The computer and the settings. An empty address, name or group is not written.
  * @param omit        If this is not null, write only the options that are different from these.

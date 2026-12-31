@@ -43,8 +43,9 @@ HCURSOR makeCursor(const CursorImage& cursor) {
 
     ICONINFO icon{};
     icon.fIcon = FALSE;
-    icon.xHotspot = static_cast<DWORD>(cursor.hotspot.x);
-    icon.yHotspot = static_cast<DWORD>(cursor.hotspot.y);
+    // The server sends the hotspot, thus it can be out of the picture.
+    icon.xHotspot = static_cast<DWORD>(std::clamp(cursor.hotspot.x, 0, width - 1));
+    icon.yHotspot = static_cast<DWORD>(std::clamp(cursor.hotspot.y, 0, height - 1));
     icon.hbmMask = maskBitmap;
     icon.hbmColor = colorBitmap;
     return CreateIconIndirect(&icon);

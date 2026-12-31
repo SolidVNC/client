@@ -45,8 +45,10 @@ else()
     list(APPEND mfc_arguments "TARGET=${CMAKE_SYSTEM_PROCESSOR}-linux-gnu" STDLIB=)
   endif()
 endif()
-list(JOIN CMAKE_CXX_COMPILER_LAUNCHER " " mfc_launcher)
-list(APPEND mfc_arguments "CXX=${mfc_launcher} ${CMAKE_CXX_COMPILER}")
+list(JOIN CMAKE_C_COMPILER_LAUNCHER " " mfc_c_launcher)
+list(JOIN CMAKE_CXX_COMPILER_LAUNCHER " " mfc_cxx_launcher)
+list(APPEND mfc_arguments "CC=${mfc_c_launcher} ${CMAKE_C_COMPILER}"
+  "CXX=${mfc_cxx_launcher} ${CMAKE_CXX_COMPILER}")
 
 # Windows 95 has no Unicode functions, thus its library is the ANSI one.
 if(CLANG_RETRO_TARGET STREQUAL "win95")

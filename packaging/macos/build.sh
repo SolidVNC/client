@@ -1,0 +1,68 @@
+#!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#
+# Make the disk image for macOS, on macOS. The programs in it are for Apple
+# and Intel processors.
+#
+# Usage: build.sh PROGRAMS OUTPUT.dmg
+#   PROGRAMS    A directory with the directories macos11-arm64 and
+#               macos11-x86_64, and with the file third-party.txt.
+#   OUTPUT.dmg  The path for the disk image.
+#
+# Environment:
+#   SIGN_IDENTITY   The name of the Developer ID certificate. Without it, the
+#                   programs have only the signature that each program needs
+#                   on an Apple processor.
+#   NOTARY_PROFILE  The notarytool profile. With it, Apple examines the image.
+set -euo pipefail
+source=$(cd "$(dirname "$0")/../.." && pwd)
+programs=$1 output=$2
+version=$("$source/packaging/version.sh")
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+image=$work/image
+mkdir -p "$image" "$(dirname "$output")"
+
+# Sign a file or a bundle.
+# $1  The path.
+sign() {
+  if [ -n "${SIGN_IDENTITY:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$1"
+  else
+    codesign --force --sign - "$1"
+  fi
+}
+
+# Make one application.
+# $1  The name that the user sees.
+# $2  The identifier.
+# $3  The program that the application starts.
+# $@  More programs for the same directory.
+make_application() {
+  local name=$1 identifier=$2 program=$3 contents="$image/$1.app/Contents" file
+  shift 2
+  mkdir -p "$contents/MacOS" "$contents/Resources"
+  for file in "$@"; do
+    lipo -create "$programs/macos11-arm64/$file" "$programs/macos11-x86_64/$file" \
+      -output "$contents/MacOS/$file"
+    chmod 755 "$contents/MacOS/$file"
+    [ "$file" = "$program" ] || sign "$contents/MacOS/$file"
+  done
+  sed -e "s/@NAME@/$name/; s/@IDENTIFIER@/$identifier/; s/@PROGRAM@/$program/; s/@VERSION@/$version/" \
+    "$source/packaging/macos/Info.plist.in" >"$contents/Info.plist"
+  cp "$source/packaging/macos/solidvnc.icns" "$source/LICENSE" "$source/COPYRIGHT.md" \
+    "$programs/third-party.txt" "$contents/Resources/"
+  sign "$image/$name.app"
+}
+
+make_application "SolidVNC" io.github.solidvnc.manager solidvnc-manager solidvnc-cli
+make_application "SolidVNC Quick Launcher" io.github.solidvnc.launcher solidvnc
+ln -s /Applications "$image/Applications"
+
+hdiutil create -quiet -ov -fs HFS+ -format UDZO -volname SolidVNC -srcfolder "$image" "$output"
+if [ -n "${SIGN_IDENTITY:-}" ]; then sign "$output"; fi
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  xcrun notarytool submit "$output" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun stapler staple "$output"
+fi
+ls -l "$output"

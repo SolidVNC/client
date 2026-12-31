@@ -32,7 +32,9 @@ const char* trustText(TrustQuestion question) {
     return "";
 }
 
-ServerTrust::ServerTrust(std::string path) : path_(std::move(path)) {
+ServerTrust::ServerTrust(std::string path) : path_(std::move(path)) { load(); }
+
+void ServerTrust::load() {
     const auto text = readFile(path_);
     if (!text) return;
     try {
@@ -58,6 +60,8 @@ std::optional<TrustQuestion> ServerTrust::examine(const Endpoint& server,
 }
 
 void ServerTrust::accept(const Endpoint& server, const ServerIdentity& identity) {
+    // A different window can have a new computer in the file since the start.
+    load();
     servers_.remember(serverName(server), identity);
     std::ostringstream file;
     servers_.save(file);

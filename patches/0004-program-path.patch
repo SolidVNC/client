@@ -1,0 +1,45 @@
+diff --git a/port/src/kernel_module.cpp b/port/src/kernel_module.cpp
+index 025ad1d..5d17466 100644
+--- a/port/src/kernel_module.cpp
++++ b/port/src/kernel_module.cpp
+@@ -145,6 +145,13 @@ std::string ExecutablePath() {
+   return path;
+ }
+ 
++// The path of the image that dladdr found. ELF systems give the first
++// argument as the path of the program. That is only a name when the shell
++// found the program in PATH.
++std::string ImagePath(const char* name) {
++  return strchr(name, '/') ? RealPath(name) : ExecutablePath();
++}
++
+ // The module that stands for the program when _WinportSetMainModule
+ // names one (a screen saver bundle, whose process is the host's).
+ Module* g_mainOverride;
+@@ -271,7 +278,7 @@ Module* ToModule(HMODULE h) {
+ Module* ModuleAt(const void* addr) {
+   Dl_info info;
+   std::string path;
+-  if (dladdr(addr, &info) && info.dli_fname) path = RealPath(info.dli_fname);
++  if (dladdr(addr, &info) && info.dli_fname) path = ImagePath(info.dli_fname);
+   std::lock_guard<std::recursive_mutex> g(ModuleLock());
+   Module* main = MainModule();
+   if (path.empty() || path == main->path) return main;
+@@ -472,7 +479,7 @@ static BOOL CallDllMain(Module* m, DWORD reason) {
+   void* p = dlsym(m->dl, "DllMain");
+   if (!p) return TRUE;
+   Dl_info info;
+-  if (!dladdr(p, &info) || RealPath(info.dli_fname) != m->path) return TRUE;
++  if (!dladdr(p, &info) || ImagePath(info.dli_fname) != m->path) return TRUE;
+   return ((DllMainProc)p)((HINSTANCE)m, reason, NULL);
+ }
+ 
+@@ -633,7 +640,7 @@ void WINAPI _WinportAttachLinkedLibraries() {
+     void* p = dlsym(dl, "DllMain");
+     Dl_info info;
+     std::string path = RealPath(paths[i].c_str());
+-    if (!p || !dladdr(p, &info) || RealPath(info.dli_fname) != path) {
++    if (!p || !dladdr(p, &info) || ImagePath(info.dli_fname) != path) {
+       dlclose(dl);
+       continue;
+     }

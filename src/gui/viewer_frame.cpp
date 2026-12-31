@@ -57,6 +57,8 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_FULL_SCREEN, OnUpdateFullScreen)
     ON_UPDATE_COMMAND_UI_RANGE(ID_VIEWER_FIT, ID_VIEWER_RESIZE, OnUpdateScaling)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_VIEW_ONLY, OnUpdateViewOnly)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_CTRL_ALT_DEL, OnUpdateSendKeys)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_SEND_F8, OnUpdateSendKeys)
 END_MESSAGE_MAP()
 
 ViewerFrame::ViewerFrame(viewer::SavedConnection target) : target_(std::move(target)) {}
@@ -135,7 +137,10 @@ void ViewerFrame::handle(const viewer::event::Connected&) {
     view_.setMessage(_T(""));
     if (target_.options.fullScreen) setFullScreen(true);
     updateTitle();
-    sendClipboard();
+    // The clipboard can have a secret from before the connection. Send that
+    // text only to a computer with an identity that the user accepted.
+    if (security_.identified) sendClipboard();
+    else clipboard_ = readClipboard(*this).value_or("");
 }
 
 void ViewerFrame::handle(const viewer::event::SecurityKnown& event) { security_ = event.security; }
@@ -285,5 +290,7 @@ void ViewerFrame::OnUpdateScaling(CCmdUI* item) {
 }
 
 void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) { item->SetCheck(target_.options.viewOnly ? 1 : 0); }
+
+void ViewerFrame::OnUpdateSendKeys(CCmdUI* item) { item->Enable(!target_.options.viewOnly); }
 
 }  // namespace solidvnc::gui
