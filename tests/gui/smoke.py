@@ -6,10 +6,14 @@ Pillow, and it can test a computer that has no TigerVNC server. It examines
 that the start window connects, that the picture is on the screen, and that
 keys and clicks come to the server.
 
+If the name of the program contains "manager", the script opens the
+connection from the list of saved computers.
+
 Usage: python smoke.py PROGRAM SCREENSHOT.png
 """
 import ctypes
 import os
+import signal
 import socket
 import struct
 import subprocess
@@ -114,7 +118,7 @@ class Desktop:
     """The base class for the local screen, mouse and keyboard."""
 
     def prepare(self, process, title):
-        """Put the window of the program at the front.
+        """Put a window at the front.
 
         Parameters:
             process  The program.
@@ -184,12 +188,17 @@ class MacDesktop(Desktop):
         self.graphics.CGDisplayPixelsWide.restype = ctypes.c_size_t
 
     def prepare(self, process, title):
-        script = ('tell application "System Events" to set frontmost of '
-                  f"(first process whose unix id is {process.pid}) to true")
+        def bring_to_front():
+            """Tell if System Events put the program at the front."""
+            # The connection manager starts one more process for the viewer.
+            children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
+            number = (children.stdout.split() or [process.pid])[-1]
+            script = ('tell application "System Events" to set frontmost of '
+                      f"(first process whose unix id is {number}) to true")
+            return subprocess.run(["osascript", "-e", script], timeout=30, check=False).returncode == 0
+
         # The window can be on the screen before System Events knows the program.
-        front = eventually(lambda: subprocess.run(["osascript", "-e", script], timeout=30,
-                                                  check=False).returncode == 0)
-        assert front, "macOS does not know the program."
+        assert eventually(bring_to_front), "macOS does not know the program."
 
     def scale(self, picture):
         display = self.graphics.CGMainDisplayID()
@@ -223,6 +232,19 @@ class LinuxDesktop(Desktop):
         with tempfile.NamedTemporaryFile(suffix=".png") as file:
             subprocess.run(["import", "-window", "root", file.name], check=True)
             return Image.open(file.name).convert("RGB")
+
+
+def stop(process):
+    """Stop a program and the programs that it started.
+
+    Parameters:
+        process  The program.
+    """
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
 
 
 def eventually(condition, seconds=20):
@@ -298,15 +320,21 @@ def main(program, output):
 
     with tempfile.TemporaryDirectory() as settings:
         environment = dict(os.environ, SOLIDVNC_CONFIG_DIR=settings)
-        # The start window shows the last computer, thus the Return key connects.
-        with open(os.path.join(settings, "recent.txt"), "w", encoding="utf-8") as recent:
-            recent.write(f"127.0.0.1::{server.port}\n")
-        process = subprocess.Popen([os.path.abspath(program)], env=environment)
+        # The start window shows the last computer, and the manager selects the
+        # first one. Thus the Return key connects.
+        address = f"127.0.0.1::{server.port}"
+        manager = "manager" in os.path.basename(program)
+        name, text, title = (
+            ("computers.txt", f"[smoke test]\naddress = {address}\n", "SolidVNC connection manager")
+            if manager else ("recent.txt", address + "\n", "SolidVNC"))
+        with open(os.path.join(settings, name), "w", encoding="utf-8") as file:
+            file.write(text)
+        process = subprocess.Popen([os.path.abspath(program)], env=environment, start_new_session=True)
         try:
             # A Mac translates an Intel program at its first start. This is slow.
             visible = eventually(lambda: shows_band(desktop.screenshot()), 60)
             check("the start window is on the screen", visible)
-            desktop.prepare(process, "SolidVNC")
+            desktop.prepare(process, title)
             time.sleep(1)
             desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
             desktop.key("Return")
@@ -334,8 +362,7 @@ def main(program, output):
             print("keys:", server.keys)
             check("the viewer continues to operate", process.poll() is None)
         finally:
-            process.kill()
-            process.wait()
+            stop(process)
     return 1 if failures else 0
 
 

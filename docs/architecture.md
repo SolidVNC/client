@@ -6,10 +6,14 @@
 | --- | --- | --- |
 | `src/viewer` | All behavior that needs no window | [SolidVNC core](https://github.com/solidvnc/core) |
 | `src/cli` | `solidvnc-cli`, the command-line viewer | `src/viewer` |
-| `src/gui` | `solidvnc`, the quick launcher and the viewer window | `src/viewer`, MFC |
+| `src/gui` | `solidvnc`, the quick launcher, `solidvnc-manager`, the connection manager, and the viewer window | `src/viewer`, MFC |
 
-The two programs share the options, the settings, the connection files and
-the connection. The connection manager will use the same parts.
+All programs share the options, the settings, the saved computers, the
+connection files and the connection.
+
+`ViewerApp` is the base class of the two programs with windows. It reads the
+command line and opens the viewer window. `LauncherApp` and `ManagerApp` add
+only their first window.
 
 MFC comes from [clang-retro/mfc](https://github.com/clang-retro/mfc). On
 Windows it uses the Windows functions. On Linux and macOS it uses a small
@@ -39,6 +43,24 @@ thread until the user answers.
 connection files and the settings file read this table. To add an option, add
 a member to `ViewerOptions` and a line to the table. The options dialog also
 needs a control for it.
+
+## Saved computers
+
+`ComputerList` reads and writes `computers.txt`. More than one program can
+use the file at the same time:
+
+- Before each change, the list reads the file again.
+- When the connection manager becomes active, it reads the file again if the
+  file changed.
+
+The connection manager starts itself again for each connection, with the
+name of the computer as the argument. Thus a problem in one connection has
+no effect on the others.
+
+At the end of a connection, `ViewerFrame` gives the last picture to
+`ThumbnailStore`. The store makes it smaller and writes a BMP file. The
+address gives the name of the file, thus a new name for the computer keeps
+the picture. The manager reads a picture only when it must show it.
 
 ## Server certificates
 

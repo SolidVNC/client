@@ -10,6 +10,7 @@
 #include "gui/resource.h"
 #include "gui/style.h"
 #include "solidvnc/base/session.h"
+#include "viewer/computer_list.h"
 #include "viewer/connection_file.h"
 #include "viewer/server_trust.h"
 
@@ -146,9 +147,10 @@ public:
     /**
      * Make the page.
      * @param options  The settings.
-     * @param store    Has the list of the last computers.
+     * @param store    Has the list of the last computers. If it is null, the page does not show
+     *     the button for this list.
      */
-    ConnectionPage(viewer::ViewerOptions& options, viewer::SettingsStore& store)
+    ConnectionPage(viewer::ViewerOptions& options, viewer::SettingsStore* store)
         : OptionsPage(IDD_CONNECTION_PAGE, options), store_(store) {}
 
 protected:
@@ -158,7 +160,7 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
-    viewer::SettingsStore& store_;
+    viewer::SettingsStore* store_;
 };
 
 /**
@@ -175,11 +177,11 @@ class LauncherDialog : public StyledDialog {
 public:
     /**
      * Make the window.
-     * @param store    The settings of the user.
-     * @param initial  The address and the settings to start with.
+     * @param store      The settings of the user.
+     * @param computers  The saved computers.
+     * @param initial    The computer to start with.
      */
-    LauncherDialog(viewer::SettingsStore& store, viewer::SavedConnection initial)
-        : StyledDialog(IDD_LAUNCHER, nullptr), store_(store), connection_(std::move(initial)) {}
+    LauncherDialog(viewer::SettingsStore& store, viewer::ComputerList& computers, viewer::SavedConnection initial);
 
     /** Get the computer that the user selected. */
     const viewer::SavedConnection& connection() const noexcept { return connection_; }
@@ -188,6 +190,7 @@ protected:
     BOOL OnInitDialog() override;
     void OnOK() override;
     afx_msg void OnOptions();
+    afx_msg void OnSave();
     afx_msg void OnOpenFile();
     afx_msg void OnAbout();
     afx_msg void OnRecent(UINT control);
@@ -195,11 +198,20 @@ protected:
     DECLARE_MESSAGE_MAP()
 
 private:
-    /** Show the last computers in the list and as links. */
+    /** Show the last computers in the list and as links. The list also has the saved computers. */
     void fillAddresses();
 
+    /**
+     * Get the computer for a text.
+     * @param text  The name of a saved computer, or an address.
+     * @return The saved computer, or the address with the options of this window.
+     */
+    viewer::SavedConnection computerFor(const std::string& text) const;
+
     viewer::SettingsStore& store_;
+    viewer::ComputerList& computers_;
     viewer::SavedConnection connection_;
+    viewer::ViewerOptions defaults_;  ///< The options for a computer that is not in the list.
     std::array<IconView, 2> icons_;
     Divider divider_;
     std::array<LinkButton, IDC_RECENT_LAST - IDC_RECENT_FIRST + 1> recent_;

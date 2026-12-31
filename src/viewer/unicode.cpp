@@ -55,7 +55,35 @@ char32_t nextCharacter(std::string_view text, std::size_t& position) {
     return code < kSmallest[more - 1] || surrogate || code > 0x10FFFF ? kReplacement : code;
 }
 
+/**
+ * Change a capital letter to a small letter. The function knows the Latin,
+ * Greek and Cyrillic letters of the usual Windows code pages. It does not
+ * use the functions of the system, because they depend on the language.
+ * @param code  The character.
+ */
+char32_t smallLetter(char32_t code) {
+    const auto between = [code](char32_t first, char32_t last) { return code >= first && code <= last; };
+    if (between('A', 'Z')) return code + 0x20;
+    if (between(0xC0, 0xDE) && code != 0xD7) return code + 0x20;
+    // In these two areas, each capital letter is adjacent to its small letter.
+    if (between(0x100, 0x137) && code != 0x130) return code | 1;
+    if (between(0x14A, 0x177)) return code | 1;
+    if (between(0x139, 0x148) || between(0x179, 0x17E)) return code + (code & 1);
+    if (code == 0x178) return 0xFF;
+    if (between(0x391, 0x3A9)) return code + 0x20;
+    if (between(0x400, 0x40F)) return code + 0x50;
+    if (between(0x410, 0x42F)) return code + 0x20;
+    return code;
+}
+
 }  // namespace
+
+std::string foldCase(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size();) appendUtf8(out, smallLetter(nextCharacter(text, i)));
+    return out;
+}
 
 std::string wideToUtf8(std::wstring_view text) {
     std::string out;

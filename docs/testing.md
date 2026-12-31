@@ -24,10 +24,13 @@ tests/gui/run.sh build/src/gui/solidvnc screenshots
 
 | Part | Contents |
 | --- | --- |
-| `launcher` | Type an address and a password, and use the list of computers |
+| `launcher` | Type an address and a password, use the list of computers, and save a computer |
 | `viewer` | Picture, keyboard, mouse, clipboard, menu and full screen |
 | `sizes` | The three scaling modes |
 | `certificate` | An encrypted connection, a new certificate and a changed one |
+| `manager` | Add, find, change and delete saved computers, and connect to them |
+
+The part `manager` starts `solidvnc-manager` from the same directory.
 
 To do only some parts, write their names at the end of the command.
 
@@ -51,6 +54,7 @@ the screen, the keys and the mouse.
 ```sh
 python -m pip install pillow
 python tests/gui/smoke.py solidvnc.exe screenshot.png
+python tests/gui/smoke.py solidvnc-manager.exe screenshot-manager.png
 ```
 
 Do not use the computer during this test. On macOS, the terminal must have

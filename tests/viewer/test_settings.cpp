@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include <doctest/doctest.h>
 
-#include <cstdio>
 #include <string>
 #include <vector>
 
+#include "temporary_file.h"
 #include "viewer/command_line.h"
 #include "viewer/files.h"
 #include "viewer/server_trust.h"
@@ -14,18 +14,6 @@ using namespace solidvnc;
 using namespace solidvnc::viewer;
 
 namespace {
-
-/** A file that goes away at the end of a test. */
-struct TemporaryFile {
-    std::string path;
-
-    /**
-     * Keep the name, and delete an old file.
-     * @param name  The name in the current directory.
-     */
-    explicit TemporaryFile(std::string name) : path(std::move(name)) { std::remove(path.c_str()); }
-    ~TemporaryFile() { std::remove(path.c_str()); }
-};
 
 /**
  * Read a command line.
@@ -85,6 +73,13 @@ TEST_CASE("A connection file keeps the connection") {
     connection.options.scaling = ScaleMode::Resize;
     connection.options.encoding = "zrle";
     CHECK(parseConnection(formatConnection(connection)) == connection);
+}
+
+TEST_CASE("A connection file can have a name and a group") {
+    const SavedConnection connection{"office-pc:1", {}, "Office", "Work"};
+    CHECK(parseConnection(formatConnection(connection)) == connection);
+    const ViewerOptions usual;
+    CHECK(formatConnection(connection, &usual) == "name = Office\ngroup = Work\naddress = office-pc:1\n");
 }
 
 TEST_CASE("A person can write a connection file") {

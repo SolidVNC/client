@@ -3,8 +3,9 @@
 ```sh
 cmake -B build-bench -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSOLIDVNC_BENCH=ON -DSOLIDVNC_GUI=OFF
-cmake --build build-bench --target bench_scaler
+cmake --build build-bench --target bench_scaler bench_computers
 build-bench/bench/bench_scaler
+build-bench/bench/bench_computers
 ```
 
 ## Scaling
@@ -25,10 +26,30 @@ Computer: Xeon, 2.10 GHz, one thread, GCC.
 | 3840x2160 | 1280x720 | 0.76 ms, error 9.6 | 4.74 ms, error 9.6 | 17.66 ms, error 0.2 |
 | 1280x720 | 1920x1080 | 0.76 ms | 7.55 ms | 7.39 ms |
 
-## Decision
+### Decision
 
 `Scaler` calculates the average with weights. The two other methods skip
 pixels when the window is much smaller, and small text is then not legible.
 
 The time in the table is for a full screen. The viewer scales only the areas
 that changed. One typed word needs less than 0.01 ms.
+
+## Saved computers
+
+The benchmark compares one file for all computers with one file for each
+computer. The lists are synthetic. The computer is the same as above.
+
+| Computers | Read one file | Read many files |
+| --- | --- | --- |
+| 10 | 0.00 ms | 0.02 ms |
+| 100 | 0.03 ms | 0.24 ms |
+| 1,000 | 0.34 ms | 2.46 ms |
+| 10,000 | 3.71 ms | 33.79 ms |
+
+With 10,000 computers, a search needs 3.13 ms and a change needs 7.80 ms.
+
+### Decision
+
+The program uses one file. It is faster to read, and a user can copy it to a
+different computer in one step. A search examines each computer. An index is
+not necessary.

@@ -4,3 +4,7 @@ add_executable(bench_scaler bench_scaler.cpp ${core_support}/screens.cpp)
 target_include_directories(bench_scaler PRIVATE ${core_support})
 target_link_libraries(bench_scaler PRIVATE solidvnc_viewer)
 solidvnc_options(bench_scaler)
+
+add_executable(bench_computers bench_computers.cpp)
+target_link_libraries(bench_computers PRIVATE solidvnc_viewer)
+solidvnc_options(bench_computers)

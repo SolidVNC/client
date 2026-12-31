@@ -20,6 +20,12 @@ std::string wideToUtf8(std::wstring_view text);
 std::wstring utf8ToWide(std::string_view text);
 
 /**
+ * Change the capital letters to small letters, to compare two texts.
+ * @param text  The UTF-8 text.
+ */
+std::string foldCase(std::string_view text);
+
+/**
  * Join the two halves of a UTF-16 surrogate pair.
  * @param high  The first half, 0xD800 to 0xDBFF.
  * @param low   The second half, 0xDC00 to 0xDFFF.

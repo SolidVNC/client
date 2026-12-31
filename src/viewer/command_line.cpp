@@ -7,6 +7,18 @@
 
 namespace solidvnc::viewer {
 
+std::string quoteArgument(std::string_view argument) {
+    std::string out = "\"";
+    std::size_t backslashes = 0;
+    for (const char c : argument) {
+        // Before a quotation mark, two backslashes stand for one.
+        if (c == '"') out.append(backslashes + 1, '\\');
+        backslashes = c == '\\' ? backslashes + 1 : 0;
+        out.push_back(c);
+    }
+    return out.append(backslashes, '\\').append("\"");
+}
+
 std::string CommandLine::Value::required() {
     if (attached_) return *attached_;
     if (next_ == arguments_.size()) {
@@ -46,6 +58,10 @@ bool CommandLine::readOption(std::string_view name, Value& value) {
 
 void CommandLine::readTarget(const std::string& argument) {
     if (!connection_.address.empty()) throw OptionError("Give only one computer.");
+    if (const SavedConnection* saved = computers_ ? computers_->find(argument) : nullptr) {
+        connection_ = *saved;
+        return;
+    }
     if (!isConnectionFile(argument)) {
         connection_.address = argument;
         return;

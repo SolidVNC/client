@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "gui/viewer_app.h"
+
+#include <afxcmn.h>
+#include <shellapi.h>
+
+#include "gui/dialogs.h"
+#include "gui/text.h"
+#include "gui/viewer_frame.h"
+#include "viewer/files.h"
+
+namespace solidvnc::gui {
+namespace {
+
+/** Get the arguments of the program as UTF-8 text, without the program name. */
+std::vector<std::string> programArguments() {
+    std::vector<std::string> result;
+#ifdef UNICODE
+    int count = 0;
+    LPWSTR* values = CommandLineToArgvW(GetCommandLineW(), &count);
+    for (int i = 1; i < count; ++i) result.push_back(viewer::wideToUtf8(values[i]));
+    LocalFree(values);
+#else
+    // Windows 95 does not have CommandLineToArgvW().
+    for (int i = 1; i < __argc; ++i) result.push_back(fromCString(CString(__argv[i])));
+#endif
+    return result;
+}
+
+}  // namespace
+
+BOOL ViewerApp::InitInstance() {
+    CWinApp::InitInstance();
+    INITCOMMONCONTROLSEX controls{sizeof controls, ICC_WIN95_CLASSES};
+    InitCommonControlsEx(&controls);
+
+    store_ = std::make_unique<viewer::SettingsStore>(viewer::settingsDirectory());
+    computers_ = std::make_unique<viewer::ComputerList>(viewer::savedComputersPath());
+    reloadComputers(*computers_);
+    viewer::CommandLine commandLine(store_->defaults(), computers_.get());
+    if (readCommandLine(commandLine)) runWindows(commandLine.connection());
+    return FALSE;  // The work is complete, thus do not start the message loop.
+}
+
+bool ViewerApp::readCommandLine(viewer::CommandLine& commandLine) const {
+    try {
+        commandLine.parse(programArguments());
+    } catch (const viewer::OptionError& error) {
+        AfxMessageBox(toCString(error.what()));
+        return false;
+    }
+    if (commandLine.versionWanted()) {
+        AboutDialog(nullptr).DoModal();
+        return false;
+    }
+    if (commandLine.helpWanted()) {
+        AfxMessageBox(toCString("usage: " + std::string(programName()) + " [options] [COMPUTER]\n\n" +
+                                viewer::CommandLine::optionHelp()),
+                      MB_OK | MB_ICONINFORMATION);
+        return false;
+    }
+    return true;
+}
+
+bool ViewerApp::connect(const viewer::SavedConnection& target) {
+    try {
+        ViewerFrame frame(target);
+        const SessionResult result = frame.run();
+        if (result.reason == EndReason::Stopped) {
+            store_->addRecent(target.label());
+            return true;
+        }
+        AfxMessageBox(toCString(result.message));
+    } catch (const std::exception& error) {
+        AfxMessageBox(toCString(error.what()));
+    }
+    return false;
+}
+
+bool reloadComputers(viewer::ComputerList& computers) {
+    try {
+        return computers.reload();
+    } catch (const std::exception& error) {
+        AfxMessageBox(toCString(error.what()));
+        return false;
+    }
+}
+
+}  // namespace solidvnc::gui

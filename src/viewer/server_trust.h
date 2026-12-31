@@ -9,6 +9,13 @@
 
 namespace solidvnc::viewer {
 
+/**
+ * Get the name of a server for a list. All of the notations for one
+ * address, for example "PC:1" and "pc::5901", have the same name.
+ * @param server  The address.
+ */
+std::string serverName(const Endpoint& server);
+
 /** Why the user must decide if a server is the correct one. */
 enum class TrustQuestion {
     New,      ///< The user did not connect to this server before.

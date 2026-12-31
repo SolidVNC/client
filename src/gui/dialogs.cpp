@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "gui/dialogs.h"
 
+#include <algorithm>
 #include <tuple>
 
+#include "gui/computer_dialog.h"
 #include "gui/text.h"
 #include "solidvnc/base/endpoint.h"
 #include "viewer/files.h"
@@ -161,7 +163,8 @@ BOOL ConnectionPage::OnInitDialog() {
         list->AddString(toCString(name));
     }
     CPropertyPage::OnInitDialog();
-    GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(!store_.recent().empty());
+    GetDlgItem(IDC_CLEAR_RECENT)->ShowWindow(store_ != nullptr ? SW_SHOW : SW_HIDE);
+    GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(store_ != nullptr && !store_->recent().empty());
     return TRUE;
 }
 
@@ -171,6 +174,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
     exchangeCheck(exchange, IDC_SHARED, options_.shared);
     exchangeCheck(exchange, IDC_CLIPBOARD, options_.clipboard);
     exchangeCheck(exchange, IDC_REQUIRE_256_BIT, options_.require256Bit);
+    exchangeCheck(exchange, IDC_PREVIEW, options_.preview);
     CString encoding = toCString(options_.encoding);
     DDX_CBStringExact(exchange, IDC_ENCODING, encoding);
     options_.encoding = fromCString(encoding);
@@ -178,7 +182,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
 
 void ConnectionPage::OnClearRecent() {
     try {
-        store_.clearRecent();
+        store_->clearRecent();
     } catch (const std::exception& error) {
         AfxMessageBox(toCString(error.what()));
     }
@@ -188,7 +192,7 @@ void ConnectionPage::OnClearRecent() {
 bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, CWnd* parent) {
     viewer::ViewerOptions changed = options;
     DisplayPage display(changed);
-    ConnectionPage connection(changed, store);
+    ConnectionPage connection(changed, &store);
     CPropertySheet sheet(_T("Options"), parent);
     sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
     sheet.AddPage(&display);
@@ -198,8 +202,14 @@ bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, C
     return true;
 }
 
+LauncherDialog::LauncherDialog(viewer::SettingsStore& store, viewer::ComputerList& computers,
+                               viewer::SavedConnection initial)
+    : StyledDialog(IDD_LAUNCHER, nullptr), store_(store), computers_(computers), connection_(std::move(initial)),
+      defaults_(computers_.find(connection_.name) == nullptr ? connection_.options : store_.defaults()) {}
+
 BEGIN_MESSAGE_MAP(LauncherDialog, StyledDialog)
     ON_BN_CLICKED(IDC_OPTIONS, OnOptions)
+    ON_BN_CLICKED(IDC_SAVE, OnSave)
     ON_BN_CLICKED(IDC_OPEN_FILE, OnOpenFile)
     ON_BN_CLICKED(IDC_ABOUT, OnAbout)
     ON_CONTROL_RANGE(BN_CLICKED, IDC_RECENT_FIRST, IDC_RECENT_LAST, OnRecent)
@@ -238,7 +248,7 @@ BOOL LauncherDialog::OnInitDialog() {
         ScreenToClient(recentAreas_[i]);
     }
     fillAddresses();
-    std::string address = connection_.address;
+    std::string address = computers_.find(connection_.name) == nullptr ? connection_.address : connection_.name;
     if (address.empty() && !store_.recent().empty()) address = store_.recent().front();
     SetDlgItemText(IDC_ADDRESS, toCString(address));
     GetDlgItem(IDC_ADDRESS)->SetFocus();
@@ -250,6 +260,10 @@ void LauncherDialog::fillAddresses() {
     list->ResetContent();
     const std::vector<std::string>& last = store_.recent();
     for (const std::string& address : last) list->AddString(toCString(address));
+    for (const viewer::SavedConnection* computer : computers_.search("")) {
+        const bool shown = std::find(last.begin(), last.end(), computer->name) != last.end();
+        if (!shown) list->AddString(toCString(computer->name));
+    }
 
     for (std::size_t i = 0; i < recent_.size(); ++i) {
         const bool used = i < last.size();
@@ -278,7 +292,7 @@ void LauncherDialog::OnOK() {
     text.Trim();
     try {
         if (text.IsEmpty()) throw std::invalid_argument("Type the name or the address of a computer.");
-        connection_.address = fromCString(text);
+        connection_ = computerFor(fromCString(text));
         parseEndpoint(connection_.address);
     } catch (const std::invalid_argument& error) {
         AfxMessageBox(toCString(error.what()));
@@ -288,11 +302,26 @@ void LauncherDialog::OnOK() {
     CDialog::OnOK();
 }
 
+viewer::SavedConnection LauncherDialog::computerFor(const std::string& text) const {
+    const viewer::SavedConnection* saved = computers_.find(text);
+    return saved == nullptr ? viewer::SavedConnection{text, defaults_} : *saved;
+}
+
+void LauncherDialog::OnSave() {
+    CString text;
+    GetDlgItemText(IDC_ADDRESS, text);
+    text.Trim();
+    viewer::SavedConnection computer = computerFor(fromCString(text));
+    if (!editComputer(computer, computers_, this)) return;
+    fillAddresses();
+    SetDlgItemText(IDC_ADDRESS, toCString(computer.name));
+}
+
 void LauncherDialog::OnOptions() {
     const std::string address = controlText(*this, IDC_ADDRESS);
-    if (showOptions(connection_.options, store_, this)) {
+    if (showOptions(defaults_, store_, this)) {
         try {
-            store_.setDefaults(connection_.options);
+            store_.setDefaults(defaults_);
         } catch (const std::exception& error) {
             AfxMessageBox(toCString(error.what()));
         }
@@ -310,8 +339,9 @@ void LauncherDialog::OnOpenFile() {
         const std::string path = fromCString(dialog.GetPathName());
         const auto text = viewer::readFile(path);
         if (!text) throw std::runtime_error("Cannot read the file " + path + ".");
-        connection_ = viewer::parseConnection(*text, connection_.options);
-        SetDlgItemText(IDC_ADDRESS, toCString(connection_.address));
+        const viewer::SavedConnection file = viewer::parseConnection(*text, defaults_);
+        defaults_ = file.options;
+        SetDlgItemText(IDC_ADDRESS, toCString(file.address));
     } catch (const std::exception& error) {
         AfxMessageBox(toCString(error.what()));
     }

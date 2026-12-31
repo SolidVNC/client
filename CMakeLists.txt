@@ -21,12 +21,14 @@ include(cmake/dependencies.cmake)
 
 add_library(solidvnc_viewer STATIC
   src/viewer/command_line.cpp
+  src/viewer/computer_list.cpp
   src/viewer/connection_file.cpp
   src/viewer/files.cpp
   src/viewer/keyboard.cpp
   src/viewer/options.cpp
   src/viewer/scaler.cpp
   src/viewer/server_trust.cpp
+  src/viewer/thumbnail.cpp
   src/viewer/unicode.cpp
   src/viewer/vector_shape.cpp
   src/viewer/view_layout.cpp

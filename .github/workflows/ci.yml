@@ -83,7 +83,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF ${{ matrix.options }}
           targets=$(sed 's/[^|]*/test_&/g; s/|/ /g' <<<"$TESTS")
-          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler solidvnc-cli"
+          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers solidvnc-cli"
           cmake --build build --target $targets
       - name: Test
         run: ctest --test-dir build --output-on-failure -R "^($TESTS)\$"
@@ -167,10 +167,11 @@ jobs:
           tool=$(find ~/.local/opt/clang-retro -name check-imports.py | head -n 1)
           python3 "$tool" build/solidvnc-cli.exe build/tests/test_viewer.exe build/tests/test_console.exe
           python3 "$tool" --allow-unicode build/src/gui/solidvnc.exe
+          python3 "$tool" --allow-unicode build/src/gui/solidvnc-manager.exe
       - name: Collect the programs
         run: |
           mkdir programs
-          cp build/solidvnc-cli* build/src/gui/solidvnc build/src/gui/solidvnc.exe \
+          cp build/solidvnc-cli* build/src/gui/solidvnc{,-manager}{,.exe} \
             build/tests/test_viewer* build/tests/test_console* programs/ 2>/dev/null || true
           ls -l programs
       - uses: actions/upload-artifact@v7
@@ -217,6 +218,7 @@ jobs:
           suffix=''
           [ "$RUNNER_OS" != Windows ] || suffix=.exe
           python tests/gui/smoke.py "programs/solidvnc$suffix" screenshot.png
+          python tests/gui/smoke.py "programs/solidvnc-manager$suffix" screenshot-manager.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:

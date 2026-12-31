@@ -65,6 +65,9 @@ private:
     void handle(const viewer::event::Bell&);
     void handle(const viewer::event::Ended& event);
 
+    /** Save a small picture of the screen for the connection manager, if the user wants it. */
+    void updatePreview();
+
     /** Show the computer name and the menu key in the title bar. */
     void updateTitle();
 
