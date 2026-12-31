@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
-"""Test the viewer window on Windows, macOS or Linux.
+"""Test the start window and the viewer window on Windows, macOS or Linux.
 
 The script has its own small VNC server. Thus it needs only Python and
 Pillow, and it can test a computer that has no TigerVNC server. It examines
-that the picture is on the screen, and that keys and clicks come to the server.
+that the start window connects, that the picture is on the screen, and that
+keys and clicks come to the server.
 
 Usage: python smoke.py PROGRAM SCREENSHOT.png
 """
@@ -19,6 +20,7 @@ import time
 
 WIDTH, HEIGHT = 400, 300
 # The colors of the four quarters of the remote screen (red, green, blue).
+LOGO_COLOR = (255, 122, 89)
 COLORS = [(200, 40, 40), (40, 160, 40), (40, 40, 200), (230, 200, 40)]
 
 
@@ -110,11 +112,12 @@ class Server(threading.Thread):
 class Desktop:
     """The base class for the local screen, mouse and keyboard."""
 
-    def prepare(self, process):
+    def prepare(self, process, title):
         """Put the window of the program at the front.
 
         Parameters:
             process  The program.
+            title    The title of the window.
         """
 
     def screenshot(self):
@@ -130,11 +133,11 @@ class Desktop:
 class WindowsDesktop(Desktop):
     """Uses the functions of user32."""
 
-    def prepare(self, process):
+    def prepare(self, process, title):
         user32 = ctypes.windll.user32
         user32.SetProcessDPIAware()
-        window = user32.FindWindowW(None, "smoke test - SolidVNC (F8 opens the menu)")
-        assert window, "There is no viewer window."
+        window = user32.FindWindowW(None, title)
+        assert window, f"There is no window with the title {title}."
         # Windows permits this only after an input. Thus push Alt first.
         user32.keybd_event(0x12, 0, 0, 0)
         user32.SetForegroundWindow(window)
@@ -150,7 +153,7 @@ class WindowsDesktop(Desktop):
 
     def key(self, letter):
         user32 = ctypes.windll.user32
-        code = ord(letter.upper())
+        code = 0x0D if letter == "Return" else ord(letter.upper())
         scan = user32.MapVirtualKeyW(code, 0)
         user32.keybd_event(code, scan, 0, 0)
         time.sleep(0.05)
@@ -176,7 +179,7 @@ class MacDesktop(Desktop):
         self.graphics.CGMainDisplayID.restype = ctypes.c_uint32
         self.graphics.CGDisplayPixelsWide.restype = ctypes.c_size_t
 
-    def prepare(self, process):
+    def prepare(self, process, title):
         script = ('tell application "System Events" to set frontmost of '
                   f"(first process whose unix id is {process.pid}) to true")
         subprocess.run(["osascript", "-e", script], timeout=30, check=False)
@@ -192,7 +195,7 @@ class MacDesktop(Desktop):
             time.sleep(0.2)
 
     def key(self, letter):
-        codes = {"a": 0, "b": 11}
+        codes = {"a": 0, "Return": 36}
         for down in (True, False):
             event = self.graphics.CGEventCreateKeyboardEvent(None, codes[letter], down)
             self.graphics.CGEventPost(0, event)
@@ -228,6 +231,18 @@ def eventually(condition, seconds=20):
             return True
         time.sleep(0.1)
     return False
+
+
+def shows_logo(picture):
+    """Tell if the logo of the start window is on the screen.
+
+    Parameters:
+        picture  The screenshot.
+    """
+    data = picture.tobytes()
+    count = sum(1 for i in range(0, len(data), 3)
+                if all(abs(data[i + part] - LOGO_COLOR[part]) < 30 for part in range(3)))
+    return count >= 20
 
 
 def find_colors(picture):
@@ -273,11 +288,20 @@ def main(program, output):
 
     with tempfile.TemporaryDirectory() as settings:
         environment = dict(os.environ, SOLIDVNC_CONFIG_DIR=settings)
-        process = subprocess.Popen([os.path.abspath(program), f"127.0.0.1::{server.port}"], env=environment)
+        # The start window shows the last computer, thus the Return key connects.
+        with open(os.path.join(settings, "recent.txt"), "w", encoding="utf-8") as recent:
+            recent.write(f"127.0.0.1::{server.port}\n")
+        process = subprocess.Popen([os.path.abspath(program)], env=environment)
         try:
+            visible = eventually(lambda: shows_logo(desktop.screenshot()))
+            check("the start window is on the screen", visible)
+            desktop.prepare(process, "SolidVNC")
+            time.sleep(1)
+            desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
+            desktop.key("Return")
             check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
             time.sleep(2)
-            desktop.prepare(process)
+            desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
             time.sleep(1)
             picture = desktop.screenshot()
             picture.save(output)

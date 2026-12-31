@@ -45,7 +45,8 @@ not do this.
 ## Test the windows on Windows and macOS
 
 `tests/gui/smoke.py` has its own VNC server. It needs only Python and
-Pillow. It examines the picture on the screen, the keys and the mouse.
+Pillow. It connects from the start window. Then it examines the picture on
+the screen, the keys and the mouse.
 
 ```sh
 python -m pip install pillow

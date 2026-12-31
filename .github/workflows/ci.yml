@@ -220,7 +220,7 @@ jobs:
         if: always()
         with:
           name: screenshots-${{ matrix.target }}
-          path: screenshot.png
+          path: screenshot*.png
           if-no-files-found: ignore
           retention-days: 7
       - name: Find why a program does not start
