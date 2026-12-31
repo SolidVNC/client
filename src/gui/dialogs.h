@@ -2,9 +2,13 @@
 #pragma once
 
 #include <afxwin.h>
+#include <afxcmn.h>
 #include <afxdlgs.h>
 
+#include <array>
+
 #include "gui/resource.h"
+#include "gui/style.h"
 #include "solidvnc/base/session.h"
 #include "viewer/connection_file.h"
 #include "viewer/server_trust.h"
@@ -12,7 +16,7 @@
 namespace solidvnc::gui {
 
 /** Asks for the user name and the password. */
-class PasswordDialog : public CDialog {
+class PasswordDialog : public StyledDialog {
 public:
     /**
      * Make the dialog.
@@ -20,7 +24,7 @@ public:
      * @param parent   The window below the dialog.
      */
     PasswordDialog(const CredentialRequest& request, CWnd* parent)
-        : CDialog(IDD_PASSWORD, parent), request_(request) {}
+        : StyledDialog(IDD_PASSWORD, parent), request_(request) {}
 
     /** Get the answer of the user. The dialog does not keep it. */
     Credentials takeCredentials() { return std::move(credentials_); }
@@ -30,12 +34,16 @@ protected:
     void OnOK() override;
 
 private:
+    /** Remove the line for the user name, and move the controls below it. */
+    void hideUserName();
+
     CredentialRequest request_;
+    IconView icon_;
     Credentials credentials_;
 };
 
 /** Asks if the server is the correct computer. */
-class IdentityDialog : public CDialog {
+class IdentityDialog : public StyledDialog {
 public:
     /**
      * Make the dialog.
@@ -46,7 +54,7 @@ public:
      */
     IdentityDialog(viewer::TrustQuestion question, ServerIdentity identity, std::string computer,
                    CWnd* parent)
-        : CDialog(IDD_IDENTITY, parent), question_(question), identity_(std::move(identity)),
+        : StyledDialog(IDD_IDENTITY, parent), question_(question), identity_(std::move(identity)),
           computer_(std::move(computer)) {}
 
 protected:
@@ -56,16 +64,46 @@ private:
     viewer::TrustQuestion question_;
     ServerIdentity identity_;
     std::string computer_;
+    IconView icon_;
+};
+
+/** The data for the connection information window. */
+struct ConnectionInformation {
+    std::string name;
+    std::string address;
+    Size screen;
+    SecurityInfo security;
+    ServerIdentity identity;  ///< It is empty if the server has none.
+};
+
+/** Shows the computer and the safety of a connection. */
+class InformationDialog : public StyledDialog {
+public:
+    /**
+     * Make the dialog.
+     * @param information  The data.
+     * @param parent       The window below the dialog.
+     */
+    InformationDialog(ConnectionInformation information, CWnd* parent)
+        : StyledDialog(IDD_INFORMATION, parent), information_(std::move(information)) {}
+
+protected:
+    BOOL OnInitDialog() override;
+
+private:
+    ConnectionInformation information_;
+    Divider divider_;
+    std::array<IconView, 3> icons_;
 };
 
 /** Shows the version and the license. */
-class AboutDialog : public CDialog {
+class AboutDialog : public StyledDialog {
 public:
     /**
      * Make the dialog.
      * @param parent  The window below the dialog.
      */
-    explicit AboutDialog(CWnd* parent) : CDialog(IDD_ABOUT, parent) {}
+    explicit AboutDialog(CWnd* parent) : StyledDialog(IDD_ABOUT, parent) {}
 
 protected:
     BOOL OnInitDialog() override;
@@ -133,7 +171,7 @@ private:
 bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, CWnd* parent);
 
 /** The start window. It asks for a computer. */
-class LauncherDialog : public CDialog {
+class LauncherDialog : public StyledDialog {
 public:
     /**
      * Make the window.
@@ -141,7 +179,7 @@ public:
      * @param initial  The address and the settings to start with.
      */
     LauncherDialog(viewer::SettingsStore& store, viewer::SavedConnection initial)
-        : CDialog(IDD_LAUNCHER), store_(store), connection_(std::move(initial)) {}
+        : StyledDialog(IDD_LAUNCHER, nullptr), store_(store), connection_(std::move(initial)) {}
 
     /** Get the computer that the user selected. */
     const viewer::SavedConnection& connection() const noexcept { return connection_; }
@@ -152,14 +190,24 @@ protected:
     afx_msg void OnOptions();
     afx_msg void OnOpenFile();
     afx_msg void OnAbout();
+    afx_msg void OnRecent(UINT control);
+    BOOL PreTranslateMessage(MSG* message) override;
     DECLARE_MESSAGE_MAP()
 
 private:
-    /** Show the last computers in the list. */
+    /** Show the last computers in the list and as links. */
     void fillAddresses();
 
     viewer::SettingsStore& store_;
     viewer::SavedConnection connection_;
+    std::array<IconView, 2> icons_;
+    Divider divider_;
+    std::array<LinkButton, IDC_RECENT_LAST - IDC_RECENT_FIRST + 1> recent_;
+    std::array<CRect, IDC_RECENT_LAST - IDC_RECENT_FIRST + 1> recentAreas_;  ///< The full space for each link.
+    LinkButton openFile_;
+    IconButton options_;
+    IconButton about_;
+    CToolTipCtrl tips_;  ///< The names of the buttons that have only an icon.
 };
 
 }  // namespace solidvnc::gui

@@ -123,6 +123,7 @@ void drawPicture(CDC& dc, CPoint position, const Framebuffer& picture) {
 }
 
 void drawIcon(CDC& dc, const CRect& area, Icon icon, COLORREF color, COLORREF background) {
+    dc.FillSolidRect(area, background);
     const int side = std::min(area.Width(), area.Height());
     Framebuffer picture = emptyPicture({side, side}, background);
     const VectorShape shape(kIcons.at(static_cast<std::size_t>(icon)));

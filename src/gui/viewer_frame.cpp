@@ -262,13 +262,7 @@ void ViewerFrame::OnCtrlAltDel() {
 void ViewerFrame::OnSendF8() { connection_->sendKeys({viewer::keysym::kF8}); }
 
 void ViewerFrame::OnInfo() {
-    const Size size = view_.remoteSize();
-    std::string text = "Computer: " + name_ + "\nAddress: " + target_.address +
-                       "\nScreen: " + std::to_string(size.width) + " x " + std::to_string(size.height) +
-                       "\nSecurity: " + security_.name + "\nEncryption: ";
-    text += security_.encryptionBits > 0 ? std::to_string(security_.encryptionBits) + " bits" : "none";
-    if (!identity_.catchphrase.empty()) text += "\nCatchphrase: " + identity_.catchphrase;
-    MessageBox(toCString(text), _T("Connection information"), MB_OK | MB_ICONINFORMATION);
+    InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_}, this).DoModal();
 }
 
 void ViewerFrame::OnUpdateFullScreen(CCmdUI* item) { item->SetCheck(fullScreen_ ? 1 : 0); }

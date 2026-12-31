@@ -171,6 +171,12 @@ void StyledDialog::setFont(CFont& font, std::initializer_list<int> controls) {
     for (const int control : controls) GetDlgItem(control)->SetFont(&font);
 }
 
+void StyledDialog::removeMargins(std::initializer_list<int> controls) {
+    for (const int control : controls) {
+        SendDlgItemMessage(control, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+    }
+}
+
 BEGIN_MESSAGE_MAP(IconView, CStatic)
     ON_WM_PAINT()
 END_MESSAGE_MAP()
@@ -186,6 +192,17 @@ void IconView::OnPaint() {
     CRect area;
     GetClientRect(area);
     drawIcon(dc, area, icon_, color_, palette().background);
+}
+
+BEGIN_MESSAGE_MAP(Divider, CStatic)
+    ON_WM_PAINT()
+END_MESSAGE_MAP()
+
+void Divider::OnPaint() {
+    CPaintDC dc(this);
+    CRect area;
+    GetClientRect(area);
+    dc.FillSolidRect(area, palette().divider);
 }
 
 void FlatButton::DrawItem(DRAWITEMSTRUCT* item) {

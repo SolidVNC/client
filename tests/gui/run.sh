@@ -231,6 +231,16 @@ test_launcher() {
   check "the menu closes the connection" eventually no_window 'F8 opens the menu'
   check "the program ends" eventually ended
   check "the program keeps the address" received config/recent.txt "localhost::$port"
+
+  # Tab goes to the Connect button, the link to open a file, and the first computer.
+  start
+  eventually window '^SolidVNC$'
+  settle
+  shot recent
+  user key --delay 100 Tab Tab Tab Return
+  check "a link to a last computer connects" eventually window '^Sign in$'
+  user key Escape
+  user key Return
 }
 
 test_viewer() {

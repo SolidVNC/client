@@ -58,6 +58,28 @@ the catchphrase by telephone.
 below it, with a weight for each. Small text stays legible. Refer to
 [Benchmarks](benchmarks.md). The window scales only the areas that changed.
 
+## Appearance
+
+`src/gui/style.h` has the appearance that all windows share:
+
+| Part | Function |
+| --- | --- |
+| `Styled<Base>` | Gives a window a white body and the band with the logo |
+| `StyledDialog` | The base class of the dialogs. It uses the message font of the system. |
+| `IconView`, `Divider` | Show a line icon, or a thin line |
+| `LinkButton`, `IconButton` | Buttons that look like a link or an icon. Their base class is `FlatButton`. |
+| `palette()` | The colors. With high contrast, they are the colors of the user. |
+
+`src/gui/artwork.cpp` has the logo and the icons as SVG path data.
+`VectorShape` draws them with smooth edges. It uses no function of the
+system, thus the result is the same on Windows 95 and on macOS.
+
+To use the appearance in a new window that is not a dialog:
+
+1. Use `Styled<CFrameWnd>` as the base class, and set `WS_CLIPCHILDREN`.
+2. In `OnCreate`, call `fonts_.create(messageFont())`.
+3. Set `band_`. Put your own controls after `bandLogoWidth()`.
+
 ## Keyboard
 
 The core sends X11 key symbols. `keyboard.cpp` changes the Windows key codes

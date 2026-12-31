@@ -132,6 +132,12 @@ protected:
      */
     void setFont(CFont& font, std::initializer_list<int> controls);
 
+    /**
+     * Align the text of edit controls with the text above them.
+     * @param controls  The numbers of the controls.
+     */
+    void removeMargins(std::initializer_list<int> controls);
+
 private:
     std::vector<BYTE> template_;  ///< The resource with the message font.
 };
@@ -155,6 +161,13 @@ protected:
 private:
     Icon icon_ = Icon::Info;
     COLORREF color_ = 0;
+};
+
+/** A thin line between two parts of a window. Use it for a static control. */
+class Divider : public CStatic {
+protected:
+    afx_msg void OnPaint();
+    DECLARE_MESSAGE_MAP()
 };
 
 /**
