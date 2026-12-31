@@ -2,10 +2,12 @@
 
 # The windows are a library, because the connection manager will use them too.
 add_library(solidvnc_gui STATIC
+  artwork.cpp
   clipboard.cpp
   cursor.cpp
   dialogs.cpp
   remote_view.cpp
+  style.cpp
   viewer_frame.cpp)
 target_link_libraries(solidvnc_gui PUBLIC solidvnc_viewer solidvnc_mfc)
 solidvnc_options(solidvnc_gui)

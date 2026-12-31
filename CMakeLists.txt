@@ -28,6 +28,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/scaler.cpp
   src/viewer/server_trust.cpp
   src/viewer/unicode.cpp
+  src/viewer/vector_shape.cpp
   src/viewer/view_layout.cpp
   src/viewer/viewer_connection.cpp)
 target_include_directories(solidvnc_viewer PUBLIC src)
