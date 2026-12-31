@@ -137,7 +137,10 @@ void ViewerFrame::handle(const viewer::event::Connected&) {
     view_.setMessage(_T(""));
     if (target_.options.fullScreen) setFullScreen(true);
     updateTitle();
-    sendClipboard();
+    // The clipboard can have a secret from before the connection. Send that
+    // text only to a computer with an identity that the user accepted.
+    if (security_.identified) sendClipboard();
+    else clipboard_ = readClipboard(*this).value_or("");
 }
 
 void ViewerFrame::handle(const viewer::event::SecurityKnown& event) { security_ = event.security; }

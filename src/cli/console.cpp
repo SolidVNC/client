@@ -3,14 +3,14 @@
 
 #include <cstdio>
 
+#include "viewer/unicode.h"
+
 #ifdef _WIN32
 #include <windows.h>
 
 #include <io.h>
 #ifdef UNICODE
 #include <shellapi.h>
-
-#include "viewer/unicode.h"
 #endif
 #else
 #include <termios.h>
@@ -73,6 +73,15 @@ std::vector<std::string> consoleArguments(int count, char** values) {
     for (int i = 1; i < count; ++i) result.emplace_back(values[i]);
 #endif
     return result;
+}
+
+std::string printable(std::string_view text) {
+    std::wstring wide = utf8ToWide(text);
+    for (wchar_t& c : wide) {
+        const bool control = c < 0x20 || (c >= 0x7F && c < 0xA0);
+        if (control && c != L'\t' && c != L'\n') c = L'?';
+    }
+    return wideToUtf8(wide);
 }
 
 bool consoleIsInteractive() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -179,6 +180,30 @@ TEST_CASE("View-only sends no keys") {
     viewer.connection.setViewOnly(false);
     viewer.connection.sendKey('b', true);
     CHECK(nextMessage(server, 4).back() == 'b');
+}
+
+TEST_CASE("A server cannot fill the memory with events") {
+    LocalServer server;
+    TestViewer viewer(server.address());
+    acceptViewer(server);
+    viewer.next<event::Connected>();
+    constexpr int kCount = 1000;
+    ServerScript script;
+    for (int i = 0; i < kCount; ++i) script.u8(2).u8(3).pad(3).u32(1).text("a");  // Bell and clipboard
+    script.u8(3).pad(3).u32(4).text("last");
+    server.send(script);
+
+    std::size_t count = 0;
+    std::string text;
+    while (text != "last") {
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        const auto events = viewer.connection.takeEvents();
+        count = std::max(count, events.size());
+        for (const Event& item : events) {
+            if (const auto* clipboard = std::get_if<event::ClipboardChanged>(&item)) text = clipboard->text;
+        }
+    }
+    CHECK(count <= 5);
 }
 
 TEST_CASE("The user can cancel the sign-in") {

@@ -31,7 +31,7 @@ bool ConsoleViewer::process(Clock::time_point end) {
     }
     if (!connection_.picture().takeDamage().empty()) hasPicture_ = true;
     if (result_ && result_->reason != EndReason::Stopped) {
-        throw Error(result_->reason, result_->message);
+        throw Error(result_->reason, printable(result_->message));
     }
     return true;
 }
@@ -106,7 +106,7 @@ void ConsoleViewer::handle(const event::CredentialsNeeded& event) {
 }
 
 void ConsoleViewer::handle(const event::NameChanged& event) {
-    std::printf("Computer: %s\n", event.name.c_str());
+    std::printf("Computer: %s\n", printable(event.name).c_str());
 }
 
 void ConsoleViewer::handle(const event::SizeChanged& event) {
@@ -114,7 +114,7 @@ void ConsoleViewer::handle(const event::SizeChanged& event) {
 }
 
 void ConsoleViewer::handle(const event::ClipboardChanged& event) {
-    std::printf("Clipboard: %s\n", event.text.c_str());
+    std::printf("Clipboard: %s\n", printable(event.text).c_str());
 }
 
 void ConsoleViewer::handle(const event::Bell&) { std::puts("Bell"); }

@@ -45,6 +45,7 @@ trust.
 - [How to build it](docs/building.md)
 - [How to make the packages](docs/packaging.md)
 - [How it works](docs/architecture.md)
+- [How it protects you](docs/security.md)
 - [How we test it](docs/testing.md)
 - [How fast it is](docs/benchmarks.md)
 - [How to contribute](CONTRIBUTING.md)

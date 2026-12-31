@@ -6,6 +6,7 @@
 #include <string>
 
 #include "cli/actions.h"
+#include "cli/console.h"
 #include "cli/png.h"
 #include "screens.h"
 
@@ -68,6 +69,14 @@ TEST_CASE("encodePng makes a file with the same pixels") {
         }
     }
     CHECK(same);
+}
+
+TEST_CASE("Text from the server cannot operate the terminal") {
+    CHECK(printable("Office \xC3\xA9\t1\n") == "Office \xC3\xA9\t1\n");
+    CHECK(printable("a\x1B]0;b\x07") == "a?]0;b?");
+    // U+009B starts a command, the same as ESC and [.
+    CHECK(printable("a\xC2\x9B" "2J") == "a?2J");
+    CHECK(printable("a\x9B" "2J").find('\x9B') == std::string::npos);
 }
 
 TEST_CASE("The command line keeps the steps") {

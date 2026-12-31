@@ -66,9 +66,7 @@ void CommandLine::readTarget(const std::string& argument) {
         connection_.address = argument;
         return;
     }
-    const auto text = readFile(argument);
-    if (!text) throw OptionError("Cannot read the file " + argument + ".");
-    connection_ = parseConnection(*text, connection_.options);
+    connection_ = openConnectionFile(argument, connection_.options);
     if (connection_.address.empty()) throw OptionError("The file " + argument + " has no address.");
 }
 

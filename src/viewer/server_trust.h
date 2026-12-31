@@ -52,6 +52,9 @@ public:
     void accept(const Endpoint& server, const ServerIdentity& identity);
 
 private:
+    /** Read the file, if there is one. */
+    void load();
+
     std::string path_;
     KnownServers servers_;
 };

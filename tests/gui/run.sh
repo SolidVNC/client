@@ -308,7 +308,10 @@ test_viewer() {
 
 test_sizes() {
   DISPLAY=$remote_display vncconfig -nowin >/dev/null 2>&1 &
+  printf 'an old secret' | DISPLAY=$local_display xclip -selection clipboard
   connect
+  settle
+  check "text from before the connection stays here" not clipboard_is "$remote_display" 'an old secret'
   printf 'from the server' | DISPLAY=$remote_display xclip -selection clipboard
   check "text comes from the server" eventually clipboard_is "$local_display" 'from the server'
   # The viewer examines the clipboard when its window becomes active.
