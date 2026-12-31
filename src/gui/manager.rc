@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+//
+// The resources of the connection manager. It also has all of the windows
+// of the quick launcher.
+#include "gui/solidvnc.rc"
+
+IDR_MANAGER MENU
+BEGIN
+  POPUP "&File"
+  BEGIN
+    MENUITEM "&Connect\tEnter", ID_MANAGER_CONNECT
+    MENUITEM SEPARATOR
+    MENUITEM "&New computer...\tCtrl+N", ID_MANAGER_NEW
+    MENUITEM "&Edit...\tF2", ID_MANAGER_EDIT
+    MENUITEM "&Delete\tDel", ID_MANAGER_DELETE
+    MENUITEM SEPARATOR
+    MENUITEM "E&xit", IDCANCEL
+  END
+  POPUP "&View"
+  BEGIN
+    MENUITEM "&Pictures", ID_MANAGER_PICTURES
+    MENUITEM "&Details", ID_MANAGER_DETAILS
+  END
+  POPUP "&Help"
+  BEGIN
+    MENUITEM "&About SolidVNC...", IDC_ABOUT
+  END
+END
+
+// The menu that opens with the right mouse button.
+IDR_COMPUTER MENU
+BEGIN
+  POPUP "Computer"
+  BEGIN
+    MENUITEM "&Connect", ID_MANAGER_CONNECT
+    MENUITEM SEPARATOR
+    MENUITEM "&New computer...", ID_MANAGER_NEW
+    MENUITEM "&Edit...", ID_MANAGER_EDIT
+    MENUITEM "&Delete", ID_MANAGER_DELETE
+  END
+END
+
+IDR_MANAGER ACCELERATORS
+BEGIN
+  "N", ID_MANAGER_NEW, VIRTKEY, CONTROL
+  "F", ID_MANAGER_SEARCH, VIRTKEY, CONTROL
+  VK_F2, ID_MANAGER_EDIT, VIRTKEY
+END
+
+// The program calculates the positions of the controls. The sequence here
+// is the sequence of the Tab key.
+IDD_MANAGER DIALOGEX 0, 0, 440, 290
+STYLE DS_SHELLFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_CLIPCHILDREN
+CAPTION "SolidVNC connection manager"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  // Screen readers read this text for the search box.
+  LTEXT "Address or search text:", -1, 0, 0, 10, 10, NOT WS_VISIBLE
+  EDITTEXT IDC_SEARCH, 0, 0, 10, 10, ES_AUTOHSCROLL
+  PUSHBUTTON "&New...", ID_MANAGER_NEW, 0, 0, 10, 10
+  LISTBOX IDC_GROUPS, 0, 0, 10, 10, LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT | NOT WS_BORDER | WS_VSCROLL | WS_TABSTOP
+  // The style is LVS_AUTOARRANGE | LVS_SHOWSELALWAYS | LVS_SINGLESEL.
+  CONTROL "", IDC_COMPUTERS, "SysListView32", 0x010C | WS_TABSTOP, 0, 0, 10, 10
+  CTEXT "", IDC_EMPTY, 0, 0, 10, 10, SS_NOPREFIX
+END

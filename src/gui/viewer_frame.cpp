@@ -7,6 +7,7 @@
 #include "gui/clipboard.h"
 #include "gui/dialogs.h"
 #include "gui/text.h"
+#include "viewer/thumbnail.h"
 
 namespace solidvnc::gui {
 namespace {
@@ -61,7 +62,7 @@ END_MESSAGE_MAP()
 ViewerFrame::ViewerFrame(viewer::SavedConnection target) : target_(std::move(target)) {}
 
 SessionResult ViewerFrame::run() {
-    name_ = target_.address;
+    name_ = target_.label();
     if (!Create(nullptr, _T("SolidVNC"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CRect(0, 0, 640, 480))) {
         AfxThrowResourceException();
     }
@@ -87,6 +88,7 @@ SessionResult ViewerFrame::run() {
         DestroyWindow();
         throw;
     }
+    updatePreview();
     view_.setConnection(nullptr);
     connection_.reset();
     DestroyWindow();
@@ -154,7 +156,8 @@ void ViewerFrame::handle(const viewer::event::CredentialsNeeded& event) {
 }
 
 void ViewerFrame::handle(const viewer::event::NameChanged& event) {
-    if (!event.name.empty()) name_ = event.name;
+    // The user selected the name of a saved computer.
+    if (!event.name.empty() && target_.name.empty()) name_ = event.name;
     updateTitle();
 }
 
@@ -179,6 +182,16 @@ void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
 void ViewerFrame::handle(const viewer::event::Ended& event) {
     result_ = event.result;
     EndModalLoop(IDOK);
+}
+
+void ViewerFrame::updatePreview() {
+    if (target_.name.empty() || !target_.options.preview || !sized_) return;
+    try {
+        const viewer::ThumbnailStore store(viewer::thumbnailDirectory());
+        connection_->picture().read([&](const Framebuffer& picture) { store.save(target_.address, picture); });
+    } catch (const std::exception&) {
+        // The connection was good. A missing picture is not worth a message.
+    }
 }
 
 void ViewerFrame::updateTitle() {

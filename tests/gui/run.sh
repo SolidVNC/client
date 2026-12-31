@@ -6,9 +6,11 @@
 #
 # Parameters:
 #   $1     The program, for example build/src/gui/solidvnc. A name that ends
-#          with .exe starts with Wine.
+#          with .exe starts with Wine. The connection manager must be in the
+#          same directory.
 #   $2     The directory for the screenshots.
-#   $3...  Optional. The parts of the test: launcher viewer sizes certificate.
+#   $3...  Optional. The parts of the test: launcher viewer sizes certificate
+#          manager.
 #          The default is all of them.
 #
 # Environment:
@@ -22,6 +24,7 @@ shots=$(realpath "$2")
 shift 2
 size=1024x768
 run=("$program")
+manager=("$program-manager")
 wait_scale=1
 full_screen=yes
 if [ -n "${WINDOWED:-}" ]; then
@@ -32,6 +35,7 @@ fi
 if [[ $program == *.exe ]]; then
   export WINEDEBUG=-all WINEDLLOVERRIDES=mscoree,mshtml=
   run=(wine "$program")
+  manager=(wine "${program%.exe}-manager.exe")
   wait_scale=2
 fi
 
@@ -39,7 +43,7 @@ fi
 # operate at the same time, because each part has its own screens. But Wine
 # can use only one screen at a time.
 if [ $# -ne 1 ]; then
-  [ $# -gt 0 ] || set -- launcher viewer sizes certificate
+  [ $# -gt 0 ] || set -- launcher viewer sizes certificate manager
   logs=$(mktemp -d)
   for part in "$@"; do
     "$0" "$program" "$shots" "$part" >"$logs/$part" 2>&1 &
@@ -140,6 +144,15 @@ same_picture() {
 #   $2  The regular expression.
 received() { grep -qE -- "$2" "$1"; }
 
+# Tell that a file does not have a text. The parameters are those of received().
+not_received() { ! received "$@"; }
+
+# Tell if there is a file.
+#
+# Parameters:
+#   $1  The pattern of the path.
+has_file() { compgen -G "$1" >/dev/null; }
+
 # Get the size of the remote screen.
 remote_size() { DISPLAY=$remote_display xdpyinfo | awk '/dimensions:/ { print $2 }'; }
 
@@ -162,6 +175,14 @@ clipboard_is() { [ "$(clipboard "$1")" = "$2" ]; }
 start() {
   DISPLAY=$local_display "${run[@]}" "$@" >>program.txt 2>&1 &
   viewer=$!
+}
+
+# Start the connection manager.
+start_manager() {
+  DISPLAY=$local_display "${manager[@]}" >>program.txt 2>&1 &
+  viewer=$!
+  eventually window '^SolidVNC connection manager$'
+  settle
 }
 
 # Type the password when the program asks for it.
@@ -232,12 +253,12 @@ test_launcher() {
   check "the program ends" eventually ended
   check "the program keeps the address" received config/recent.txt "localhost::$port"
 
-  # Tab goes to the Connect button, the link to open a file, and the first computer.
+  # Tab goes to Connect, Save, the link to open a file, and the first computer.
   start
   eventually window '^SolidVNC$'
   settle
   shot recent
-  user key --delay 100 Tab Tab Tab Return
+  user key --delay 100 Tab Tab Tab Tab Return
   check "a link to a last computer connects" eventually window '^Sign in$'
   user key Escape
   user key Return
@@ -289,6 +310,92 @@ test_sizes() {
   shot resized
   kill $server
   check "the viewer tells that the server stopped" eventually window '^solidvnc'
+}
+
+test_manager() {
+  local list=config/computers.txt
+  start_manager
+  check "the manager opens" window '^SolidVNC connection manager$'
+  shot manager-empty
+  user key ctrl+n
+  check "the window for a new computer opens" eventually window '^New computer$'
+  settle
+  user type 'Test "PC" 1'
+  user key Tab
+  user type "localhost::$port"
+  user key Tab
+  user type Work
+  shot new-computer
+  user key Return
+  check "the list has the computer" eventually received $list '^\[Test "PC" 1\]'
+  check "the list has the address" received $list "^address = localhost::$port"
+  check "the list has the group" received $list '^group = Work'
+  settle
+  user key ctrl+n
+  eventually window '^New computer$'
+  settle
+  user type 'test "pc" 1'
+  user key Tab
+  user type other
+  user key Return
+  check "two computers cannot have the same name" eventually window '^solidvnc-manager'
+  user key Return
+  eventually window '^New computer$'
+  settle
+  user type Other
+  user key Return
+  check "the user can correct the name" eventually received $list '^\[Other\]'
+  settle
+
+  user key ctrl+f
+  user type 'work tes'
+  shot search
+  user key Return
+  sign_in secret
+  check "a search and the Return key connect" eventually window '^Test "PC" 1 - SolidVNC \(F8'
+  check "the manager stays open" window '^SolidVNC connection manager$'
+  menu c
+  check "the viewer closes" eventually no_window 'F8 opens the menu'
+  check "the program keeps a small picture" eventually has_file 'config/thumbnails/*.bmp'
+  shot manager
+
+  user key ctrl+a
+  user type Other
+  user key Tab Tab Tab
+  user key Delete
+  check "the program asks before it deletes" eventually window '^solidvnc-manager'
+  user key alt+y
+  check "the list does not have the computer" eventually not_received $list '^\[Other\]'
+  settle
+  user key alt+v
+  user key d
+  check "the program remembers the view" eventually received config/manager.txt '^view = details'
+  shot details
+  user key alt+f
+  user key x
+  check "the manager ends" eventually ended
+
+  start 'test "PC" 1'
+  check "the launcher knows the saved computer" eventually window '^Sign in$'
+  settle
+  user key Escape
+  eventually ended
+
+  start
+  eventually window '^SolidVNC$'
+  settle
+  user key ctrl+a
+  user type saved-pc
+  user key alt+s
+  check "the launcher can save a computer" eventually window '^New computer$'
+  settle
+  user type 'From the launcher'
+  user key Return
+  check "the list has the computer of the launcher" eventually received $list '^\[From the launcher\]'
+  check "the list has its address" received $list '^address = saved-pc'
+  settle
+  shot launcher-saved
+  user key Escape
 }
 
 # Make a certificate, and start a server that uses it.

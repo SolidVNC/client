@@ -5,10 +5,14 @@ The script has its own small VNC server. Thus it needs only Python and
 Pillow, and it can test a computer that has no TigerVNC server. It examines
 that the picture is on the screen, and that keys and clicks come to the server.
 
+If the name of the program contains "manager", the script opens the
+connection from the list of saved computers.
+
 Usage: python smoke.py PROGRAM SCREENSHOT.png
 """
 import ctypes
 import os
+import signal
 import socket
 import struct
 import subprocess
@@ -110,11 +114,12 @@ class Server(threading.Thread):
 class Desktop:
     """The base class for the local screen, mouse and keyboard."""
 
-    def prepare(self, process):
-        """Put the window of the program at the front.
+    def prepare(self, process, title):
+        """Put a window at the front.
 
         Parameters:
             process  The program.
+            title    The title of the window.
         """
 
     def screenshot(self):
@@ -130,11 +135,11 @@ class Desktop:
 class WindowsDesktop(Desktop):
     """Uses the functions of user32."""
 
-    def prepare(self, process):
+    def prepare(self, process, title):
         user32 = ctypes.windll.user32
         user32.SetProcessDPIAware()
-        window = user32.FindWindowW(None, "smoke test - SolidVNC (F8 opens the menu)")
-        assert window, "There is no viewer window."
+        window = user32.FindWindowW(None, title)
+        assert window, f"There is no window with the title {title}."
         # Windows permits this only after an input. Thus push Alt first.
         user32.keybd_event(0x12, 0, 0, 0)
         user32.SetForegroundWindow(window)
@@ -176,9 +181,12 @@ class MacDesktop(Desktop):
         self.graphics.CGMainDisplayID.restype = ctypes.c_uint32
         self.graphics.CGDisplayPixelsWide.restype = ctypes.c_size_t
 
-    def prepare(self, process):
+    def prepare(self, process, title):
+        # The connection manager starts one more process for the viewer.
+        children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
+        number = (children.stdout.split() or [process.pid])[-1]
         script = ('tell application "System Events" to set frontmost of '
-                  f"(first process whose unix id is {process.pid}) to true")
+                  f"(first process whose unix id is {number}) to true")
         subprocess.run(["osascript", "-e", script], timeout=30, check=False)
 
     def scale(self, picture):
@@ -192,7 +200,7 @@ class MacDesktop(Desktop):
             time.sleep(0.2)
 
     def key(self, letter):
-        codes = {"a": 0, "b": 11}
+        codes = {"a": 0, "b": 11, "\r": 36}
         for down in (True, False):
             event = self.graphics.CGEventCreateKeyboardEvent(None, codes[letter], down)
             self.graphics.CGEventPost(0, event)
@@ -206,13 +214,26 @@ class LinuxDesktop(Desktop):
         subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
 
     def key(self, letter):
-        subprocess.run(["xdotool", "key", letter], check=True)
+        subprocess.run(["xdotool", "key", letter.replace("\r", "Return")], check=True)
 
     def screenshot(self):
         from PIL import Image
         with tempfile.NamedTemporaryFile(suffix=".png") as file:
             subprocess.run(["import", "-window", "root", file.name], check=True)
             return Image.open(file.name).convert("RGB")
+
+
+def stop(process):
+    """Stop a program and the programs that it started.
+
+    Parameters:
+        process  The program.
+    """
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process.pid)], capture_output=True, check=False)
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
 
 
 def eventually(condition, seconds=20):
@@ -273,11 +294,23 @@ def main(program, output):
 
     with tempfile.TemporaryDirectory() as settings:
         environment = dict(os.environ, SOLIDVNC_CONFIG_DIR=settings)
-        process = subprocess.Popen([os.path.abspath(program), f"127.0.0.1::{server.port}"], env=environment)
+        manager = "manager" in os.path.basename(program)
+        address = f"127.0.0.1::{server.port}"
+        command = [os.path.abspath(program)] + ([] if manager else [address])
+        if manager:
+            with open(os.path.join(settings, "computers.txt"), "w", encoding="utf-8") as file:
+                file.write(f"[smoke test]\naddress = {address}\n")
+        process = subprocess.Popen(command, env=environment, start_new_session=True)
         try:
+            if manager:
+                time.sleep(5)
+                desktop.prepare(process, "SolidVNC connection manager")
+                time.sleep(1)
+                desktop.screenshot().save(output.replace(".png", "-list.png"))
+                desktop.key("\r")
             check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
             time.sleep(2)
-            desktop.prepare(process)
+            desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
             time.sleep(1)
             picture = desktop.screenshot()
             picture.save(output)
@@ -299,8 +332,7 @@ def main(program, output):
             print("keys:", server.keys)
             check("the viewer continues to operate", process.poll() is None)
         finally:
-            process.kill()
-            process.wait()
+            stop(process)
     return 1 if failures else 0
 
 
