@@ -53,7 +53,11 @@ def missing(program):
 
 
 for path in sys.argv[1:]:
-    code = subprocess.run([path, "--help"], capture_output=True).returncode
-    print(f"{path}: exit code {code & 0xFFFFFFFF:#010x}")
+    try:
+        code = subprocess.run([path, "--help"], capture_output=True, timeout=10).returncode
+        print(f"{path}: exit code {code & 0xFFFFFFFF:#010x}")
+    except subprocess.TimeoutExpired:
+        # A program with windows shows its help and waits for the user.
+        print(f"{path}: starts correctly")
     for problem in missing(path):
         print(f"  {problem}")

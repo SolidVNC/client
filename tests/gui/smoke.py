@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
-"""Test the viewer window on Windows, macOS or Linux.
+"""Test the start window and the viewer window on Windows, macOS or Linux.
 
 The script has its own small VNC server. Thus it needs only Python and
 Pillow, and it can test a computer that has no TigerVNC server. It examines
-that the picture is on the screen, and that keys and clicks come to the server.
+that the start window connects, that the picture is on the screen, and that
+keys and clicks come to the server.
 
 If the name of the program contains "manager", the script opens the
 connection from the list of saved computers.
@@ -11,6 +12,7 @@ connection from the list of saved computers.
 Usage: python smoke.py PROGRAM SCREENSHOT.png
 """
 import ctypes
+import ctypes.wintypes
 import os
 import signal
 import socket
@@ -23,6 +25,7 @@ import time
 
 WIDTH, HEIGHT = 400, 300
 # The colors of the four quarters of the remote screen (red, green, blue).
+LOGO_COLOR = (255, 122, 89)
 COLORS = [(200, 40, 40), (40, 160, 40), (40, 40, 200), (230, 200, 40)]
 
 
@@ -140,10 +143,13 @@ class WindowsDesktop(Desktop):
         user32.SetProcessDPIAware()
         window = user32.FindWindowW(None, title)
         assert window, f"There is no window with the title {title}."
-        # Windows permits this only after an input. Thus push Alt first.
-        user32.keybd_event(0x12, 0, 0, 0)
-        user32.SetForegroundWindow(window)
-        user32.keybd_event(0x12, 0, 2, 0)
+        # Click the title bar, as a user does. A push of the Alt key would open
+        # the menu of the window, and the menu would then take the next key.
+        topmost, no_move_or_size = ctypes.c_void_p(-1), 0x0003
+        user32.SetWindowPos(ctypes.c_void_p(window), topmost, 0, 0, 0, 0, no_move_or_size)
+        area = ctypes.wintypes.RECT()
+        user32.GetWindowRect(ctypes.c_void_p(window), ctypes.byref(area))
+        self.click((area.left + area.right) // 2, area.top + 12)
 
     def click(self, x, y):
         user32 = ctypes.windll.user32
@@ -155,7 +161,7 @@ class WindowsDesktop(Desktop):
 
     def key(self, letter):
         user32 = ctypes.windll.user32
-        code = ord(letter.upper())
+        code = 0x0D if letter == "Return" else ord(letter.upper())
         scan = user32.MapVirtualKeyW(code, 0)
         user32.keybd_event(code, scan, 0, 0)
         time.sleep(0.05)
@@ -200,7 +206,7 @@ class MacDesktop(Desktop):
             time.sleep(0.2)
 
     def key(self, letter):
-        codes = {"a": 0, "b": 11, "\r": 36}
+        codes = {"a": 0, "Return": 36}
         for down in (True, False):
             event = self.graphics.CGEventCreateKeyboardEvent(None, codes[letter], down)
             self.graphics.CGEventPost(0, event)
@@ -214,7 +220,7 @@ class LinuxDesktop(Desktop):
         subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
 
     def key(self, letter):
-        subprocess.run(["xdotool", "key", letter.replace("\r", "Return")], check=True)
+        subprocess.run(["xdotool", "key", letter], check=True)
 
     def screenshot(self):
         from PIL import Image
@@ -249,6 +255,18 @@ def eventually(condition, seconds=20):
             return True
         time.sleep(0.1)
     return False
+
+
+def shows_logo(picture):
+    """Tell if the logo of the start window is on the screen.
+
+    Parameters:
+        picture  The screenshot.
+    """
+    data = picture.tobytes()
+    count = sum(1 for i in range(0, len(data), 3)
+                if all(abs(data[i + part] - LOGO_COLOR[part]) < 30 for part in range(3)))
+    return count >= 20
 
 
 def find_colors(picture):
@@ -294,20 +312,23 @@ def main(program, output):
 
     with tempfile.TemporaryDirectory() as settings:
         environment = dict(os.environ, SOLIDVNC_CONFIG_DIR=settings)
-        manager = "manager" in os.path.basename(program)
+        # The start window shows the last computer, and the manager selects the
+        # first one. Thus the Return key connects.
         address = f"127.0.0.1::{server.port}"
-        command = [os.path.abspath(program)] + ([] if manager else [address])
-        if manager:
-            with open(os.path.join(settings, "computers.txt"), "w", encoding="utf-8") as file:
-                file.write(f"[smoke test]\naddress = {address}\n")
-        process = subprocess.Popen(command, env=environment, start_new_session=True)
+        manager = "manager" in os.path.basename(program)
+        name, text, title = (
+            ("computers.txt", f"[smoke test]\naddress = {address}\n", "SolidVNC connection manager")
+            if manager else ("recent.txt", address + "\n", "SolidVNC"))
+        with open(os.path.join(settings, name), "w", encoding="utf-8") as file:
+            file.write(text)
+        process = subprocess.Popen([os.path.abspath(program)], env=environment, start_new_session=True)
         try:
-            if manager:
-                time.sleep(5)
-                desktop.prepare(process, "SolidVNC connection manager")
-                time.sleep(1)
-                desktop.screenshot().save(output.replace(".png", "-list.png"))
-                desktop.key("\r")
+            visible = eventually(lambda: shows_logo(desktop.screenshot()))
+            check("the start window is on the screen", visible)
+            desktop.prepare(process, title)
+            time.sleep(1)
+            desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
+            desktop.key("Return")
             check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
             time.sleep(2)
             desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
