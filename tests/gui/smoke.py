@@ -24,8 +24,9 @@ import time
 
 WIDTH, HEIGHT = 400, 300
 # The colors of the four quarters of the remote screen (red, green, blue).
-LOGO_COLOR = (255, 122, 89)
 COLORS = [(200, 40, 40), (40, 160, 40), (40, 40, 200), (230, 200, 40)]
+# The color of the band at the top of the start window.
+BAND_COLOR = (214, 228, 255)
 
 
 class Server(threading.Thread):
@@ -192,17 +193,12 @@ class MacDesktop(Desktop):
             # The connection manager starts one more process for the viewer.
             children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
             number = (children.stdout.split() or [process.pid])[-1]
-            script = ('tell application "System Events"\n'
-                      f"set program to first process whose unix id is {number}\n"
-                      "set frontmost of program to true\n"
-                      "get frontmost of program\n"
-                      "end tell")
-            answer = subprocess.run(["osascript", "-e", script], timeout=30, check=False,
-                                    capture_output=True, text=True)
-            return answer.stdout.strip() == "true"
+            script = ('tell application "System Events" to set frontmost of '
+                      f"(first process whose unix id is {number}) to true")
+            return subprocess.run(["osascript", "-e", script], timeout=30, check=False).returncode == 0
 
         # The window can be on the screen before System Events knows the program.
-        assert eventually(bring_to_front), "macOS does not put the program at the front."
+        assert eventually(bring_to_front), "macOS does not know the program."
 
     def scale(self, picture):
         display = self.graphics.CGMainDisplayID()
@@ -266,16 +262,19 @@ def eventually(condition, seconds=20):
     return False
 
 
-def shows_logo(picture):
-    """Tell if the logo of the start window is on the screen.
+def shows_band(picture):
+    """Tell if the band of the start window is on the screen.
+
+    The logo is too small for this test, because the icons of a Mac have the
+    same colors.
 
     Parameters:
         picture  The screenshot.
     """
     data = picture.tobytes()
     count = sum(1 for i in range(0, len(data), 3)
-                if all(abs(data[i + part] - LOGO_COLOR[part]) < 30 for part in range(3)))
-    return count >= 20
+                if all(abs(data[i + part] - BAND_COLOR[part]) < 20 for part in range(3)))
+    return count >= 5000
 
 
 def find_colors(picture):
@@ -332,19 +331,14 @@ def main(program, output):
             file.write(text)
         process = subprocess.Popen([os.path.abspath(program)], env=environment, start_new_session=True)
         try:
-            visible = eventually(lambda: shows_logo(desktop.screenshot()))
+            # A Mac translates an Intel program at its first start. This is slow.
+            visible = eventually(lambda: shows_band(desktop.screenshot()), 60)
             check("the start window is on the screen", visible)
-            # A Mac with the program of a different processor type can lose the
-            # first key, because the system still prepares the program.
-            for attempt in range(3):
-                desktop.prepare(process, title)
-                time.sleep(1)
-                desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
-                desktop.key("Return")
-                if eventually(lambda: server.updates, 10):
-                    break
-                print(f"Return key {attempt + 1} had no effect.")
-            check("the viewer connects and asks for the picture", server.updates)
+            desktop.prepare(process, title)
+            time.sleep(1)
+            desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
+            desktop.key("Return")
+            check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
             time.sleep(2)
             desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
             time.sleep(1)
