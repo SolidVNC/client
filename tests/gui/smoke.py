@@ -192,12 +192,17 @@ class MacDesktop(Desktop):
             # The connection manager starts one more process for the viewer.
             children = subprocess.run(["pgrep", "-P", str(process.pid)], capture_output=True, text=True)
             number = (children.stdout.split() or [process.pid])[-1]
-            script = ('tell application "System Events" to set frontmost of '
-                      f"(first process whose unix id is {number}) to true")
-            return subprocess.run(["osascript", "-e", script], timeout=30, check=False).returncode == 0
+            script = ('tell application "System Events"\n'
+                      f"set program to first process whose unix id is {number}\n"
+                      "set frontmost of program to true\n"
+                      "get frontmost of program\n"
+                      "end tell")
+            answer = subprocess.run(["osascript", "-e", script], timeout=30, check=False,
+                                    capture_output=True, text=True)
+            return answer.stdout.strip() == "true"
 
         # The window can be on the screen before System Events knows the program.
-        assert eventually(bring_to_front), "macOS does not know the program."
+        assert eventually(bring_to_front), "macOS does not put the program at the front."
 
     def scale(self, picture):
         display = self.graphics.CGMainDisplayID()
@@ -329,11 +334,17 @@ def main(program, output):
         try:
             visible = eventually(lambda: shows_logo(desktop.screenshot()))
             check("the start window is on the screen", visible)
-            desktop.prepare(process, title)
-            time.sleep(1)
-            desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
-            desktop.key("Return")
-            check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
+            # A Mac with the program of a different processor type can lose the
+            # first key, because the system still prepares the program.
+            for attempt in range(3):
+                desktop.prepare(process, title)
+                time.sleep(1)
+                desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
+                desktop.key("Return")
+                if eventually(lambda: server.updates, 10):
+                    break
+                print(f"Return key {attempt + 1} had no effect.")
+            check("the viewer connects and asks for the picture", server.updates)
             time.sleep(2)
             desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
             time.sleep(1)
