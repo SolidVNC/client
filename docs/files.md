@@ -10,7 +10,8 @@ You can write the computer in one of these forms:
 | `HOST:DISPLAY` | `office-pc:1` | Port 5900 plus the display number |
 | `HOST::PORT` | `office-pc::6000` | The port that you give |
 
-You can also give the path of a connection file.
+You can also give the name of a saved computer, or the path of a connection
+file. If a name has spaces, put it between quotation marks.
 
 ## Options
 
@@ -25,6 +26,7 @@ names.
 | `clipboard` | `yes`, `no` | `yes` | Share the clipboard text |
 | `require-256-bit` | `yes`, `no` | `no` | Refuse a server without a certificate and 256-bit encryption |
 | `scaling` | `fit`, `actual`, `resize` | `fit` | Refer to the list below |
+| `preview` | `yes`, `no` | `yes` | Keep a small picture of the screen of a saved computer |
 | `encoding` | `auto`, `tight`, `zrle`, `trle`, `zlib`, `hextile`, `rre`, `raw` | `auto` | How the server sends the picture |
 
 - `fit` makes the picture as large as the window.
@@ -38,7 +40,7 @@ solidvnc --full-screen --scaling fit office-pc:1
 ```
 
 An option on the command line has priority over a connection file. A
-connection file has priority over the settings file.
+connection file or a saved computer has priority over the settings file.
 
 ## Connection files
 
@@ -53,7 +55,28 @@ view-only = yes
 - Each line has a name, the character `=`, and a value.
 - A line that starts with `#` is a comment.
 - The program ignores a name that it does not know.
+- `name` and `group` are optional. The window title shows the name.
 - A connection file never contains a password.
+
+## Saved computers
+
+`computers.txt` has all saved computers. Each one starts with its name
+between brackets. The other lines are the same as in a connection file:
+
+```
+[Office PC]
+group = Work
+address = office-pc:1
+view-only = yes
+```
+
+- The file contains only the options that are different from the defaults of
+  the program. The settings file has no effect on a saved computer.
+- Two computers cannot have the same name. Capital letters make no
+  difference.
+- The file never contains a password.
+- If the file is damaged, the program shows the number of the incorrect line
+  and does not change the file.
 
 ## The files of the program
 
@@ -72,8 +95,12 @@ directory.
 | `settings.txt` | The default options |
 | `recent.txt` | The last 10 computers |
 | `known-servers.txt` | The certificates that you accepted |
+| `computers.txt` | The saved computers |
+| `manager.txt` | The view that you selected in the connection manager |
+| `thumbnails` | The small pictures of the saved computers |
 
 If you delete `known-servers.txt`, the program asks again about each server.
+You can delete `thumbnails` at any time.
 
 ## The command-line viewer
 

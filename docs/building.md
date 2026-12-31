@@ -72,7 +72,7 @@ cmake --build build
 | --- | --- | --- |
 | `SOLIDVNC_GUI` | on | Build the program with windows |
 | `SOLIDVNC_TESTS` | on | Build the tests |
-| `SOLIDVNC_BENCH` | off | Build the benchmark |
+| `SOLIDVNC_BENCH` | off | Build the benchmarks |
 | `SOLIDVNC_SANITIZE` | empty | Compile with sanitizers, for example `address,undefined` |
 | `SOLIDVNC_WERROR` | off | Stop when the compiler gives a warning |
 | `SOLIDVNC_MFC_BUILD` | `mfc` in the build directory | The directory for the MFC library |

@@ -3,10 +3,16 @@
 The SolidVNC client lets you see and control a different computer from your
 own computer.
 
-<p align="center"><img src="docs/images/launcher.png" alt="The start window, with a field for the computer and links to the last computers" width="490"></p>
+**It keeps your computers together.** The connection manager shows a picture
+of each saved computer. Put the computers in groups, find one quickly, and
+give each one its own settings.
+
+<p align="center"><img src="docs/images/manager.png" alt="The connection manager, with groups at the left and pictures of six computers" width="585"></p>
 
 **It starts quickly.** Type the name of a computer and connect. The program
 remembers the last computers for you.
+
+<p align="center"><img src="docs/images/launcher.png" alt="The start window, with a field for the computer and links to the last computers" width="490"></p>
 
 **It works with the VNC servers that you have.** We test each change with a
 TigerVNC server.
@@ -25,8 +31,8 @@ Windows 11, macOS and Linux.
 ## Status
 
 This is early work, and there is no release. You can connect, see the
-screen, and use the keyboard, the mouse and the clipboard. A list of saved
-computers comes next.
+screen, use the keyboard, the mouse and the clipboard, and save your
+computers. Installers come next.
 
 Some VNC servers have no encryption. Use them only on a network that you
 trust.

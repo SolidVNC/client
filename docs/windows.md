@@ -1,5 +1,54 @@
 # Use the windows
 
+There are two programs with windows. Both use the same list of saved
+computers, thus a change in one program is also in the other.
+
+| Program | Use it to |
+| --- | --- |
+| `solidvnc-manager`, the connection manager | See, find and change your saved computers |
+| `solidvnc`, the quick launcher | Type a name and connect |
+
+## Connection manager
+
+![The connection manager with a picture of each computer](images/manager.png)
+
+The groups are at the left side. The pictures show how each screen was at
+the end of its last connection.
+
+- To connect, double-click a computer, or select it and push Enter.
+- To add a computer, push **New**.
+- To change or delete a computer, use the right mouse button.
+- To see the addresses in a table, select **View**, then **Details**.
+
+Each connection opens in its own window. You can close the connection
+manager, and the connections continue.
+
+### Find a computer
+
+![A search for the word home](images/manager-search.png)
+
+Type a part of the name, the address or the group in the box at the top.
+Then push Enter to connect to the first computer. To connect to a computer
+that is not in the list, type its full address.
+
+| Key | Function |
+| --- | --- |
+| Ctrl+F | Go to the search box |
+| Escape | Delete the search text |
+| Ctrl+N | Add a computer |
+| F2 | Change the selected computer |
+| Delete | Delete the selected computer |
+
+### The settings of one computer
+
+![The settings of one computer](images/computer.png)
+
+Each computer has its own options on the pages **Display** and
+**Connection**. They have priority over the default options.
+
+The pictures can show private data. To keep no picture of a computer, clear
+**Keep a small picture of the screen** on the page **Connection**.
+
 ## Start window
 
 ![The start window](images/launcher.png)
@@ -7,6 +56,9 @@
 1. Type the name or the address of the computer. The
    [settings page](files.md#the-computer) shows the possible forms.
 2. Push **Connect**.
+
+You can also type the name of a saved computer. To add the computer to your
+list, push **Save**.
 
 To connect to one of the last five computers, select its link under
 **Recent**. The list in the **Computer** field has the last 10.
