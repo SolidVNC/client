@@ -1,8 +1,16 @@
 diff --git a/port/src/user_dialog.cpp b/port/src/user_dialog.cpp
-index c0b6528..2bed90f 100644
+index c0b6528..a52ffa6 100644
 --- a/port/src/user_dialog.cpp
 +++ b/port/src/user_dialog.cpp
-@@ -767,10 +767,13 @@ INT_PTR CALLBACK BoxProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+@@ -18,6 +18,7 @@
+ #include <string.h>
+ #include <wctype.h>
+ 
++#include <algorithm>
+ #include <map>
+ #include <string>
+ #include <vector>
+@@ -767,10 +768,13 @@ INT_PTR CALLBACK BoxProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
        DrawTextW(dc, p->text.c_str(), -1, &tr, DT_CALCRECT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
        TEXTMETRICW tm;
        GetTextMetricsW(dc, &tm);
@@ -18,3 +26,13 @@ index c0b6528..2bed90f 100644
        int textX = margin + (iconSize ? iconSize + margin : 0);
        int contentW = textX + (tr.right - tr.left) + margin;
        int buttonsW = (int)ids.size() * bw + ((int)ids.size() - 1) * gap + 2 * margin;
+@@ -1015,6 +1019,9 @@ HWND WINAPI GetNextDlgTabItem(HWND dlg, HWND ctl, BOOL previous) {
+   Controls(dlg, &all);
+   if (all.empty()) return NULL;
+   int n = (int)all.size(), at = -1;
++  // The focus can be inside a control, such as the edit control of a combo
++  // box. Its place is then that of the control.
++  while (ctl && ctl != dlg && std::find(all.begin(), all.end(), ctl) == all.end()) ctl = GetParent(ctl);
+   for (int i = 0; i < n; i++)
+     if (all[i] == ctl) at = i;
+   for (int k = 1; k <= n; k++) {

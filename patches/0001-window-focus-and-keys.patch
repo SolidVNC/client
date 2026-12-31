@@ -26,7 +26,7 @@ index 23958e2..e3a6c2b 100644
    OnQuit();
  }
 diff --git a/port/src/backend_x11.cpp b/port/src/backend_x11.cpp
-index 2105233..e39b0c0 100644
+index 2105233..b3e48ef 100644
 --- a/port/src/backend_x11.cpp
 +++ b/port/src/backend_x11.cpp
 @@ -53,7 +53,7 @@ namespace {
@@ -69,13 +69,30 @@ index 2105233..e39b0c0 100644
      screen = DefaultScreen(dpy);
      root = RootWindow(dpy, screen);
      visual = DefaultVisual(dpy, screen);
-@@ -705,6 +717,20 @@ struct X11Backend : Backend {
+@@ -705,6 +717,37 @@ struct X11Backend : Backend {
      x.XFlush(dpy);
    }
  
 +  // Gives the keyboard to a top-level window that is on the screen.
 +  void TakeFocus(Native* n) {
 +    if (n->managed && !(n->w->style & WS_DISABLED)) x.XSetInputFocus(dpy, n->xid, RevertToParent, CurrentTime);
++  }
++
++  // Gives the keyboard to the dialog above a disabled window. The window
++  // manager can select the window below a dialog, for example when a
++  // different dialog closes at the same moment.
++  void FocusDialogOf(Window* disabled) {
++    std::lock_guard<std::recursive_mutex> g(lock);
++    for (const auto& entry : byXid) {
++      Native* n = entry.second;
++      if (!n->viewable || !n->managed || (n->w->style & WS_DISABLED)) continue;
++      for (Window* owner = n->w->owner; owner; owner = owner->owner) {
++        if (owner != disabled) continue;
++        TakeFocus(n);
++        x.XFlush(dpy);
++        return;
++      }
++    }
 +  }
 +
 +  // Tells whether a window of this program has the keyboard.
@@ -90,7 +107,7 @@ index 2105233..e39b0c0 100644
    void Show(Window* w, bool show) override {
      std::lock_guard<std::recursive_mutex> g(lock);
      if (!dpy) return;
-@@ -716,9 +742,12 @@ struct X11Backend : Backend {
+@@ -716,9 +759,12 @@ struct X11Backend : Backend {
      if (show) {
        // The screen under the window, before the window covers it.
        if (Blends(n) && !n->mapped) Grab(n, w->rect);
@@ -104,7 +121,7 @@ index 2105233..e39b0c0 100644
      } else {
        x.XUnmapWindow(dpy, n->xid);
        n->mapped = false;
-@@ -1415,8 +1444,14 @@ struct X11Backend : Backend {
+@@ -1415,8 +1461,14 @@ struct X11Backend : Backend {
          if (e.xexpose.count == 0) x.XFlush(dpy);
          break;
        }
@@ -121,7 +138,15 @@ index 2105233..e39b0c0 100644
        case ConfigureNotify: {
          int cw = e.xconfigure.width, ch = e.xconfigure.height;
          // The window manager may have placed or sized the window itself.
-@@ -1461,6 +1496,8 @@ struct X11Backend : Backend {
+@@ -1454,6 +1506,7 @@ struct X11Backend : Backend {
+         }
+         if (n->managed && e.xfocus.mode == NotifyNormal && GetActiveWindow() != w->hwnd && IsWindowEnabled(w->hwnd))
+           SetActiveWindow(w->hwnd);
++        if (n->managed && !IsWindowEnabled(w->hwnd)) FocusDialogOf(w);
+         if (n->ic) ImeCursorMoved(w);
+         break;
+       case FocusOut:
+@@ -1461,6 +1514,8 @@ struct X11Backend : Backend {
            std::lock_guard<std::recursive_mutex> g(lock);
            x.XUnsetICFocus(n->ic);
          }
@@ -130,6 +155,16 @@ index 2105233..e39b0c0 100644
          break;
        case ButtonPress:
        case ButtonRelease: {
+@@ -1547,6 +1602,9 @@ struct X11Backend : Backend {
+         // The key's text comes from X, with its layout, rather than from
+         // TranslateMessage (bit 25 tells it so).
+         if (ch) lp |= 0x02000000;
++        // The state has the modifiers from before this event. Mod5 is AltGr.
++        ModifiersInput(w, (e.xkey.state & ShiftMask) != 0, (e.xkey.state & ControlMask) != 0,
++                       (e.xkey.state & (Mod1Mask | Mod5Mask)) != 0);
+         if (vk) KeyInput(w, down ? WM_KEYDOWN : WM_KEYUP, vk, lp);
+         if (ch) CharInput(w, ch);
+         // A compose sequence's text, of more than one character.
 diff --git a/port/src/cocoa.h b/port/src/cocoa.h
 index feb66f6..ef6c014 100644
 --- a/port/src/cocoa.h
@@ -143,3 +178,38 @@ index feb66f6..ef6c014 100644
  // The input method has taken a key (it shows as VK_PROCESSKEY), and the
  // text it is composing (commit false, with its cursor) or has finished,
  // in UTF-16. OnImeRect gives where its candidates go, in screen
+diff --git a/port/src/user.h b/port/src/user.h
+index d8961bd..2d9e853 100644
+--- a/port/src/user.h
++++ b/port/src/user.h
+@@ -320,6 +320,9 @@ void WindowDestroyed(Window* w);
+ // Input from a backend: a position in the top-level window's surface.
+ void MouseInput(Window* top, UINT msg, int x, int y, WPARAM keys);
+ void KeyInput(Window* top, UINT msg, UINT vk, LPARAM lParam);
++// Tells which modifier keys are down, before a key. A window system can lose
++// the release of a key when the window with the keyboard closes.
++void ModifiersInput(Window* top, bool shift, bool control, bool alt);
+ void CharInput(Window* top, wchar_t ch);
+ void CloseRequested(Window* top);
+ // Text from the desktop's input method (imm.cpp), for the window with
+diff --git a/port/src/user_input.cpp b/port/src/user_input.cpp
+index 9f58037..01f0288 100644
+--- a/port/src/user_input.cpp
++++ b/port/src/user_input.cpp
+@@ -300,6 +300,16 @@ void KeyInput(Window* top, UINT msg, UINT vk, LPARAM lParam) {
+   QueueInput(target, msg, vk, lParam);
+ }
+ 
++// Releases the modifier keys that are not down any more. No message tells
++// the program, because the window that got the key is gone.
++void ModifiersInput(Window* top, bool shift, bool control, bool alt) {
++  if (!GetWindow(top->hwnd)) return;
++  Queue* q = QueueOf(top);
++  if (!shift) SetKey(q, VK_SHIFT, false);
++  if (!control) SetKey(q, VK_CONTROL, false);
++  if (!alt) SetKey(q, VK_MENU, false);
++}
++
+ // Text the backend has already made from keys.
+ void CharInput(Window* top, wchar_t ch) {
+   if (!GetWindow(top->hwnd)) return;

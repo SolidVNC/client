@@ -175,6 +175,9 @@ sign_in() {
   user key Return
 }
 
+# Tell if the sign-in window has the keyboard.
+sign_in_has_focus() { [ "$(user getwindowfocus getwindowname)" = "Sign in" ]; }
+
 # Select an entry in the menu of the viewer.
 #
 # Parameters:
@@ -237,6 +240,8 @@ test_launcher() {
   eventually window '^SolidVNC$'
   settle
   shot recent
+  # The other address shows that the link connects, and not the Connect button.
+  user type "127.0.0.1::1"
   user key --delay 100 Tab Tab Tab Return
   check "a link to a last computer connects" eventually window '^Sign in$'
   user key Escape
@@ -318,6 +323,13 @@ test_certificate() {
   start "localhost::$port"
   check "a known server gives no question" eventually window '^Sign in$'
   settle
+  if [ $wait_scale = 1 ]; then
+    # A window manager can give the keyboard to the window below a dialog. Wine
+    # does not correct this, but the program for Linux must.
+    user windowfocus --sync "$(user search --onlyvisible --name ' - SolidVNC$')"
+    settle
+    check "the dialog gets the keyboard back" sign_in_has_focus
+  fi
   user key Escape
   eventually ended
 
