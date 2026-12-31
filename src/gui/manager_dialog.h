@@ -119,10 +119,17 @@ private:
     const viewer::SavedConnection* selected() const;
 
     /**
-     * Open the viewer window in a new process.
+     * Open the viewer window in a new process. DOS has only one process, thus
+     * the manager waits there until the connection ends.
      * @param computer  The name of a saved computer, or an address.
      */
     void connect(const std::string& computer);
+
+    /**
+     * Remember that a viewer can make a new picture of a computer.
+     * @param computer  The name of a saved computer, or an address.
+     */
+    void rememberOpened(const std::string& computer);
 
     /**
      * Get the number of the picture of a computer in the image list. If the

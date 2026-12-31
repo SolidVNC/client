@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
+#include "solidvnc/base/files.h"
 #include "temporary_file.h"
 #include "viewer/command_line.h"
-#include "viewer/files.h"
 #include "viewer/server_trust.h"
 #include "viewer/unicode.h"
 

@@ -9,6 +9,7 @@ file(GLOB patches "${PATCHES}/*.patch")
 list(SORT patches)
 # Start from the original files, because CMake can do this step again.
 execute_process(COMMAND ${GIT} checkout -q -- . COMMAND_ERROR_IS_FATAL ANY)
+execute_process(COMMAND ${GIT} clean -fdq COMMAND_ERROR_IS_FATAL ANY)
 foreach(patch IN LISTS patches)
   execute_process(COMMAND ${GIT} apply "${patch}" COMMAND_ERROR_IS_FATAL ANY)
 endforeach()

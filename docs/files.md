@@ -86,6 +86,7 @@ view-only = yes
 | Windows 95, if `APPDATA` is not set | `SolidVNC` in the Windows directory |
 | macOS | `~/Library/Application Support/SolidVNC` |
 | Linux | `$XDG_CONFIG_HOME/solidvnc`, or `~/.config/solidvnc` |
+| DOS | `SETTINGS` in the directory of the program. Refer to [DOS](dos.md#files). |
 
 Set the environment variable `SOLIDVNC_CONFIG_DIR` to use a different
 directory.

@@ -3,6 +3,11 @@
 
 #include <cstdio>
 
+#ifdef __MSDOS__
+#include <conio.h>
+
+#include "solidvnc/tls/random.h"
+#endif
 #ifdef _WIN32
 #include <windows.h>
 
@@ -91,6 +96,19 @@ std::string askConsole(const std::string& prompt, bool secret) {
     std::string text = readLine();
     std::fputs("\n", stderr);
     return text;
+}
+
+void prepareRandomNumbers() {
+#ifdef __MSDOS__
+    if (tls::randomReady() || !consoleIsInteractive()) return;
+    std::fputs("The encryption needs random numbers. This is necessary only one time.\n"
+               "Push many different keys until the program continues.\n", stderr);
+    while (!tls::randomReady()) {
+        const double part = tls::addRandomEvent(static_cast<std::uint32_t>(getch()));
+        std::fprintf(stderr, "\r%3d%%", static_cast<int>(part * 100));
+    }
+    std::fputs("\n", stderr);
+#endif
 }
 
 }  // namespace solidvnc::viewer

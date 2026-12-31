@@ -10,9 +10,10 @@
 #include <string>
 #include <utility>
 
+#include "solidvnc/base/files.h"
 #include "viewer/computer_list.h"
-#include "viewer/files.h"
 
+using namespace solidvnc;
 using namespace solidvnc::viewer;
 
 namespace {

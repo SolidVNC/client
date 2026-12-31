@@ -7,7 +7,7 @@
 
 #include "cli/console_viewer.h"
 #include "cli/png.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
 #include "viewer/keyboard.h"
 #include "viewer/unicode.h"
 

@@ -3,9 +3,10 @@
 ```sh
 cmake -B build-bench -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSOLIDVNC_BENCH=ON -DSOLIDVNC_GUI=OFF
-cmake --build build-bench --target bench_scaler bench_computers
+cmake --build build-bench --target bench_scaler bench_computers bench_heap
 build-bench/bench/bench_scaler
 build-bench/bench/bench_computers
+build-bench/bench/bench_heap
 ```
 
 ## Scaling
@@ -53,3 +54,29 @@ With 10,000 computers, a search needs 3.13 ms and a change needs 7.80 ms.
 The program uses one file. It is faster to read, and a user can copy it to a
 different computer in one step. A search examines each computer. An index is
 not necessary.
+
+## Memory on DOS
+
+The benchmark releases and gets blocks of memory when there are many blocks
+in use. The table gives the time of one release and one allocation.
+
+Computer: the emulator DOSBox-X at 20,000 instructions in one millisecond,
+approximately a 486 at 33 MHz.
+
+| Blocks in use | C library | `BlockHeap` |
+| --- | --- | --- |
+| 500 | 80 us | 14 us |
+| 2,000 | 214 us | 14 us |
+| 8,000 | 582 us | 14 us |
+
+### Decision
+
+The DOS programs use `BlockHeap`. A program with windows has thousands of
+blocks, and the C library looks at each free one. The other systems keep the
+memory functions of their C library, which are as fast.
+
+## The start on DOS
+
+On the same emulator, the start window opens after 3 seconds with TrueType
+fonts. The encrypted connection needs 4 seconds, and the first picture of
+800x600 pixels needs 2 seconds more.

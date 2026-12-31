@@ -9,8 +9,16 @@
 
 namespace solidvnc::viewer {
 
-/** The file name extension of a connection file. */
-inline constexpr std::string_view kConnectionExtension = ".solidvnc";
+/**
+ * The file name extensions of a connection file. DOS shows only the first
+ * three characters of an extension.
+ */
+inline constexpr std::string_view kConnectionExtensions[] = {
+    ".solidvnc",
+#ifdef __MSDOS__
+    ".sol",
+#endif
+};
 
 /** A computer and the settings to connect to it. */
 struct SavedConnection {

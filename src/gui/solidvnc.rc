@@ -69,6 +69,19 @@ BEGIN
   PUSHBUTTON "Cancel", IDCANCEL, 184, 85, 54, 14
 END
 
+// Only a system without random numbers shows this window. It has no button that
+// a random key can push.
+IDD_RANDOM DIALOGEX 0, 0, 250, 92
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+CAPTION "Prepare the encryption"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  LTEXT "", IDC_RANDOM_ICON, 12, 11, 12, 12
+  LTEXT "Move the mouse or push different keys", IDC_RANDOM_LABEL, 32, 12, 206, 10
+  LTEXT "SolidVNC makes secret numbers from your movements. The numbers protect your connections. This is necessary only one time.", -1, 32, 25, 206, 28
+  CONTROL "", IDC_RANDOM_PROGRESS, "msctls_progress32", 0, 32, 62, 206, 12
+END
+
 IDD_IDENTITY DIALOGEX 0, 0, 280, 156
 STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
 CAPTION "Is this the correct computer?"

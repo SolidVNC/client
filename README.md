@@ -25,8 +25,8 @@ that you connected to before, the program asks you before it continues.
 
 <p align="center"><img src="docs/images/new-server.png" alt="The question about a new computer, with its catchphrase" width="415"></p>
 
-**It is for old and new computers.** One program source is for Windows 95 to
-Windows 11, macOS and Linux.
+**It is for old and new computers.** One program source is for DOS,
+Windows 95 to Windows 11, macOS and Linux.
 
 ## Status
 
@@ -41,6 +41,7 @@ trust.
 
 - [How to use the windows](docs/windows.md)
 - [How to use the settings and the connection files](docs/files.md)
+- [How to use it on DOS](docs/dos.md)
 - [How to build it](docs/building.md)
 - [How it works](docs/architecture.md)
 - [How we test it](docs/testing.md)

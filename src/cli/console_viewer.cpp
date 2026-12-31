@@ -5,7 +5,7 @@
 #include <cstdio>
 
 #include "cli/console.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
 
 namespace solidvnc::viewer {
 

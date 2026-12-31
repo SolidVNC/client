@@ -1,0 +1,816 @@
+diff --git a/port/src/backend.cpp b/port/src/backend.cpp
+index 24374cb..f18d149 100644
+--- a/port/src/backend.cpp
++++ b/port/src/backend.cpp
+@@ -156,6 +156,10 @@ Backend* GetBackend() {
+ 
+ // The standard control classes register here as they are written.
+ void RegisterSystemClasses() {
++  // Each search for a class comes here, so do this work only one time.
++  static bool registered = false;
++  if (registered) return;
++  registered = true;
+   RegisterMenuClass();
+   RegisterDialogClass();
+   RegisterButtonClasses();
+diff --git a/port/src/backend_dos.cpp b/port/src/backend_dos.cpp
+index 5bc61b0..e9bf2cc 100644
+--- a/port/src/backend_dos.cpp
++++ b/port/src/backend_dos.cpp
+@@ -1,6 +1,6 @@
+ // backend_dos.cpp - the backend of 32-bit DOS: it shows the top-level
+ // windows on a VESA screen, and reads the mouse (INT 33h) and the
+-// keyboard (INT 16h).
++// keyboard (dos_keyboard.cpp).
+ //
+ // DOS has no window system, so this backend is one. It keeps the shown
+ // windows in an order from back to front, and composes the screen from
+@@ -28,11 +28,13 @@
+ #if defined(__MSDOS__) && defined(__i386__)
+ 
+ #include "dos_accel.h"
++#include "dos_keyboard.h"
+ 
+ #include <dos.h>
+ #include <dpmi.h>
+ #include <i86.h>
+ #include <sched.h>
++#include <signal.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -56,52 +58,6 @@ struct Native {
+   RECT rect = {0, 0, 0, 0};  // where the screen shows it now
+ };
+ 
+-// The keys by their scan code (set 1), for the codes that the BIOS gives.
+-const BYTE kScanKeys[0x59] = {
+-    0, VK_ESCAPE, '1', '2', '3', '4', '5', '6',                                     // 0x00
+-    '7', '8', '9', '0', VK_OEM_MINUS, VK_OEM_PLUS, VK_BACK, VK_TAB,                // 0x08
+-    'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I',                                         // 0x10
+-    'O', 'P', VK_OEM_4, VK_OEM_6, VK_RETURN, VK_LCONTROL, 'A', 'S',                 // 0x18
+-    'D', 'F', 'G', 'H', 'J', 'K', 'L', VK_OEM_1,                                    // 0x20
+-    VK_OEM_7, VK_OEM_3, VK_LSHIFT, VK_OEM_5, 'Z', 'X', 'C', 'V',                    // 0x28
+-    'B', 'N', 'M', VK_OEM_COMMA, VK_OEM_PERIOD, VK_OEM_2, VK_RSHIFT, VK_MULTIPLY,   // 0x30
+-    VK_LMENU, VK_SPACE, VK_CAPITAL, VK_F1, VK_F2, VK_F3, VK_F4, VK_F5,              // 0x38
+-    VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_NUMLOCK, VK_SCROLL, VK_HOME,             // 0x40
+-    VK_UP, VK_PRIOR, VK_SUBTRACT, VK_LEFT, VK_CLEAR, VK_RIGHT, VK_ADD, VK_END,      // 0x48
+-    VK_DOWN, VK_NEXT, VK_INSERT, VK_DELETE, 0, 0, VK_OEM_102, VK_F11,               // 0x50
+-    VK_F12,                                                                         // 0x58
+-};
+-
+-// Gives the virtual key of a key that the BIOS read: AH is the scan
+-// code, AL the character (0xE0 for a key of the extended keypad).
+-UINT ScanToKey(unsigned scan, unsigned ch, bool* extended) {
+-  *extended = ch == 0xE0;
+-  switch (scan) {
+-    case 0x47: case 0x48: case 0x49: case 0x4B: case 0x4D: case 0x4F: case 0x50: case 0x51: case 0x52: case 0x53:
+-      if (ch == 0xE0 || ch == 0) *extended = true;
+-      break;
+-    // The keys that the BIOS gives only with their own scan codes.
+-    case 0x85: return VK_F11;
+-    case 0x86: return VK_F12;
+-    case 0x73: *extended = true; return VK_LEFT;   // Ctrl+Left
+-    case 0x74: *extended = true; return VK_RIGHT;  // Ctrl+Right
+-    case 0x8D: *extended = true; return VK_UP;     // Ctrl+Up
+-    case 0x91: *extended = true; return VK_DOWN;   // Ctrl+Down
+-    case 0x77: *extended = true; return VK_HOME;
+-    case 0x75: *extended = true; return VK_END;
+-    case 0x84: *extended = true; return VK_PRIOR;
+-    case 0x76: *extended = true; return VK_NEXT;
+-    case 0xE0: *extended = true; return ch == 0x0D ? VK_RETURN : VK_DIVIDE;
+-    case 0xA6: *extended = true; return VK_RETURN;
+-  }
+-  // Alt with a number key gives 0x78 to 0x83, Alt with F1 to F10 gives
+-  // 0x68 to 0x71, Shift and Ctrl with them 0x54 to 0x67.
+-  if (scan >= 0x78 && scan <= 0x83) return scan == 0x82 ? VK_OEM_MINUS : scan == 0x83 ? VK_OEM_PLUS : (UINT)(scan == 0x81 ? '0' : '1' + (scan - 0x78));
+-  if (scan >= 0x54 && scan <= 0x71) return VK_F1 + (scan - 0x54) % 10;
+-  if (scan >= 0x85 && scan <= 0x8C) return (scan & 1) ? VK_F11 : VK_F12;
+-  return scan < sizeof kScanKeys ? kScanKeys[scan] : 0;
+-}
+-
+ // The video mode: its size, its pixel format and the frame buffer.
+ struct Video {
+   int width = 0, height = 0;
+@@ -268,13 +224,41 @@ void SetVgaMode(Video* v) {
+   v->mode = 0x13;
+ }
+ 
+-// Sets the text mode again when the program ends.
+-void RestoreTextMode() {
++// The real mode vectors that change when the program uses the keyboard (09h)
++// and sets a video mode (43h, the font). DOS/32A shows a warning at the end of
++// the program if they are different.
++struct RealModeVector {
++  int number;
++  __dpmi_paddr address;
++};
++RealModeVector g_vectors[] = {{0x09, {}}, {0x43, {}}};
++
++// Keeps the vectors for RestoreSystem.
++void SaveVectors() {
++  for (RealModeVector& v : g_vectors) __dpmi_get_real_mode_interrupt_vector(v.number, &v.address);
++}
++
++// The backend has the keyboard and the screen.
++bool g_active = false;
++
++// Gives the keyboard and the text mode back when the program ends. This is not
++// a function of atexit(): the C library has space for only 32 of them, and
++// the static objects of a large program use all.
++__attribute__((destructor)) void RestoreSystem() {
++  if (!g_active) return;
++  g_active = false;
++  DosKeyboard::Close();
+   union REGS r;
+   r.w.ax = 0x03;
+   int386(0x10, &r, &r);
++  for (RealModeVector& v : g_vectors) __dpmi_set_real_mode_interrupt_vector(v.number, &v.address);
+ }
+ 
++// Gives the system back after abort(), which does not call RestoreSystem.
++// Without this, the interrupt vector has the address of code that is not
++// there any more.
++void OnAbort(int) { RestoreSystem(); }
++
+ // Calls the mouse driver (INT 33h) with AX=ax, CX=cx and DX=dx.
+ void MouseCall(unsigned ax, unsigned cx, unsigned dx, union REGS* out) {
+   union REGS r;
+@@ -297,7 +281,9 @@ struct DosBackend : Backend {
+   std::vector<DWORD> screen;     // the composed screen, 0x00RRGGBB
+   std::vector<Native*> order;    // the shown windows, from back to front
+   std::vector<Native*> natives;  // all windows that have a Native
++  DosKeyboard keyboard;
+   bool mouse = false;            // a mouse driver is there
++  bool wheel = false;            // the mouse driver gives the wheel
+   POINT pointer = {0, 0};
+   unsigned buttons = 0;          // the buttons down, as INT 33h gives them
+   Native* grab = nullptr;        // the window that the mouse went down in
+@@ -315,8 +301,12 @@ struct DosBackend : Backend {
+ 
+   // Sets the screen mode and finds the mouse.
+   bool Start() {
++    SaveVectors();
+     if (!SetVesaMode(&video)) SetVgaMode(&video);
+-    atexit(RestoreTextMode);
++    g_active = true;
++    signal(SIGABRT, OnAbort);
++    signal(SIGINT, SIG_IGN);  // Ctrl+C is a key for the windows
++    keyboard.Open();
+     InitAccel();
+     screen.assign((size_t)video.width * video.height, kDesktop);
+     Flush(RECT{0, 0, video.width, video.height});
+@@ -327,7 +317,12 @@ struct DosBackend : Backend {
+       MouseCall(7, 0, video.width - 1, &r);
+       MouseCall(8, 0, video.height - 1, &r);
+       MouseCall(4, video.width / 2, video.height / 2, &r);
++      // The default speed is for pixels that are two times higher than wide.
++      MouseCall(0x0F, 8, 8, &r);
+       pointer = POINT{video.width / 2, video.height / 2};
++      // The wheel function of CuteMouse and of later drivers.
++      MouseCall(0x11, 0, 0, &r);
++      wheel = r.w.ax == 0x574D;
+     }
+     CursorImage(LoadCursorW(NULL, (LPCWSTR)IDC_ARROW), &cursor);
+     DrawPointer();
+@@ -683,7 +678,8 @@ struct DosBackend : Backend {
+     MouseCall(3, 0, 0, &r);
+     POINT p = {(short)r.w.cx, (short)r.w.dx};
+     unsigned now = r.w.bx & 7;
+-    if (p.x == pointer.x && p.y == pointer.y && now == buttons) return false;
++    int steps = wheel ? (signed char)r.h.bh : 0;
++    if (p.x == pointer.x && p.y == pointer.y && now == buttons && steps == 0) return false;
+     if (p.x != pointer.x || p.y != pointer.y) {
+       ErasePointer();
+       pointer = p;
+@@ -691,6 +687,11 @@ struct DosBackend : Backend {
+       Native* n = grab ? grab : WindowAt(p);
+       if (n) MouseInput(n->w, WM_MOUSEMOVE, p.x - n->rect.left, p.y - n->rect.top, Keys());
+     }
++    if (steps != 0) {
++      // The driver counts down as positive, and Windows counts up.
++      Native* n = grab ? grab : WindowAt(p);
++      if (n) MouseInput(n->w, WM_MOUSEWHEEL, p.x - n->rect.left, p.y - n->rect.top, MAKEWPARAM(Keys(), -steps * WHEEL_DELTA));
++    }
+     static const UINT kDown[3] = {WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN};
+     static const UINT kUp[3] = {WM_LBUTTONUP, WM_RBUTTONUP, WM_MBUTTONUP};
+     for (int b = 0; b < 3; b++) {
+@@ -715,46 +716,42 @@ struct DosBackend : Backend {
+     return true;
+   }
+ 
+-  // Reads the keys that the BIOS has, and gives them to the active
+-  // window. The BIOS tells only that a key went down, so each key comes
+-  // up at once. Gives true when there was a key.
++  // Reads the keys, and gives them to the active window. Gives true when
++  // there was a key.
+   bool PollKeys() {
++    DosKey key;
+     bool any = false;
+-    // The BIOS keyboard buffer is empty when its head is its tail.
+-    while (*(volatile uint16_t*)0x41A != *(volatile uint16_t*)0x41C) {
+-      union REGS r;
+-      r.w.ax = 0x1000;
+-      int386(0x16, &r, &r);
++    while (keyboard.Read(&key)) {
+       any = true;
+-      unsigned scan = r.h.ah, ch = r.h.al;
+-      bool ext;
+-      UINT vk = ScanToKey(scan, ch, &ext);
+       Native* n = ActiveNative();
+       if (!n && !order.empty()) n = order.back();
+-      if (!n) continue;
+-      unsigned char shift = *(volatile unsigned char*)0x417;
+-      wchar_t c = 0;
+-      if (ch && ch != 0xE0) c = ch < 0x80 ? (wchar_t)ch : (wchar_t)0xFFFD;
+-      if (shift & 8) {
+-        // Alt with a letter is a menu's mnemonic.
+-        if (vk >= 'A' && vk <= 'Z') c = (wchar_t)((shift & 3) ? vk : vk - 'A' + 'a');
+-      }
+-      if (c == 0xFFFD) c = 0;
+-      LPARAM lp = 1 | ((LPARAM)(scan & 0x7F) << 16) | (ext ? (1 << 24) : 0) | ((shift & 8) ? (1 << 29) : 0);
+-      if (c) lp |= 0x02000000;  // the character comes from here, not TranslateMessage
+-      if (vk) {
+-        if (shift & 8) KeyInput(n->w, WM_KEYDOWN, VK_MENU, 1 | (0x38 << 16) | (1 << 29));
+-        KeyInput(n->w, (shift & 8) ? WM_SYSKEYDOWN : WM_KEYDOWN, vk, lp);
+-      }
+-      if (c) CharInput(n->w, c);
+-      if (vk) {
+-        KeyInput(n->w, (shift & 8) ? WM_SYSKEYUP : WM_KEYUP, vk, (lp & ~0x02000000) | 0xC0000000);
+-        if (shift & 8) KeyInput(n->w, WM_KEYUP, VK_MENU, 1 | (0x38 << 16) | 0xC0000000);
+-      }
++      if (n) SendKey(n->w, key);
+     }
+     return any;
+   }
+ 
++  // Gives one key and its character to a window.
++  void SendKey(Window* w, const DosKey& key) {
++    const unsigned char shift = *(volatile unsigned char*)0x417;
++    const bool alt = (shift & 8) != 0;
++    wchar_t c = key.ch;
++    // Alt with a letter is a menu's mnemonic. The BIOS gives no character.
++    if (key.down && alt && !c && key.vk >= 'A' && key.vk <= 'Z') c = (wchar_t)((shift & 3) ? key.vk : key.vk - 'A' + 'a');
++    LPARAM lp = 1 | ((LPARAM)key.scan << 16) | (key.extended ? (1 << 24) : 0);
++    if (!key.down) {
++      KeyInput(w, WM_KEYUP, key.vk, lp);
++      return;
++    }
++    // Windows shows AltGr as Ctrl and Alt, and programs look for the two.
++    const LPARAM control = 1 | (0x1D << 16);
++    const bool addControl = key.altGr && !(shift & 4);
++    if (addControl) KeyInput(w, WM_KEYDOWN, VK_LCONTROL, control);
++    // The character comes from here, not from TranslateMessage.
++    KeyInput(w, WM_KEYDOWN, key.vk, c ? lp | 0x02000000 : lp);
++    if (c) CharInput(w, c);
++    if (addControl) KeyInput(w, WM_KEYUP, VK_LCONTROL, control);
++  }
++
+   // Reads the mouse and the keyboard for up to timeout ms, or until
+   // Wake. The other threads run while it waits.
+   void Wait(DWORD timeout) override {
+diff --git a/port/src/compat_dos.cpp b/port/src/compat_dos.cpp
+index 59d69c3..503afb3 100644
+--- a/port/src/compat_dos.cpp
++++ b/port/src/compat_dos.cpp
+@@ -190,29 +190,6 @@ int uname(struct utsname* u) {
+   return 0;
+ }
+ 
+-// No signal comes from outside the program: waits forever while the
+-// other threads run.
+-int pause(void) {
+-  for (;;) sched_yield();
+-}
+-
+-// Uses signal: only sa_handler counts.
+-int sigaction(int sig, const struct sigaction* act, struct sigaction* old) {
+-  void (*prev)(int) = SIG_DFL;
+-  if (act) {
+-    prev = signal(sig, act->sa_handler);
+-    if (prev == SIG_ERR) return -1;
+-  } else {
+-    prev = signal(sig, SIG_IGN);
+-    signal(sig, prev);
+-  }
+-  if (old) {
+-    memset(old, 0, sizeof *old);
+-    old->sa_handler = prev;
+-  }
+-  return 0;
+-}
+-
+ // The serial port settings stay in the structure.
+ void cfmakeraw(struct termios* t) {
+   t->c_iflag = 0;
+@@ -234,22 +211,6 @@ int cfsetospeed(struct termios* t, speed_t s) {
+   t->c_ospeed = s;
+   return 0;
+ }
+-// Fails: DOS has no terminal devices.
+-int tcdrain(int) {
+-  errno = ENOTTY;
+-  return -1;
+-}
+-// Fails: DOS has no terminal devices.
+-int tcflow(int, int) {
+-  errno = ENOTTY;
+-  return -1;
+-}
+-// Fails: DOS has no terminal devices.
+-int tcflush(int, int) {
+-  errno = ENOTTY;
+-  return -1;
+-}
+-
+ // Maps memory: a block of the heap. An anonymous mapping is zeros. A
+ // file mapping holds a copy of the file; with MAP_SHARED and PROT_WRITE,
+ // msync and munmap write it back. All mappings of one shared memory
+diff --git a/port/src/dos_keyboard.cpp b/port/src/dos_keyboard.cpp
+new file mode 100644
+index 0000000..3ec62a3
+--- /dev/null
++++ b/port/src/dos_keyboard.cpp
+@@ -0,0 +1,281 @@
++// dos_keyboard.cpp - the keyboard of a PC on 32-bit DOS (see the header).
++//
++// INT 16h tells only that a key went down. Programs such as a remote
++// desktop viewer or a game also need the moment when it goes up, and the
++// Shift, Ctrl and Alt keys by themselves. So this file has a handler of
++// IRQ 1. It reads the scan code, then calls the BIOS handler. If that put a
++// character in the BIOS buffer, the handler takes it out and keeps it with
++// the scan code. Thus the characters are those of the keyboard layout that
++// KEYB loaded.
++//
++// Some keys must not get to the BIOS: Pause stops the computer until the
++// next key, Print Screen prints the screen, and Ctrl+Break ends the program.
++//
++// Part of clang-retro MFC, an independent implementation of the MFC API.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++#if defined(__MSDOS__) && defined(__i386__)
++
++#include "dos_keyboard.h"
++
++#include <windows.h>
++
++#include <dos.h>
++#include <dpmi.h>
++#include <stdint.h>
++
++// The assembly code below uses these names.
++extern "C" {
++__dpmi_paddr winport_kbd_old;      // the handler of the BIOS
++uint16_t winport_kbd_ds;           // the data segment of the program
++void winport_kbd_irq(void);        // the handler
++uint32_t winport_kbd_before(void);
++void winport_kbd_after(uint32_t);
++}
++
++namespace winport {
++namespace {
++
++// The BIOS data area.
++volatile uint8_t& BiosShift() { return *(volatile uint8_t*)0x417; }
++volatile uint8_t& BiosPrefix() { return *(volatile uint8_t*)0x496; }
++volatile uint16_t& BiosTail() { return *(volatile uint16_t*)0x41C; }
++
++const uint8_t kPrefixE0 = 0xE0, kPrefixE1 = 0xE1;
++const uint8_t kRelease = 0x80;
++const uint8_t kShiftDown = 3, kControlDown = 4, kNumLockOn = 0x20;
++const uint16_t kExtended = 0x100;  // the flag of the prefix E0 in Event::code
++const uint16_t kPauseCode = 0x145;  // the code that this file gives to Pause
++
++// One event of the handler: the scan code, and the entry of the BIOS buffer.
++struct Event {
++  uint16_t code;
++  uint16_t bios;
++};
++
++const unsigned kRingSize = 256;
++volatile Event g_ring[kRingSize];
++volatile unsigned g_head, g_tail;
++// The state of the handler. The functions of the handler have no local
++// variables with an address, because the stack of an interrupt can be in a
++// different segment.
++volatile uint8_t g_prefix, g_pauseBytes;
++bool g_open;
++
++// Adds an event to the ring, without a character. Gives its index. A full
++// ring loses the event, and the index is kRingSize.
++unsigned Put(uint16_t code) {
++  unsigned index = g_head, next = (index + 1) % kRingSize;
++  if (next == g_tail) return kRingSize;
++  g_ring[index].code = code;
++  g_ring[index].bios = 0;
++  g_head = next;
++  return index;
++}
++
++// Ends the interrupt without the BIOS.
++uint32_t Swallow() {
++  outportb(0x20, 0x20);
++  // The BIOS got the prefix of this key, and must not use it for the next one.
++  BiosPrefix() = BiosPrefix() & ~3;
++  return 0;
++}
++
++// The keys by their scan code, without the number pad.
++const BYTE kKeys[0x59] = {
++    0, VK_ESCAPE, '1', '2', '3', '4', '5', '6',                                    // 0x00
++    '7', '8', '9', '0', VK_OEM_MINUS, VK_OEM_PLUS, VK_BACK, VK_TAB,               // 0x08
++    'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I',                                        // 0x10
++    'O', 'P', VK_OEM_4, VK_OEM_6, VK_RETURN, VK_LCONTROL, 'A', 'S',                // 0x18
++    'D', 'F', 'G', 'H', 'J', 'K', 'L', VK_OEM_1,                                   // 0x20
++    VK_OEM_7, VK_OEM_3, VK_LSHIFT, VK_OEM_5, 'Z', 'X', 'C', 'V',                   // 0x28
++    'B', 'N', 'M', VK_OEM_COMMA, VK_OEM_PERIOD, VK_OEM_2, VK_RSHIFT, VK_MULTIPLY,  // 0x30
++    VK_LMENU, VK_SPACE, VK_CAPITAL, VK_F1, VK_F2, VK_F3, VK_F4, VK_F5,             // 0x38
++    VK_F6, VK_F7, VK_F8, VK_F9, VK_F10, VK_NUMLOCK, VK_SCROLL, 0,                  // 0x40
++    0, 0, VK_SUBTRACT, 0, 0, 0, VK_ADD, 0,                                         // 0x48
++    0, 0, 0, 0, 0, 0, VK_OEM_102, VK_F11,                                          // 0x50
++    VK_F12,                                                                        // 0x58
++};
++
++// The number pad from scan code 0x47: with and without Num Lock.
++const BYTE kPadNumbers[] = {VK_NUMPAD7, VK_NUMPAD8, VK_NUMPAD9, VK_SUBTRACT, VK_NUMPAD4, VK_NUMPAD5, VK_NUMPAD6,
++                            VK_ADD,     VK_NUMPAD1, VK_NUMPAD2, VK_NUMPAD3,  VK_NUMPAD0, VK_DECIMAL};
++const BYTE kPadMoves[] = {VK_HOME, VK_UP,  VK_PRIOR, VK_SUBTRACT, VK_LEFT,   VK_CLEAR, VK_RIGHT,
++                          VK_ADD,  VK_END, VK_DOWN,  VK_NEXT,     VK_INSERT, VK_DELETE};
++const unsigned kPadFirst = 0x47, kPadLast = 0x53;
++
++// Gives the virtual key of a scan code with the prefix E0, or 0.
++unsigned ExtendedKey(unsigned scan) {
++  if (scan >= kPadFirst && scan <= kPadLast) return kPadMoves[scan - kPadFirst];
++  switch (scan) {
++    case 0x1C: return VK_RETURN;
++    case 0x1D: return VK_RCONTROL;
++    case 0x35: return VK_DIVIDE;
++    case 0x37: return VK_SNAPSHOT;
++    case 0x38: return VK_RMENU;
++    case 0x45:
++    case 0x46: return VK_PAUSE;
++    case 0x5B: return VK_LWIN;
++    case 0x5C: return VK_RWIN;
++    case 0x5D: return VK_APPS;
++  }
++  return 0;
++}
++
++// Gives the character of a byte above 127. These are the characters that
++// code pages 437 and 850 have at the same position; the others give 0.
++wchar_t HighCharacter(unsigned byte) {
++  static const wchar_t kLetters[] = {
++      0xC7, 0xFC, 0xE9, 0xE2, 0xE4, 0xE0, 0xE5, 0xE7, 0xEA, 0xEB, 0xE8, 0xEF, 0xEE, 0xEC, 0xC4, 0xC5,  // 0x80
++      0xC9, 0xE6, 0xC6, 0xF4, 0xF6, 0xF2, 0xFB, 0xF9, 0xFF, 0xD6, 0xDC, 0,    0xA3, 0,    0,    0,     // 0x90
++      0xE1, 0xED, 0xF3, 0xFA, 0xF1, 0xD1, 0xAA, 0xBA, 0xBF, 0,    0xAC, 0xBD, 0xBC, 0xA1, 0xAB, 0xBB,  // 0xA0
++  };
++  if (byte >= 0x80 && byte < 0x80 + sizeof kLetters / sizeof *kLetters) return kLetters[byte - 0x80];
++  if (byte == 0xE1) return 0xDF;  // sharp s
++  if (byte == 0xE6) return 0xB5;  // micro
++  return 0;
++}
++
++}  // namespace
++}  // namespace winport
++
++using namespace winport;
++
++// Reads the scan code, before the BIOS. Gives 0 if the BIOS must not see it,
++// else the end of the BIOS buffer (never 0) and the index of the event. The
++// BIOS lets the next key interrupt it, so these values are on the stack, and
++// the event gets its place in the ring now.
++extern "C" uint32_t winport_kbd_before(void) {
++  const uint8_t scan = inportb(0x60), key = scan & 0x7F, prefix = g_prefix;
++  const uint32_t tail = (uint32_t)BiosTail() << 16;
++  if (g_pauseBytes != 0) {
++    // Pause sends E1 1D 45 E1 9D C5, and nothing when it goes up.
++    if (--g_pauseBytes == 0) {
++      Put(kPauseCode);
++      Put(kPauseCode | kRelease);
++    }
++    return Swallow();
++  }
++  if (scan == kPrefixE1) {
++    g_pauseBytes = 5;
++    return Swallow();
++  }
++  // Codes from FA to FF are answers to the BIOS, for example for the lights.
++  if (scan >= 0xFA) return tail | kRingSize;
++  g_prefix = scan == kPrefixE0 ? kPrefixE0 : 0;
++  if (scan == kPrefixE0) return tail | kRingSize;
++  const uint16_t code = (uint16_t)(scan | (prefix ? kExtended : 0));
++  const bool breaks = prefix ? key == 0x37 || key == 0x46  // Print Screen, Ctrl+Break
++                             : key == 0x54 || (key == 0x45 && (BiosShift() & kControlDown));
++  if (breaks) {
++    Put(code);
++    return Swallow();
++  }
++  // The keyboard sends E0 2A and E0 36 around some keys. They are not keys.
++  if (prefix && (key == 0x2A || key == 0x36)) return tail | kRingSize;
++  return tail | Put(code);
++}
++
++// Takes the character out of the BIOS buffer, after the BIOS. state is the
++// result of winport_kbd_before.
++extern "C" void winport_kbd_after(uint32_t state) {
++  const uint16_t oldTail = (uint16_t)(state >> 16), index = (uint16_t)state;
++  if (BiosTail() == oldTail) return;
++  if (index < kRingSize) g_ring[index].bios = *(volatile uint16_t*)(uintptr_t)(0x400 + oldTail);
++  BiosTail() = oldTail;
++}
++
++// The handler of IRQ 1. It uses the stack of the interrupted code.
++__asm__(
++    ".text\n"
++    ".globl winport_kbd_irq\n"
++    "winport_kbd_irq:\n"
++    "  pushal\n"
++    "  pushw %ds\n"
++    "  pushw %es\n"
++    "  movw %cs:winport_kbd_ds, %ax\n"
++    "  movw %ax, %ds\n"
++    "  movw %ax, %es\n"
++    "  cld\n"
++    "  call winport_kbd_before\n"
++    "  testl %eax, %eax\n"
++    "  jz 1f\n"
++    "  pushl %eax\n"
++    "  pushfl\n"
++    "  lcall *%cs:winport_kbd_old\n"
++    "  cli\n"
++    "  movw %cs:winport_kbd_ds, %ax\n"
++    "  movw %ax, %ds\n"
++    "  movw %ax, %es\n"
++    "  cld\n"
++    "  call winport_kbd_after\n"
++    "  addl $4, %esp\n"
++    "1:\n"
++    "  popw %es\n"
++    "  popw %ds\n"
++    "  popal\n"
++    "  iretl\n");
++
++bool DosKeyboard::Open() {
++  if (g_open) return false;
++  __dpmi_paddr handler;
++  uint16_t cs, ds;
++  __asm__ volatile("movw %%cs, %0" : "=r"(cs));
++  __asm__ volatile("movw %%ds, %0" : "=r"(ds));
++  winport_kbd_ds = ds;
++  if (__dpmi_get_protected_mode_interrupt_vector(9, &winport_kbd_old) != 0) return false;
++  handler.offset32 = (unsigned long)(uintptr_t)&winport_kbd_irq;
++  handler.selector = cs;
++  g_open = __dpmi_set_protected_mode_interrupt_vector(9, &handler) == 0;
++  return g_open;
++}
++
++void DosKeyboard::Close() {
++  if (!g_open) return;
++  __dpmi_set_protected_mode_interrupt_vector(9, &winport_kbd_old);
++  g_open = false;
++}
++
++bool DosKeyboard::Read(DosKey* key) {
++  while (g_tail != g_head) {
++    const unsigned code = g_ring[g_tail].code, bios = g_ring[g_tail].bios;
++    g_tail = (g_tail + 1) % kRingSize;
++
++    *key = DosKey();
++    key->scan = code & 0x7F;
++    key->extended = (code & kExtended) != 0;
++    key->down = (code & kRelease) == 0;
++    const bool pad = !key->extended && key->scan >= kPadFirst && key->scan <= kPadLast;
++    if (key->extended) {
++      key->vk = ExtendedKey(key->scan);
++    } else if (pad) {
++      // Shift changes the meaning of Num Lock.
++      const bool numbers = ((BiosShift() & kNumLockOn) != 0) != ((BiosShift() & kShiftDown) != 0);
++      key->vk = (numbers ? kPadNumbers : kPadMoves)[key->scan - kPadFirst];
++    } else if (key->scan < sizeof kKeys) {
++      key->vk = kKeys[key->scan];
++    }
++    unsigned char& sent = down_[key->scan | (key->extended ? 0x80 : 0)];
++    if (!key->down) {
++      if (sent != 0) key->vk = sent;
++      sent = 0;
++    }
++    if (key->vk == 0) continue;
++    if (key->vk == VK_RMENU) rightAlt_ = key->down;
++
++    // The byte E0 marks a key of the extended keypad, and is not a character.
++    const unsigned byte = bios & 0xFF;
++    if (byte != 0 && byte != 0xE0) key->ch = byte < 0x80 ? (wchar_t)byte : HighCharacter(byte);
++    key->altGr = rightAlt_ && key->ch >= ' ';
++    // The layout can move the letters. Then the character tells the key.
++    if (key->vk >= '0' && !key->extended && !pad) {
++      if (byte >= 'a' && byte <= 'z') key->vk = byte - 'a' + 'A';
++      else if (byte >= 'A' && byte <= 'Z') key->vk = byte;
++      else if (byte >= 1 && byte <= 26 && key->vk >= 'A' && key->vk <= 'Z') key->vk = byte - 1 + 'A';
++    }
++    if (key->down) sent = (unsigned char)key->vk;
++    return true;
++  }
++  return false;
++}
++
++#endif
+diff --git a/port/src/dos_keyboard.h b/port/src/dos_keyboard.h
+new file mode 100644
+index 0000000..724d098
+--- /dev/null
++++ b/port/src/dos_keyboard.h
+@@ -0,0 +1,43 @@
++// dos_keyboard.h - the keys of a PC keyboard on 32-bit DOS, with the
++// release of each key.
++//
++// Part of clang-retro MFC, an independent implementation of the MFC API.
++// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
++#ifndef WINPORT_DOS_KEYBOARD_H
++#define WINPORT_DOS_KEYBOARD_H
++
++namespace winport {
++
++// One key that went down or up.
++struct DosKey {
++  unsigned vk = 0;        // the virtual key
++  unsigned scan = 0;      // the scan code, of set 1
++  bool extended = false;  // the scan code has the prefix E0
++  bool down = false;
++  bool altGr = false;     // the right Alt key selected the character
++  wchar_t ch = 0;         // the character from the BIOS or from KEYB, or 0
++};
++
++// Reads the keyboard with a handler of IRQ 1. The BIOS handler still
++// operates, for the lights, the keyboard layout and Ctrl+Alt+Del. This
++// handler takes the characters that it makes out of the BIOS buffer. Only
++// one object can be open.
++class DosKeyboard {
++ public:
++  // Installs the handler. Gives false when the DPMI host refuses it.
++  bool Open();
++  // Sets the old handler again. A second call does nothing.
++  static void Close();
++  // Gives the next key, or false when there is none.
++  bool Read(DosKey* key);
++
++ private:
++  bool rightAlt_ = false;
++  // The virtual key of each key that is down, by scan code and prefix. The
++  // release has no character, and Num Lock can change before it.
++  unsigned char down_[256] = {};
++};
++
++}  // namespace winport
++
++#endif
+diff --git a/port/src/font.cpp b/port/src/font.cpp
+index e29dc89..9974bea 100644
+--- a/port/src/font.cpp
++++ b/port/src/font.cpp
+@@ -579,6 +579,25 @@ int GlyphIndex(const FontSource* s, UINT32 ch) {
+   return stbtt_FindGlyphIndex(&s->info, (int)ch);
+ }
+ 
++// Reads size bytes at an offset of a file into out.
++bool ReadBlock(FILE* f, long offset, BYTE* out, size_t size) {
++#if defined(__MSDOS__)
++  // The fread of the C library copies one byte at a time, which takes
++  // seconds for a font file on a slow computer.
++  int fd = fileno(f);
++  if (lseek(fd, offset, SEEK_SET) != offset) return false;
++  while (size > 0) {
++    ssize_t n = read(fd, out, std::min(size, (size_t)32768));
++    if (n <= 0) return false;
++    out += n;
++    size -= (size_t)n;
++  }
++  return true;
++#else
++  return fseek(f, offset, SEEK_SET) == 0 && fread(out, 1, size, f) == size;
++#endif
++}
++
+ FontSource* LoadSource(const FontFile& ff) {
+   static std::map<std::pair<std::string, int>, FontSource*>* loaded =
+       new std::map<std::pair<std::string, int>, FontSource*>;
+@@ -594,10 +613,9 @@ FontSource* LoadSource(const FontFile& ff) {
+       fseek(f, 0, SEEK_END);
+       size = ftell(f);
+     }
+-    fseek(f, (long)ff.base, SEEK_SET);
+     if (size > 0 && size < (64L << 20)) {
+       src->data.resize((size_t)size);
+-      if (fread(src->data.data(), 1, (size_t)size, f) == (size_t)size) {
++      if (ReadBlock(f, (long)ff.base, src->data.data(), (size_t)size)) {
+         int off = stbtt_GetFontOffsetForIndex(src->data.data(), ff.index);
+         if (off >= 0 && stbtt_InitFont(&src->info, src->data.data(), off)) s = src.release();
+       }
+diff --git a/port/src/gdi_blit.cpp b/port/src/gdi_blit.cpp
+index 6e547b7..4ac2c82 100644
+--- a/port/src/gdi_blit.cpp
++++ b/port/src/gdi_blit.cpp
+@@ -409,34 +409,35 @@ bool ReadDib(const BITMAPINFO* bmi, const void* bits, UINT usage, int sx, int sy
+              int startScan, int numScans, Source* out) {
+   DibFormat f;
+   if (!bits || !ParseDib(bmi, usage, &f)) return false;
+-  std::vector<DWORD> all((size_t)f.width * f.height, 0);
+-  std::vector<BYTE> have(f.height, 0);
+   if (numScans < 0) {
+     startScan = 0;
+     numScans = f.height;
+   }
+-  for (int i = 0; i < numScans; i++) {
+-    int memRow = startScan + i;
+-    if (memRow < 0 || memRow >= f.height) continue;
+-    int y = f.topDown ? memRow : f.height - 1 - memRow;
+-    DibRowToPixels(f, (const BYTE*)bits + (size_t)i * f.stride, &all[(size_t)y * f.width], f.width);
+-    have[y] = 1;
+-  }
+   // A bottom-up DIB counts its source y from the bottom.
+   int sy = f.topDown ? syFromBottom : f.height - syFromBottom - sh;
+   out->w = sw;
+   out->h = sh;
+   out->pixels.assign((size_t)sw * sh, 0);
+   out->valid.assign((size_t)sw * sh, 0);
+-  for (int y = 0; y < sh; y++) {
+-    int yy = sy + y;
+-    if (yy < 0 || yy >= f.height || !have[yy]) continue;
+-    for (int x = 0; x < sw; x++) {
+-      int xx = sx + x;
+-      if (xx < 0 || xx >= f.width) continue;
+-      out->pixels[(size_t)y * sw + x] = all[(size_t)yy * f.width + xx];
+-      out->valid[(size_t)y * sw + x] = 1;
++  // Only the part of the source rectangle inside the DIB is converted: a
++  // program often draws a small area of a large image.
++  int x0 = std::max(sx, 0), x1 = std::min(sx + sw, f.width);
++  if (x0 >= x1) return true;
++  std::vector<DWORD> line;
++  for (int y = std::max(0, -sy); y < sh && sy + y < f.height; y++) {
++    int scan = f.MemRow(sy + y) - startScan;
++    if (scan < 0 || scan >= numScans) continue;
++    const BYTE* row = (const BYTE*)bits + (size_t)scan * f.stride;
++    size_t to = (size_t)y * sw + (x0 - sx);
++    if (f.bpp >= 8) {
++      DibRowToPixels(f, row + (size_t)x0 * (f.bpp / 8), &out->pixels[to], x1 - x0);
++    } else {
++      // Pixels that share a byte: convert from the start of the row.
++      line.resize(x1);
++      DibRowToPixels(f, row, line.data(), x1);
++      std::copy(line.begin() + x0, line.end(), out->pixels.begin() + to);
+     }
++    std::fill_n(out->valid.begin() + to, x1 - x0, 1);
+   }
+   return true;
+ }
+diff --git a/port/src/gdi_object.cpp b/port/src/gdi_object.cpp
+index 8f19a38..8631f5c 100644
+--- a/port/src/gdi_object.cpp
++++ b/port/src/gdi_object.cpp
+@@ -368,6 +368,13 @@ bool ParseDib(const BITMAPINFO* bmi, UINT usage, DibFormat* f) {
+ }
+ 
+ void DibRowToPixels(const DibFormat& f, const BYTE* row, DWORD* out, int count) {
++#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
++  // The usual 32-bit layout already is the layout of the pixels.
++  if (f.bpp == 32 && f.masks[0] == 0xFF0000 && f.masks[1] == 0x00FF00 && f.masks[2] == 0x0000FF) {
++    memcpy(out, row, (size_t)count * sizeof(DWORD));
++    return;
++  }
++#endif
+   size_t nc = f.colors.size();
+   for (int x = 0; x < count; x++) {
+     DWORD p;
+diff --git a/port/src/region.h b/port/src/region.h
+index cc2f8d0..e531593 100644
+--- a/port/src/region.h
++++ b/port/src/region.h
+@@ -145,20 +145,25 @@ private:
+     bool merged = true;
+     while (merged) {
+       merged = false;
+-      for (size_t i = 0; i < rects_.size() && !merged; i++)
+-        for (size_t j = i + 1; j < rects_.size() && !merged; j++) {
++      for (size_t i = 0; i < rects_.size(); i++)
++        for (size_t j = i + 1; j < rects_.size();) {
+           RECT& a = rects_[i];
+           const RECT& b = rects_[j];
+           if (a.left == b.left && a.right == b.right && (a.bottom == b.top || b.bottom == a.top)) {
+             a.top = a.top < b.top ? a.top : b.top;
+             a.bottom = a.bottom > b.bottom ? a.bottom : b.bottom;
+-            merged = true;
+           } else if (a.top == b.top && a.bottom == b.bottom && (a.right == b.left || b.right == a.left)) {
+             a.left = a.left < b.left ? a.left : b.left;
+             a.right = a.right > b.right ? a.right : b.right;
+-            merged = true;
++          } else {
++            j++;
++            continue;
+           }
+-          if (merged) rects_.erase(rects_.begin() + j);
++          // The larger rectangle can touch one that is already tested, so
++          // another pass follows. To start again here for each join is
++          // slow for a region of many rectangles.
++          rects_.erase(rects_.begin() + j);
++          merged = true;
+         }
+     }
+   }

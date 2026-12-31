@@ -17,13 +17,14 @@ if(WIN32 AND NOT CLANG_RETRO_TARGET STREQUAL "win95")
   add_compile_definitions(UNICODE _UNICODE)
 endif()
 
+string(REGEX MATCH "-msdos" solidvnc_dos "${CLANG_RETRO_TRIPLE}")
+
 include(cmake/dependencies.cmake)
 
 add_library(solidvnc_viewer STATIC
   src/viewer/command_line.cpp
   src/viewer/computer_list.cpp
   src/viewer/connection_file.cpp
-  src/viewer/files.cpp
   src/viewer/keyboard.cpp
   src/viewer/options.cpp
   src/viewer/scaler.cpp
@@ -37,6 +38,15 @@ target_include_directories(solidvnc_viewer PUBLIC src)
 target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb)
 target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
 solidvnc_options(solidvnc_viewer)
+
+# The parts that only DOS needs. The other systems build them for the tests.
+add_library(solidvnc_dos STATIC EXCLUDE_FROM_ALL src/dos/block_heap.cpp)
+target_include_directories(solidvnc_dos PUBLIC src)
+solidvnc_options(solidvnc_dos)
+if(solidvnc_dos)
+  target_sources(solidvnc_dos PRIVATE src/dos/malloc.cpp)
+  target_link_libraries(solidvnc_viewer PUBLIC solidvnc_dos)
+endif()
 
 add_library(solidvnc_console STATIC
   src/cli/actions.cpp
@@ -52,6 +62,9 @@ solidvnc_options(solidvnc_console)
 add_executable(solidvnc-cli src/cli/main.cpp)
 target_link_libraries(solidvnc-cli PRIVATE solidvnc_console)
 solidvnc_options(solidvnc-cli)
+if(solidvnc_dos)
+  set_target_properties(solidvnc-cli PROPERTIES OUTPUT_NAME svnccli)
+endif()
 
 if(SOLIDVNC_GUI)
   include(cmake/mfc.cmake)
