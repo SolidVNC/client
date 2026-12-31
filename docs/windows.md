@@ -1,0 +1,64 @@
+# Use the windows
+
+## Start window
+
+![The start window](images/launcher.png)
+
+1. Type the name or the address of the computer. The
+   [settings page](files.md#the-computer) shows the possible forms.
+2. Push **Connect**.
+
+To connect to one of the last five computers, select its link under
+**Recent**. The list in the **Computer** field has the last 10.
+
+**Open a connection file** gets the computer and its options from a
+[connection file](files.md#connection-files). The two icons at the top open
+the options and the version information.
+
+## Options
+
+![The options window](images/options.png)
+
+The options are the defaults for each new connection.
+[Settings and files](files.md#options) tells what each option does. To delete
+the list of the last computers, open the **Connection** page.
+
+## New or changed computer
+
+![The question about a new computer](images/new-server.png)
+
+The program shows this window when you connect to a computer with a
+certificate for the first time. It shows a warning when the certificate is
+not the same as before.
+
+1. If you can, call the person at the other computer.
+2. Compare the catchphrase.
+3. If it is the same, push **Continue**. If it is not the same, push
+   **Cancel**.
+
+The program does not ask again until the certificate changes.
+
+## Viewer window
+
+![The viewer window with its menu](images/viewer.png)
+
+All keys go to the remote computer, but F8 opens the menu:
+
+| Entry | Function |
+| --- | --- |
+| Full screen | Start or stop full screen |
+| Fit to window | Make the picture as large as the window |
+| Actual size | Show each remote pixel as one local pixel |
+| Resize the remote screen | Make the remote screen as large as the window, if the server permits it |
+| View only | Send no keys and no mouse data |
+| Send Ctrl+Alt+Del | Send this key combination |
+| Send F8 | Send the F8 key |
+| Connection information | Show the next window |
+| Close connection | Stop |
+
+## Connection information
+
+![The connection information window](images/information.png)
+
+This window shows the address, the size of the remote screen, the encryption
+and the catchphrase.

@@ -1,0 +1,73 @@
+# Test the SolidVNC client
+
+## Unit tests
+
+```sh
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+`test_viewer` tests `src/viewer`. `test_console` tests `src/cli`.
+`tests/support/local_server.cpp` is a small VNC server for these tests.
+
+## Test the windows with TigerVNC
+
+`tests/gui/run.sh` operates the program as a user does. It has its own
+screens, thus it does not use the screen of your computer. On Ubuntu:
+
+```sh
+sudo apt-get install tigervnc-standalone-server tigervnc-tools \
+  tigervnc-common xvfb xterm openbox xdotool xclip x11-utils hsetroot \
+  imagemagick openssl
+tests/gui/run.sh build/src/gui/solidvnc screenshots
+```
+
+| Part | Contents |
+| --- | --- |
+| `launcher` | Type an address and a password, and use the list of computers |
+| `viewer` | Picture, keyboard, mouse, clipboard, menu and full screen |
+| `sizes` | The three scaling modes |
+| `certificate` | An encrypted connection, a new certificate and a changed one |
+
+To do only some parts, write their names at the end of the command.
+
+The script starts a program for Windows with Wine:
+
+```sh
+tests/gui/run.sh build-win7/src/gui/solidvnc.exe screenshots
+WINDOWED=yes tests/gui/run.sh build-win95/src/gui/solidvnc.exe screenshots
+```
+
+The program for Windows 95 needs `WINDOWED=yes`. In full screen, Wine tells
+this program again and again that the mouse area changed. Real Windows does
+not do this.
+
+## Test the windows on Windows and macOS
+
+`tests/gui/smoke.py` has its own VNC server. It needs only Python and
+Pillow. It connects from the start window. Then it examines the picture on
+the screen, the keys and the mouse.
+
+```sh
+python -m pip install pillow
+python tests/gui/smoke.py solidvnc.exe screenshot.png
+```
+
+Do not use the computer during this test. On macOS, the terminal must have
+permission to record the screen and to control the computer.
+
+## CI
+
+A pull request builds and tests only the parts that changed:
+
+| Change | Jobs |
+| --- | --- |
+| `src/viewer`, or its tests | All unit tests, and the windows on all systems |
+| `src/cli`, or its tests | The unit tests of `src/cli` |
+| `src/gui`, or its tests | The windows on all systems |
+| The build files | Everything |
+| Documentation | None |
+
+A merge to `main` builds and tests everything. CI keeps the MFC library, the
+object files and the downloads for the next run. Each run keeps its
+screenshots for 7 days.

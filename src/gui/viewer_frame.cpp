@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "gui/viewer_frame.h"
+
+#include <algorithm>
+#include <utility>
+
+#include "gui/clipboard.h"
+#include "gui/dialogs.h"
+#include "gui/text.h"
+
+namespace solidvnc::gui {
+namespace {
+
+/** The connection posts this message when there is something new. */
+constexpr UINT kNewsMessage = WM_APP + 2;
+
+/** The menu command of each scale mode, in the sequence of the enumeration. */
+constexpr UINT kScalingCommands[] = {ID_VIEWER_FIT, ID_VIEWER_ACTUAL, ID_VIEWER_RESIZE};
+
+/**
+ * Get the work area of the monitor that shows a window.
+ * @param window  The window.
+ * @param full    True to include the taskbar.
+ */
+CRect monitorArea(const CWnd& window, bool full) {
+#if WINVER >= 0x0500 || !defined(_WIN32)
+    MONITORINFO info{};
+    info.cbSize = sizeof info;
+    if (GetMonitorInfo(MonitorFromWindow(window.m_hWnd, MONITOR_DEFAULTTONEAREST), &info)) {
+        return full ? info.rcMonitor : info.rcWork;
+    }
+#else
+    static_cast<void>(window);  // Windows 95 has only one monitor.
+#endif
+    CRect area(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    if (!full) SystemParametersInfo(SPI_GETWORKAREA, 0, &area, 0);
+    return area;
+}
+
+}  // namespace
+
+BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
+    ON_WM_CREATE()
+    ON_WM_CLOSE()
+    ON_WM_SETFOCUS()
+    ON_WM_ACTIVATE()
+    ON_MESSAGE(kNewsMessage, OnNews)
+    ON_MESSAGE(kMenuKeyMessage, OnMenuKey)
+    ON_COMMAND(ID_VIEWER_FULL_SCREEN, OnFullScreen)
+    ON_COMMAND_RANGE(ID_VIEWER_FIT, ID_VIEWER_RESIZE, OnScaling)
+    ON_COMMAND(ID_VIEWER_VIEW_ONLY, OnViewOnly)
+    ON_COMMAND(ID_VIEWER_CTRL_ALT_DEL, OnCtrlAltDel)
+    ON_COMMAND(ID_VIEWER_SEND_F8, OnSendF8)
+    ON_COMMAND(ID_VIEWER_INFO, OnInfo)
+    ON_COMMAND(ID_VIEWER_CLOSE, OnClose)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_FULL_SCREEN, OnUpdateFullScreen)
+    ON_UPDATE_COMMAND_UI_RANGE(ID_VIEWER_FIT, ID_VIEWER_RESIZE, OnUpdateScaling)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_VIEW_ONLY, OnUpdateViewOnly)
+END_MESSAGE_MAP()
+
+ViewerFrame::ViewerFrame(viewer::SavedConnection target) : target_(std::move(target)) {}
+
+SessionResult ViewerFrame::run() {
+    name_ = target_.address;
+    if (!Create(nullptr, _T("SolidVNC"), WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CRect(0, 0, 640, 480))) {
+        AfxThrowResourceException();
+    }
+    const HICON icon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
+    SetIcon(icon, TRUE);
+    SetIcon(icon, FALSE);
+    updateTitle();
+    view_.setScaling(target_.options.scaling);
+    CString message;
+    message.Format(_T("Connecting to %s..."), static_cast<const TCHAR*>(toCString(target_.address)));
+    view_.setMessage(message);
+    CenterWindow();
+    ShowWindow(SW_SHOW);
+    UpdateWindow();
+    try {
+        viewer::ServerTrust trust(viewer::knownServersPath());
+        connection_ = std::make_unique<viewer::ViewerConnection>(target_, std::move(trust), [this, window = m_hWnd] {
+            if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
+        });
+        view_.setConnection(connection_.get());
+        RunModalLoop();
+    } catch (...) {
+        DestroyWindow();
+        throw;
+    }
+    view_.setConnection(nullptr);
+    connection_.reset();
+    DestroyWindow();
+    // There is no result if the user closed the window.
+    return result_.value_or(SessionResult{});
+}
+
+BOOL ViewerFrame::PreCreateWindow(CREATESTRUCT& create) {
+    if (!CFrameWnd::PreCreateWindow(create)) return FALSE;
+    // MFC adds a sunken border. It covers pixels in full screen.
+    create.dwExStyle &= ~static_cast<DWORD>(WS_EX_CLIENTEDGE);
+    return TRUE;
+}
+
+int ViewerFrame::OnCreate(CREATESTRUCT* create) {
+    if (CFrameWnd::OnCreate(create) == -1) return -1;
+    return view_.create(this) ? 0 : -1;
+}
+
+void ViewerFrame::OnClose() { EndModalLoop(IDCANCEL); }
+
+void ViewerFrame::OnSetFocus(CWnd*) { view_.SetFocus(); }
+
+void ViewerFrame::OnActivate(UINT state, CWnd* other, BOOL minimized) {
+    CFrameWnd::OnActivate(state, other, minimized);
+    // The user can copy text only in a different window. Thus examine the
+    // clipboard when this window becomes active.
+    if (state != WA_INACTIVE) sendClipboard();
+}
+
+LRESULT ViewerFrame::OnNews(WPARAM, LPARAM) {
+    newsPosted_ = false;
+    if (!connection_) return 0;
+    for (const viewer::Event& item : connection_->takeEvents()) {
+        std::visit([this](const auto& event) { handle(event); }, item);
+        if (result_) return 0;
+    }
+    view_.showDamage(connection_->picture().takeDamage());
+    return 0;
+}
+
+void ViewerFrame::handle(const viewer::event::Connected&) {
+    connected_ = true;
+    view_.setMessage(_T(""));
+    if (target_.options.fullScreen) setFullScreen(true);
+    updateTitle();
+    sendClipboard();
+}
+
+void ViewerFrame::handle(const viewer::event::SecurityKnown& event) { security_ = event.security; }
+
+void ViewerFrame::handle(const viewer::event::IdentityKnown& event) { identity_ = event.identity; }
+
+void ViewerFrame::handle(const viewer::event::TrustNeeded& event) {
+    IdentityDialog dialog(event.question, event.identity, target_.address, this);
+    if (dialog.DoModal() == IDOK) connection_->answerTrust(true);
+    else EndModalLoop(IDCANCEL);
+}
+
+void ViewerFrame::handle(const viewer::event::CredentialsNeeded& event) {
+    PasswordDialog dialog(event.request, this);
+    // The user can cancel the dialog, or the server can stop during the dialog.
+    if (dialog.DoModal() == IDOK) connection_->answerCredentials(dialog.takeCredentials());
+    else EndModalLoop(IDCANCEL);
+}
+
+void ViewerFrame::handle(const viewer::event::NameChanged& event) {
+    if (!event.name.empty()) name_ = event.name;
+    updateTitle();
+}
+
+void ViewerFrame::handle(const viewer::event::SizeChanged& event) {
+    view_.setRemoteSize(event.size);
+    // Only the first size sets the window. Later, the user selects the size.
+    if (!std::exchange(sized_, true)) fitWindowTo(event.size);
+}
+
+void ViewerFrame::handle(const viewer::event::CursorChanged& event) {
+    view_.setCursorImage(event.cursor);
+}
+
+void ViewerFrame::handle(const viewer::event::ClipboardChanged& event) {
+    if (!target_.options.clipboard || event.text == clipboard_) return;
+    clipboard_ = event.text;
+    writeClipboard(*this, clipboard_);
+}
+
+void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
+
+void ViewerFrame::handle(const viewer::event::Ended& event) {
+    result_ = event.result;
+    EndModalLoop(IDOK);
+}
+
+void ViewerFrame::updateTitle() {
+    std::string title = name_ + " - SolidVNC";
+    if (connected_) {
+        if (target_.options.viewOnly) title += " [view only]";
+        title += " (F8 opens the menu)";
+    }
+    SetWindowText(toCString(title));
+}
+
+void ViewerFrame::fitWindowTo(Size remote) {
+    if (fullScreen_ || IsZoomed() || IsIconic()) return;
+    CRect client;
+    CRect window;
+    view_.GetClientRect(client);
+    GetWindowRect(window);
+    const CRect screen = monitorArea(*this, false);
+    // The border of the window and the title bar need space also.
+    const int width = std::min<int>(screen.Width(), remote.width + window.Width() - client.Width());
+    const int height = std::min<int>(screen.Height(), remote.height + window.Height() - client.Height());
+    SetWindowPos(nullptr, screen.left + (screen.Width() - width) / 2,
+                 screen.top + (screen.Height() - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void ViewerFrame::setFullScreen(bool on) {
+    if (on == fullScreen_) return;
+    fullScreen_ = on;
+    constexpr DWORD kBorder = WS_OVERLAPPEDWINDOW;
+    constexpr UINT kFlags = SWP_FRAMECHANGED | SWP_NOOWNERZORDER;
+    if (on) {
+        windowed_.length = sizeof windowed_;
+        GetWindowPlacement(&windowed_);
+        ModifyStyle(kBorder, 0);
+        const CRect area = monitorArea(*this, true);
+        SetWindowPos(&CWnd::wndTop, area.left, area.top, area.Width(), area.Height(), kFlags);
+    } else {
+        ModifyStyle(0, kBorder);
+        SetWindowPlacement(&windowed_);
+        SetWindowPos(nullptr, 0, 0, 0, 0, kFlags | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER);
+    }
+}
+
+void ViewerFrame::sendClipboard() {
+    if (!connected_ || !connection_ || !target_.options.clipboard) return;
+    const auto text = readClipboard(*this);
+    if (!text || *text == clipboard_) return;
+    clipboard_ = *text;
+    connection_->sendClipboard(clipboard_);
+}
+
+LRESULT ViewerFrame::OnMenuKey(WPARAM, LPARAM) {
+    CMenu menu;
+    menu.LoadMenu(IDR_MAINFRAME);
+    CPoint position(0, 0);
+    view_.ClientToScreen(&position);
+    // The frame calls the OnUpdate functions before the menu opens.
+    menu.GetSubMenu(0)->TrackPopupMenu(TPM_LEFTALIGN | TPM_RIGHTBUTTON, position.x + 8, position.y + 8, this);
+    return 0;
+}
+
+void ViewerFrame::OnFullScreen() { setFullScreen(!fullScreen_); }
+
+void ViewerFrame::OnScaling(UINT command) {
+    const auto* found = std::find(std::begin(kScalingCommands), std::end(kScalingCommands), command);
+    target_.options.scaling = static_cast<viewer::ScaleMode>(found - std::begin(kScalingCommands));
+    view_.setScaling(target_.options.scaling);
+}
+
+void ViewerFrame::OnViewOnly() {
+    bool& viewOnly = target_.options.viewOnly;
+    viewOnly = !viewOnly;
+    connection_->setViewOnly(viewOnly);
+    updateTitle();
+}
+
+void ViewerFrame::OnCtrlAltDel() {
+    connection_->sendKeys({viewer::keysym::kControlLeft, viewer::keysym::kAltLeft, viewer::keysym::kDelete});
+}
+
+void ViewerFrame::OnSendF8() { connection_->sendKeys({viewer::keysym::kF8}); }
+
+void ViewerFrame::OnInfo() {
+    InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_}, this).DoModal();
+}
+
+void ViewerFrame::OnUpdateFullScreen(CCmdUI* item) { item->SetCheck(fullScreen_ ? 1 : 0); }
+
+void ViewerFrame::OnUpdateScaling(CCmdUI* item) {
+    item->SetRadio(item->m_nID == kScalingCommands[static_cast<int>(target_.options.scaling)]);
+}
+
+void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) { item->SetCheck(target_.options.viewOnly ? 1 : 0); }
+
+}  // namespace solidvnc::gui

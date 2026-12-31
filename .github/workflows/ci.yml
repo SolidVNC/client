@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#
+# A pull request builds and tests only the parts that changed. A merge to
+# main builds and tests everything. Refer to docs/testing.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FETCHCONTENT_BASE_DIR: ${{ github.workspace }}/.deps
+  CCACHE_DIR: ${{ github.workspace }}/.ccache
+  CCACHE_MAXSIZE: 200M
+
+jobs:
+  # Find the parts that the change has an effect on.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      tests: ${{ steps.find.outputs.tests }}
+      gui: ${{ steps.find.outputs.gui }}
+      all: ${{ steps.find.outputs.all }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: find
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          tests='' gui=false all=false
+          if [ -z "$BASE" ]; then
+            tests='viewer|console' gui=true all=true
+          else
+            files=$(git diff --name-only "$BASE...HEAD")
+            echo "$files"
+            # The viewer library is a part of all programs.
+            if grep -qE '^(CMakeLists.txt|cmake/|patches/|\.github/)' <<<"$files"; then
+              tests='viewer|console' gui=true all=true
+            else
+              if grep -qE '^(src/viewer/|bench/|tests/(viewer|support)/|tests/[^/]*$)' <<<"$files"; then
+                tests='viewer|console' gui=true
+              elif grep -qE '^(src|tests)/cli/' <<<"$files"; then
+                tests='console'
+              fi
+              if grep -qE '^(src|tests)/gui/' <<<"$files"; then gui=true; fi
+            fi
+          fi
+          { echo "tests=$tests"; echo "gui=$gui"; echo "all=$all"; } | tee -a "$GITHUB_OUTPUT"
+
+  unit:
+    needs: changes
+    if: needs.changes.outputs.tests != ''
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc, cc: gcc, cxx: g++, options: -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_BENCH=ON }
+          - { name: clang-asan, cc: clang, cxx: clang++, options: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_SANITIZE=address,undefined' }
+          - { name: clang-tsan, cc: clang, cxx: clang++, options: -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_SANITIZE=thread }
+    name: unit tests (${{ matrix.name }})
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+      TESTS: ${{ needs.changes.outputs.tests }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: unit-${{ matrix.name }}
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF ${{ matrix.options }}
+          targets=$(sed 's/[^|]*/test_&/g; s/|/ /g' <<<"$TESTS")
+          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler solidvnc-cli"
+          cmake --build build --target $targets
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -R "^($TESTS)\$"
+
+  # The windows on Linux, with a TigerVNC server.
+  linux:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: linux
+          packages: >-
+            clang llvm libx11-dev tigervnc-standalone-server tigervnc-tools
+            tigervnc-common xvfb xterm openbox xdotool xclip x11-utils
+            hsetroot imagemagick openssl fonts-liberation
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+          cmake --build build
+      - name: Test the windows
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-linux
+          path: screenshots
+          retention-days: 7
+
+  # Windows 95 to 11 and macOS, with the clang-retro compiler.
+  retro:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win95, sysroot: win9x-msvcrt }
+          - { target: winxp, sysroot: win2k-xp }
+          - { target: win7-x64, sysroot: win-vista-x64 }
+          - { target: macos11-arm64, sysroot: macos11 }
+          - { target: macos11-x86_64, sysroot: macos11 }
+    name: clang-retro (${{ matrix.target }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: retro-${{ matrix.target }}
+      # The key changes when clang-retro has a new nightly release.
+      - name: Find the clang-retro release
+        id: release
+        run: |
+          curl -fsSL --retry 3 -o sums \
+            https://github.com/clang-retro/toolchain/releases/download/nightly/SHA256SUMS
+          echo "key=$(sha256sum sums | cut -c1-16)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: toolchain
+        with:
+          path: ~/.local/opt/clang-retro
+          key: clang-retro-${{ matrix.sysroot }}-${{ steps.release.outputs.key }}
+      - name: Install clang-retro
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- ${{ matrix.sysroot }}
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
+            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+          cmake --build build
+      # MFC has functions with Unicode names that the program does not use.
+      - name: Examine the imports for Windows 95
+        if: matrix.target == 'win95'
+        run: |
+          tool=$(find ~/.local/opt/clang-retro -name check-imports.py | head -n 1)
+          python3 "$tool" build/solidvnc-cli.exe build/tests/test_viewer.exe build/tests/test_console.exe
+          python3 "$tool" --allow-unicode build/src/gui/solidvnc.exe
+      - name: Collect the programs
+        run: |
+          mkdir programs
+          cp build/solidvnc-cli* build/src/gui/solidvnc build/src/gui/solidvnc.exe \
+            build/tests/test_viewer* build/tests/test_console* programs/ 2>/dev/null || true
+          ls -l programs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: retro-${{ matrix.target }}
+          path: programs
+          retention-days: 7
+
+  # Operate the clang-retro programs on current systems.
+  retro-test:
+    needs: retro
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: win95, os: windows-latest }
+          - { target: winxp, os: windows-latest }
+          - { target: win7-x64, os: windows-latest }
+          - { target: macos11-arm64, os: macos-latest }
+          - { target: macos11-x86_64, os: macos-latest }
+    name: run ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: retro-${{ matrix.target }}
+          path: programs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Unit tests
+        shell: bash
+        run: |
+          chmod +x programs/*
+          programs/test_viewer*
+          programs/test_console*
+          programs/solidvnc-cli* --version
+      - name: Test the windows
+        shell: bash
+        run: |
+          python -m pip install -q pillow
+          suffix=''
+          [ "$RUNNER_OS" != Windows ] || suffix=.exe
+          python tests/gui/smoke.py "programs/solidvnc$suffix" screenshot.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-${{ matrix.target }}
+          path: screenshot*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Find why a program does not start
+        if: failure() && runner.os == 'Windows'
+        shell: bash
+        run: python tests/start_check.py programs/*.exe
+
+  # The compilers of the systems. They build all but the windows.
+  native:
+    needs: changes
+    if: needs.changes.outputs.all == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: native-${{ matrix.os }}
+      - name: Build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF
+          cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure
+
+  # One result for the branch rules. A job that did not run is not a failure.
+  result:
+    if: always()
+    needs: [changes, unit, linux, retro, retro-test, native]
+    runs-on: ubuntu-24.04
+    steps:
+      - run: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}

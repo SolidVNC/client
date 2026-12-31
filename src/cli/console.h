@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#pragma once
+
+#include <string>
+#include <vector>
+
+/** Text input and arguments for a console program. */
+namespace solidvnc::viewer {
+
+/**
+ * Get the arguments of the program as UTF-8 text.
+ * @param count   The number of arguments of main().
+ * @param values  The arguments of main().
+ * @return The arguments without the program name.
+ */
+std::vector<std::string> consoleArguments(int count, char** values);
+
+/** Tell if a person can type in the console. */
+bool consoleIsInteractive();
+
+/**
+ * Ask the user for one line of text.
+ * @param prompt  The question.
+ * @param secret  True to hide the text, for example a password.
+ */
+std::string askConsole(const std::string& prompt, bool secret);
+
+}  // namespace solidvnc::viewer

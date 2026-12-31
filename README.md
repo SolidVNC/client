@@ -1,1 +1,48 @@
-# client
+# SolidVNC client
+
+The SolidVNC client lets you see and control a different computer from your
+own computer.
+
+<p align="center"><img src="docs/images/launcher.png" alt="The start window, with a field for the computer and links to the last computers" width="490"></p>
+
+**It starts quickly.** Type the name of a computer and connect. The program
+remembers the last computers for you.
+
+**It works with the VNC servers that you have.** We test each change with a
+TigerVNC server.
+
+<p align="center"><img src="docs/images/viewer.png" alt="A remote desktop in the viewer window, with the menu open" width="645"></p>
+
+**It protects your connection.** The program encrypts the connection when the
+server can do it, and warns you when it cannot. If a computer is not the one
+that you connected to before, the program asks you before it continues.
+
+<p align="center"><img src="docs/images/new-server.png" alt="The question about a new computer, with its catchphrase" width="415"></p>
+
+**It is for old and new computers.** One program source is for Windows 95 to
+Windows 11, macOS and Linux.
+
+## Status
+
+This is early work, and there is no release. You can connect, see the
+screen, and use the keyboard, the mouse and the clipboard. A list of saved
+computers comes next.
+
+Some VNC servers have no encryption. Use them only on a network that you
+trust.
+
+## More information
+
+- [How to use the windows](docs/windows.md)
+- [How to use the settings and the connection files](docs/files.md)
+- [How to build it](docs/building.md)
+- [How it works](docs/architecture.md)
+- [How we test it](docs/testing.md)
+- [How fast it is](docs/benchmarks.md)
+- [How to contribute](CONTRIBUTING.md)
+
+## License
+
+The SolidVNC client is free software under the [AGPL, version 3](LICENSE). A
+[commercial license](COMMERCIAL.md) is planned for companies that cannot
+use the AGPL. Refer to [COPYRIGHT.md](COPYRIGHT.md).

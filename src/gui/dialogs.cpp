@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "gui/dialogs.h"
+
+#include <tuple>
+
+#include "gui/text.h"
+#include "solidvnc/base/endpoint.h"
+#include "viewer/files.h"
+
+namespace solidvnc::gui {
+namespace {
+
+/**
+ * Get a sentence about the safety of a connection.
+ * @param security  The security method.
+ */
+CString securityText(const SecurityInfo& security) {
+    CString text;
+    if (security.encryptionBits > 0) {
+        text.Format(_T("The connection has %d-bit encryption."), security.encryptionBits);
+        if (!security.identified) text += _T(" The server does not show who it is.");
+    } else {
+        text = _T("Other people on the network can see your keys and the screen.");
+    }
+    return text;
+}
+
+/**
+ * Get the title for securityText().
+ * @param security  The security method.
+ */
+const TCHAR* securityTitle(const SecurityInfo& security) {
+    return security.encryptionBits > 0 ? _T("Encrypted connection") : _T("This connection is not encrypted");
+}
+
+/**
+ * Get the color for the icon of a connection.
+ * @param security  The security method.
+ */
+COLORREF securityColor(const SecurityInfo& security) {
+    return security.encryptionBits > 0 ? palette().icon : palette().warning;
+}
+
+/** The height of the band with the logo, in dialog units. */
+constexpr int kBandHeight = 26;
+
+}  // namespace
+
+BOOL PasswordDialog::OnInitDialog() {
+    StyledDialog::OnInitDialog();
+    setFont(fonts_.bold, {IDC_SECURITY_LABEL});
+    const bool safe = request_.security.encryptionBits > 0;
+    icon_.attach(IDC_SECURITY_ICON, this, safe ? Icon::Lock : Icon::Warning, securityColor(request_.security));
+    SetDlgItemText(IDC_SECURITY_LABEL, securityTitle(request_.security));
+    SetDlgItemText(IDC_SECURITY, securityText(request_.security));
+    // An old VNC server wants only a password.
+    if (!request_.needsUserName) hideUserName();
+    GetDlgItem(request_.needsUserName ? IDC_USER_NAME : IDC_PASSWORD)->SetFocus();
+    return FALSE;  // The focus is already correct.
+}
+
+void PasswordDialog::hideUserName() {
+    CRect name;
+    CRect password;
+    GetDlgItem(IDC_USER_NAME)->GetWindowRect(name);
+    GetDlgItem(IDC_PASSWORD)->GetWindowRect(password);
+    const int space = password.top - name.top;
+    for (const int control : {IDC_USER_NAME, IDC_USER_NAME_LABEL}) GetDlgItem(control)->ShowWindow(SW_HIDE);
+    for (const int control : {IDC_PASSWORD, IDC_PASSWORD_LABEL, IDOK, IDCANCEL}) {
+        CRect area;
+        GetDlgItem(control)->GetWindowRect(area);
+        ScreenToClient(area);
+        area.OffsetRect(0, -space);
+        GetDlgItem(control)->MoveWindow(area);
+    }
+    CRect window;
+    GetWindowRect(window);
+    SetWindowPos(nullptr, 0, 0, window.Width(), window.Height() - space, SWP_NOMOVE | SWP_NOZORDER);
+}
+
+void PasswordDialog::OnOK() {
+    credentials_.userName = controlText(*this, IDC_USER_NAME);
+    credentials_.password = controlText(*this, IDC_PASSWORD);
+    SetDlgItemText(IDC_PASSWORD, _T(""));
+    CDialog::OnOK();
+}
+
+BOOL IdentityDialog::OnInitDialog() {
+    StyledDialog::OnInitDialog();
+    const bool isNew = question_ == viewer::TrustQuestion::New;
+    setFont(fonts_.bold, {IDC_IDENTITY_LABEL, IDC_IDENTITY_COMPUTER_LABEL, IDC_CATCHPHRASE_LABEL,
+                          IDC_FINGERPRINT_LABEL});
+    icon_.attach(IDC_IDENTITY_ICON, this, isNew ? Icon::Eye : Icon::Warning,
+                 isNew ? palette().icon : palette().warning);
+    SetDlgItemText(IDC_IDENTITY_TEXT, toCString(viewer::trustText(question_)));
+    SetDlgItemText(IDC_IDENTITY_COMPUTER, toCString(computer_));
+    removeMargins({IDC_CATCHPHRASE, IDC_FINGERPRINT});
+    const bool missing = question_ == viewer::TrustQuestion::Missing;
+    SetDlgItemText(IDC_CATCHPHRASE, toCString(missing ? "None" : identity_.catchphrase));
+    SetDlgItemText(IDC_FINGERPRINT, toCString(missing ? "None" : identity_.fingerprint));
+    return TRUE;
+}
+
+BOOL InformationDialog::OnInitDialog() {
+    StyledDialog::OnInitDialog();
+    setFont(fonts_.heading, {IDC_CONNECT_HEADING, IDC_SECURITY_HEADING});
+    setFont(fonts_.bold, {IDC_COMPUTER_LABEL, IDC_SECURITY_LABEL, IDC_CATCHPHRASE_LABEL});
+    const SecurityInfo& security = information_.security;
+    divider_.SubclassDlgItem(IDC_DIVIDER, this);
+    icons_[0].attach(IDC_COMPUTER_ICON, this, Icon::Computer);
+    icons_[1].attach(IDC_SECURITY_ICON, this, security.encryptionBits > 0 ? Icon::Lock : Icon::Warning,
+                     securityColor(security));
+    icons_[2].attach(IDC_IDENTITY_ICON, this, Icon::Eye);
+
+    SetDlgItemText(IDC_COMPUTER_LABEL, toCString(information_.name));
+    CString text;
+    text.Format(_T("Address: %s\nScreen: %d x %d"), static_cast<LPCTSTR>(toCString(information_.address)),
+                information_.screen.width, information_.screen.height);
+    SetDlgItemText(IDC_COMPUTER_TEXT, text);
+    text = _T("None");
+    if (security.encryptionBits > 0) {
+        text.Format(_T("%d bits\n%s"), security.encryptionBits, static_cast<LPCTSTR>(toCString(security.name)));
+    }
+    SetDlgItemText(IDC_SECURITY, text);
+    removeMargins({IDC_CATCHPHRASE});
+    const std::string& phrase = information_.identity.catchphrase;
+    SetDlgItemText(IDC_CATCHPHRASE, toCString(phrase.empty() ? "The server does not show who it is." : phrase));
+    return TRUE;
+}
+
+BOOL AboutDialog::OnInitDialog() {
+    StyledDialog::OnInitDialog();
+    showBand(kBandHeight);
+    setFont(fonts_.bold, {IDC_VERSION_TEXT});
+    SetDlgItemText(IDC_VERSION_TEXT, toCString("SolidVNC " SOLIDVNC_VERSION));
+    return TRUE;
+}
+
+void OptionsPage::exchangeCheck(CDataExchange* exchange, int control, bool& value) {
+    int checked = value ? BST_CHECKED : BST_UNCHECKED;
+    DDX_Check(exchange, control, checked);
+    value = checked == BST_CHECKED;
+}
+
+void DisplayPage::DoDataExchange(CDataExchange* exchange) {
+    CPropertyPage::DoDataExchange(exchange);
+    int mode = static_cast<int>(options_.scaling);
+    DDX_Radio(exchange, IDC_SCALE_FIT, mode);
+    options_.scaling = static_cast<viewer::ScaleMode>(mode);
+    exchangeCheck(exchange, IDC_FULL_SCREEN, options_.fullScreen);
+}
+
+BEGIN_MESSAGE_MAP(ConnectionPage, OptionsPage)
+    ON_BN_CLICKED(IDC_CLEAR_RECENT, OnClearRecent)
+END_MESSAGE_MAP()
+
+BOOL ConnectionPage::OnInitDialog() {
+    // Fill the list before the base class selects an entry.
+    auto* list = static_cast<CComboBox*>(GetDlgItem(IDC_ENCODING));
+    for (const std::string& name : viewer::optionValues(*viewer::findOption("encoding"))) {
+        list->AddString(toCString(name));
+    }
+    CPropertyPage::OnInitDialog();
+    GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(!store_.recent().empty());
+    return TRUE;
+}
+
+void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
+    CPropertyPage::DoDataExchange(exchange);
+    exchangeCheck(exchange, IDC_VIEW_ONLY, options_.viewOnly);
+    exchangeCheck(exchange, IDC_SHARED, options_.shared);
+    exchangeCheck(exchange, IDC_CLIPBOARD, options_.clipboard);
+    exchangeCheck(exchange, IDC_REQUIRE_256_BIT, options_.require256Bit);
+    CString encoding = toCString(options_.encoding);
+    DDX_CBStringExact(exchange, IDC_ENCODING, encoding);
+    options_.encoding = fromCString(encoding);
+}
+
+void ConnectionPage::OnClearRecent() {
+    try {
+        store_.clearRecent();
+    } catch (const std::exception& error) {
+        AfxMessageBox(toCString(error.what()));
+    }
+    GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(FALSE);
+}
+
+bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, CWnd* parent) {
+    viewer::ViewerOptions changed = options;
+    DisplayPage display(changed);
+    ConnectionPage connection(changed, store);
+    CPropertySheet sheet(_T("Options"), parent);
+    sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
+    sheet.AddPage(&display);
+    sheet.AddPage(&connection);
+    if (sheet.DoModal() != IDOK) return false;
+    options = changed;
+    return true;
+}
+
+BEGIN_MESSAGE_MAP(LauncherDialog, StyledDialog)
+    ON_BN_CLICKED(IDC_OPTIONS, OnOptions)
+    ON_BN_CLICKED(IDC_OPEN_FILE, OnOpenFile)
+    ON_BN_CLICKED(IDC_ABOUT, OnAbout)
+    ON_CONTROL_RANGE(BN_CLICKED, IDC_RECENT_FIRST, IDC_RECENT_LAST, OnRecent)
+END_MESSAGE_MAP()
+
+BOOL LauncherDialog::OnInitDialog() {
+    StyledDialog::OnInitDialog();
+    const HICON icon = AfxGetApp()->LoadIcon(IDR_MAINFRAME);
+    SetIcon(icon, TRUE);
+    SetIcon(icon, FALSE);
+
+    showBand(kBandHeight);
+    setFont(fonts_.heading, {IDC_CONNECT_HEADING, IDC_RECENT_HEADING});
+    setFont(fonts_.bold, {IDC_COMPUTER_LABEL});
+    setFont(fonts_.link, {IDC_OPEN_FILE});
+    icons_[0].attach(IDC_COMPUTER_ICON, this, Icon::Computer);
+    icons_[1].attach(IDC_RECENT_ICON, this, Icon::Clock);
+    divider_.SubclassDlgItem(IDC_DIVIDER, this);
+    openFile_.SubclassDlgItem(IDC_OPEN_FILE, this);
+    openFile_.fitToText();
+    tips_.Create(this);
+    for (auto& [button, control, picture] :
+         {std::tuple{&options_, IDC_OPTIONS, Icon::Options}, std::tuple{&about_, IDC_ABOUT, Icon::Info}}) {
+        button->SubclassDlgItem(control, this);
+        button->setIcon(picture, palette().bandText);
+        button->setBackground(palette().band);
+        CString name;
+        button->GetWindowText(name);
+        name.Remove(_T('&'));
+        tips_.AddTool(button, name);
+    }
+    for (std::size_t i = 0; i < recent_.size(); ++i) {
+        recent_[i].SubclassDlgItem(IDC_RECENT_FIRST + static_cast<int>(i), this);
+        recent_[i].SetFont(&fonts_.link);
+        recent_[i].GetWindowRect(recentAreas_[i]);
+        ScreenToClient(recentAreas_[i]);
+    }
+    fillAddresses();
+    std::string address = connection_.address;
+    if (address.empty() && !store_.recent().empty()) address = store_.recent().front();
+    SetDlgItemText(IDC_ADDRESS, toCString(address));
+    GetDlgItem(IDC_ADDRESS)->SetFocus();
+    return FALSE;  // The focus is already correct.
+}
+
+void LauncherDialog::fillAddresses() {
+    auto* list = static_cast<CComboBox*>(GetDlgItem(IDC_ADDRESS));
+    list->ResetContent();
+    const std::vector<std::string>& last = store_.recent();
+    for (const std::string& address : last) list->AddString(toCString(address));
+
+    for (std::size_t i = 0; i < recent_.size(); ++i) {
+        const bool used = i < last.size();
+        recent_[i].ShowWindow(used ? SW_SHOW : SW_HIDE);
+        if (!used) continue;
+        recent_[i].MoveWindow(recentAreas_[i]);
+        recent_[i].SetWindowText(toCString(last[i]));
+        recent_[i].fitToText();
+    }
+    GetDlgItem(IDC_RECENT_EMPTY)->ShowWindow(last.empty() ? SW_SHOW : SW_HIDE);
+}
+
+void LauncherDialog::OnRecent(UINT control) {
+    SetDlgItemText(IDC_ADDRESS, toCString(store_.recent().at(control - IDC_RECENT_FIRST)));
+    OnOK();
+}
+
+BOOL LauncherDialog::PreTranslateMessage(MSG* message) {
+    if (tips_.m_hWnd != nullptr) tips_.RelayEvent(message);
+    return StyledDialog::PreTranslateMessage(message);
+}
+
+void LauncherDialog::OnOK() {
+    CString text;
+    GetDlgItemText(IDC_ADDRESS, text);
+    text.Trim();
+    try {
+        if (text.IsEmpty()) throw std::invalid_argument("Type the name or the address of a computer.");
+        connection_.address = fromCString(text);
+        parseEndpoint(connection_.address);
+    } catch (const std::invalid_argument& error) {
+        AfxMessageBox(toCString(error.what()));
+        GetDlgItem(IDC_ADDRESS)->SetFocus();
+        return;
+    }
+    CDialog::OnOK();
+}
+
+void LauncherDialog::OnOptions() {
+    const std::string address = controlText(*this, IDC_ADDRESS);
+    if (showOptions(connection_.options, store_, this)) {
+        try {
+            store_.setDefaults(connection_.options);
+        } catch (const std::exception& error) {
+            AfxMessageBox(toCString(error.what()));
+        }
+    }
+    // The user can clear the list in the options window.
+    fillAddresses();
+    SetDlgItemText(IDC_ADDRESS, toCString(address));
+}
+
+void LauncherDialog::OnOpenFile() {
+    CFileDialog dialog(TRUE, _T("solidvnc"), nullptr, OFN_FILEMUSTEXIST | OFN_HIDEREADONLY,
+                       _T("SolidVNC connections (*.solidvnc)|*.solidvnc||"), this);
+    if (dialog.DoModal() != IDOK) return;
+    try {
+        const std::string path = fromCString(dialog.GetPathName());
+        const auto text = viewer::readFile(path);
+        if (!text) throw std::runtime_error("Cannot read the file " + path + ".");
+        connection_ = viewer::parseConnection(*text, connection_.options);
+        SetDlgItemText(IDC_ADDRESS, toCString(connection_.address));
+    } catch (const std::exception& error) {
+        AfxMessageBox(toCString(error.what()));
+    }
+}
+
+void LauncherDialog::OnAbout() { AboutDialog(this).DoModal(); }
+
+}  // namespace solidvnc::gui

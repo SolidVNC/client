@@ -1,0 +1,33 @@
+# Dependencies
+
+`cmake/dependencies.cmake` and `cmake/mfc.cmake` give the exact commit of
+each dependency.
+
+| Name | License | Used in |
+| --- | --- | --- |
+| [SolidVNC core](https://github.com/solidvnc/core) | The same as this project | All programs |
+| [clang-retro MFC](https://github.com/clang-retro/mfc) | Apache-2.0 with LLVM exception | `solidvnc` |
+| [doctest](https://github.com/doctest/doctest) | MIT | The tests only |
+
+The core has more dependencies. Refer to its
+[list](https://github.com/solidvnc/core/blob/main/docs/dependencies.md).
+A release of the client must show the license notices of Mbed TLS and of the
+word list.
+
+`cmake/clang-retro.cmake` is a copy from the
+[clang-retro CMake template](https://github.com/clang-retro/cmake-template).
+It is in the public domain (The Unlicense).
+
+A dependency must permit use in the AGPL version and in the commercial
+version. Thus GPL and AGPL libraries from other projects are not possible.
+
+## Changes to MFC
+
+CMake applies the files in `patches` to MFC:
+
+| Patch | Function |
+| --- | --- |
+| `0001-window-focus-and-keys.patch` | Prevents a failure when X11 refuses the focus. Gives the keyboard back to a dialog when the window below it gets the focus. Releases an Alt key that X11 did not report. Tells a window on Linux and macOS when a different program becomes active. |
+| `0002-dialogs.patch` | Lets the Tab key leave a combo box. Makes the buttons of a message box larger on a high-resolution screen. |
+
+Remove a patch when MFC contains the change.

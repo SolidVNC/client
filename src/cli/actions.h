@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#pragma once
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "viewer/command_line.h"
+
+namespace solidvnc::viewer {
+
+class ConsoleViewer;
+
+/** One step that the command-line viewer does after it connects. */
+class Action {
+public:
+    virtual ~Action() = default;
+
+    /**
+     * Do the step.
+     * @param viewer  The viewer with a connection.
+     */
+    virtual void run(ConsoleViewer& viewer) const = 0;
+};
+
+/** The command line of the command-line viewer. */
+class ConsoleCommandLine final : public CommandLine {
+public:
+    using CommandLine::CommandLine;
+
+    /** Get the steps in the sequence of the command line. */
+    const std::vector<std::unique_ptr<Action>>& actions() const noexcept { return actions_; }
+
+    /** Get the maximum time to connect, or to wait for a stable picture. */
+    std::chrono::milliseconds timeout() const noexcept { return timeout_; }
+
+    /** Tell if the program accepts a new server without a question. */
+    bool acceptNew() const noexcept { return acceptNew_; }
+
+    /** Get the help text for the options of this class. */
+    static std::string actionHelp();
+
+protected:
+    bool readOption(std::string_view name, Value& value) override;
+
+private:
+    std::vector<std::unique_ptr<Action>> actions_;
+    bool acceptNew_ = false;
+    std::chrono::milliseconds timeout_ = std::chrono::seconds(30);
+};
+
+}  // namespace solidvnc::viewer
