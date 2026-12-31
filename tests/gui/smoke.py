@@ -185,7 +185,10 @@ class MacDesktop(Desktop):
     def prepare(self, process, title):
         script = ('tell application "System Events" to set frontmost of '
                   f"(first process whose unix id is {process.pid}) to true")
-        subprocess.run(["osascript", "-e", script], timeout=30, check=False)
+        # The window can be on the screen before System Events knows the program.
+        front = eventually(lambda: subprocess.run(["osascript", "-e", script], timeout=30,
+                                                  check=False).returncode == 0)
+        assert front, "macOS does not know the program."
 
     def scale(self, picture):
         display = self.graphics.CGMainDisplayID()
