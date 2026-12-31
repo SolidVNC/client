@@ -398,7 +398,11 @@ jobs:
       package-windows, package-windows-test, package-macos]
     runs-on: ubuntu-24.04
     steps:
-      - run: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
+      # Permit only the known good results. A job that got no computer has a
+      # result that is not "failure" and not "cancelled".
+      - run: jq --exit-status 'map_values(.result) | ., all(. == "success" or . == "skipped")' <<< "$RESULTS"
+        env:
+          RESULTS: ${{ toJSON(needs) }}
 
   # A tag makes a draft release. A person examines it, and then publishes it.
   release:
