@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include <cstdio>
+#include <exception>
+
+#include "cli/actions.h"
+#include "cli/console.h"
+#include "cli/console_viewer.h"
+#include "viewer/files.h"
+
+using namespace solidvnc;
+using namespace solidvnc::viewer;
+
+namespace {
+
+/** Write the help text. */
+void printHelp() {
+    std::printf(
+        "usage: solidvnc-cli [options] COMPUTER\n"
+        "COMPUTER is HOST, HOST:DISPLAY, HOST::PORT or a .solidvnc file.\n"
+        "\n"
+        "Steps. The program does them in the sequence that you give:\n"
+        "%s"
+        "\n"
+        "Settings of the connection:\n"
+        "%s"
+        "\n"
+        "Other options:\n"
+        "%s%s%s"
+        "\n"
+        "The password comes from the environment variable VNC_PASSWORD, or the\n"
+        "program asks for it.\n",
+        ConsoleCommandLine::actionHelp().c_str(), CommandLine::optionHelp().c_str(),
+        CommandLine::helpLine("timeout", " SECONDS", "The maximum time to wait for the server").c_str(),
+        CommandLine::helpLine("help", "", "Show this text").c_str(),
+        CommandLine::helpLine("version", "", "Show the version").c_str());
+}
+
+/**
+ * Operate the program.
+ * @param arguments  The arguments without the program name.
+ * @return The exit code.
+ */
+int run(const std::vector<std::string>& arguments) {
+    ConsoleCommandLine commandLine(SettingsStore(settingsDirectory()).defaults());
+    commandLine.parse(arguments);
+    if (commandLine.versionWanted()) {
+        std::puts("SolidVNC " SOLIDVNC_VERSION);
+        return 0;
+    }
+    if (commandLine.helpWanted() || commandLine.connection().address.empty()) {
+        printHelp();
+        return commandLine.helpWanted() ? 0 : 2;
+    }
+    ConsoleViewer viewer(commandLine.connection(), commandLine.timeout());
+    // The server accepts input only after its first picture.
+    viewer.waitForPicture();
+    for (const auto& action : commandLine.actions()) action->run(viewer);
+    viewer.close();
+    return 0;
+}
+
+}  // namespace
+
+/**
+ * Start the program.
+ * @param count   The number of arguments.
+ * @param values  The arguments.
+ * @return 0 if all steps are done, 1 after a failure, or 2 after a wrong command line.
+ */
+int main(int count, char** values) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    try {
+        return run(consoleArguments(count, values));
+    } catch (const std::invalid_argument& error) {
+        std::fprintf(stderr, "solidvnc-cli: %s\n", error.what());
+        return 2;
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "solidvnc-cli: %s\n", error.what());
+        return 1;
+    }
+}

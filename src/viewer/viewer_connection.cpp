@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "viewer/viewer_connection.h"
+
+#include <algorithm>
+#include <condition_variable>
+#include <deque>
+#include <thread>
+#include <utility>
+
+#include "solidvnc/base/tcp_stream.h"
+#include "solidvnc/rfb/client_session.h"
+
+namespace solidvnc::viewer {
+namespace {
+
+/** One input for the server. */
+struct KeyInput {
+    std::uint32_t keysym;
+    bool down;
+};
+struct PointerInput {
+    Point position;
+    std::uint8_t buttons;
+};
+struct ClipboardInput {
+    std::string text;
+};
+struct SizeInput {
+    Size size;
+};
+using Input = std::variant<KeyInput, PointerInput, ClipboardInput, SizeInput>;
+
+/**
+ * Send one input to the session.
+ * @param session  The session.
+ * @param input    The input.
+ */
+void sendInput(Session& session, const Input& input) {
+    struct Sender {
+        Session& session;
+        void operator()(const KeyInput& key) { session.sendKey(key.keysym, key.down); }
+        void operator()(const PointerInput& pointer) {
+            session.sendPointer(pointer.position, pointer.buttons);
+        }
+        void operator()(const ClipboardInput& clipboard) { session.sendClipboard(clipboard.text); }
+        void operator()(const SizeInput& change) { session.requestDesktopSize(change.size); }
+    };
+    std::visit(Sender{session}, input);
+}
+
+/** The number of damaged areas from which the picture draws its full size. */
+constexpr std::size_t kMaxDamage = 512;
+
+}  // namespace
+
+void SharedPicture::update(const Framebuffer& picture, const std::vector<Rect>& damage) {
+    const std::scoped_lock lock(mutex_);
+    const Size size = picture.size();
+    if (picture_.size() != size) {
+        picture_ = picture;
+        damage_.assign(1, Rect{0, 0, size.width, size.height});
+        return;
+    }
+    for (const Rect& area : damage) {
+        for (int y = area.y; y < area.y + area.height; ++y) {
+            const Pixel* row = picture.row(y) + area.x;
+            std::copy(row, row + area.width, picture_.row(y) + area.x);
+        }
+    }
+    damage_.insert(damage_.end(), damage.begin(), damage.end());
+    // Do not let the list grow while the interface cannot draw.
+    if (damage_.size() > kMaxDamage) damage_.assign(1, Rect{0, 0, size.width, size.height});
+}
+
+std::vector<Rect> SharedPicture::takeDamage() {
+    const std::scoped_lock lock(mutex_);
+    return std::exchange(damage_, {});
+}
+
+/**
+ * The part of a connection that the network threads use.
+ *
+ * The network thread shares the ownership. Thus the interface does not have
+ * to wait for a connection attempt that it does not want anymore.
+ */
+class ViewerConnection::Worker final : public SessionListener,
+                                       public std::enable_shared_from_this<Worker> {
+public:
+    /**
+     * Keep the settings.
+     * @param target  The computer and the settings.
+     * @param wake    The wake function.
+     */
+    Worker(const SavedConnection& target, Wake wake)
+        : endpoint_(parseEndpoint(target.address)), wake_(std::move(wake)),
+          viewOnly_(target.options.viewOnly) {
+        options_.shared = target.options.shared;
+        options_.encodings = encodingList(target.options.encoding);
+    }
+
+    /** Start the network thread. */
+    void start() {
+        thread_ = std::thread([self = shared_from_this()] { self->run(); });
+    }
+
+    /** End the connection, and stop the calls of the wake function. */
+    void abandon() {
+        {
+            const std::scoped_lock lock(wakeMutex_);
+            wake_ = nullptr;
+        }
+        stop();
+        bool connecting = false;
+        {
+            const std::scoped_lock lock(mutex_);
+            connecting = connecting_;
+        }
+        // A connection attempt can take many seconds, and nothing can stop it.
+        // The thread then ends by itself.
+        if (connecting) thread_.detach();
+        else thread_.join();
+    }
+
+    /** End the connection. */
+    void stop() {
+        const std::scoped_lock lock(mutex_);
+        stopping_ = true;
+        if (session_ != nullptr) session_->stop();
+        changed_.notify_all();
+    }
+
+    /**
+     * Add an input to the queue.
+     * @param input  The input.
+     */
+    void send(Input input) {
+        const std::scoped_lock lock(mutex_);
+        if (session_ == nullptr || stopping_) return;
+        // A movement replaces the last one if the server did not get it yet.
+        const auto* next = std::get_if<PointerInput>(&input);
+        auto* last = inputs_.empty() ? nullptr : std::get_if<PointerInput>(&inputs_.back());
+        if (next != nullptr && last != nullptr && next->buttons == last->buttons) *last = *next;
+        else inputs_.push_back(std::move(input));
+        changed_.notify_all();
+    }
+
+    /** Refer to ViewerConnection::flush(). */
+    void flush() {
+        std::unique_lock lock(mutex_);
+        changed_.wait(lock, [this] {
+            return stopping_ || session_ == nullptr || (inputs_.empty() && !sending_);
+        });
+    }
+
+    /** Refer to ViewerConnection::setViewOnly(). */
+    void setViewOnly(bool on) {
+        const std::scoped_lock lock(mutex_);
+        viewOnly_ = on;
+        if (session_ != nullptr) session_->setViewOnly(on);
+    }
+
+    /** Refer to ViewerConnection::answerCredentials(). */
+    void answerCredentials(std::optional<Credentials> credentials) {
+        const std::scoped_lock lock(mutex_);
+        credentials_ = std::move(credentials);
+        answered_ = true;
+        changed_.notify_all();
+    }
+
+    /** Refer to ViewerConnection::takeEvents(). */
+    std::vector<Event> takeEvents() {
+        const std::scoped_lock lock(mutex_);
+        return std::exchange(events_, {});
+    }
+
+    /** Get the remote picture. */
+    SharedPicture& picture() noexcept { return picture_; }
+
+    void onStateChanged(SessionState state) override {
+        if (state == SessionState::Connected) post(event::Connected{});
+    }
+
+    bool onSecurity(const SecurityInfo& info) override {
+        post(event::SecurityKnown{info});
+        return true;
+    }
+
+    std::optional<Credentials> onCredentials(const CredentialRequest& request) override {
+        {
+            const std::scoped_lock lock(mutex_);
+            answered_ = false;
+        }
+        post(event::CredentialsNeeded{request});
+        std::unique_lock lock(mutex_);
+        changed_.wait(lock, [this] { return answered_ || stopping_; });
+        if (!answered_) return std::nullopt;
+        // Do not keep the password in the memory.
+        auto result = std::exchange(credentials_, std::nullopt);
+        return result;
+    }
+
+    void onNameChanged(const std::string& name) override { post(event::NameChanged{name}); }
+
+    void onLayoutChanged(Size size, const std::vector<Monitor>&) override {
+        post(event::SizeChanged{size});
+    }
+
+    void onUpdate(const Framebuffer& picture, const std::vector<Rect>& damage) override {
+        picture_.update(picture, damage);
+        wake();
+    }
+
+    void onCursor(const CursorImage& cursor) override { post(event::CursorChanged{cursor}); }
+    void onClipboard(const std::string& text) override { post(event::ClipboardChanged{text}); }
+    void onBell() override { post(event::Bell{}); }
+
+private:
+    /** Connect, and operate the session until it ends. */
+    void run() {
+        SessionResult result;
+        try {
+            std::unique_ptr<Stream> stream = TcpStream::connect(endpoint_);
+            rfb::ClientSession session(std::move(stream), *this, std::move(options_));
+            result = operate(session);
+        } catch (const Error& error) {
+            result = {error.reason(), error.what()};
+        } catch (const std::exception& error) {
+            result = {EndReason::InternalError, error.what()};
+        }
+        {
+            const std::scoped_lock lock(mutex_);
+            connecting_ = false;
+            if (stopping_) result = {EndReason::Stopped, ""};
+        }
+        post(event::Ended{std::move(result)});
+    }
+
+    /**
+     * Operate a session, with a second thread that sends the input.
+     * @param session  The session.
+     */
+    SessionResult operate(Session& session) {
+        {
+            const std::scoped_lock lock(mutex_);
+            connecting_ = false;
+            if (stopping_) return {};
+            session.setViewOnly(viewOnly_);
+            session_ = &session;
+        }
+        std::thread sender([this, &session] { sendInputs(session); });
+        SessionResult result = session.run();
+        {
+            const std::scoped_lock lock(mutex_);
+            session_ = nullptr;
+            changed_.notify_all();
+        }
+        sender.join();
+        return result;
+    }
+
+    /**
+     * Send the input from the queue until the session ends. A slow network
+     * stops only this thread.
+     * @param session  The session.
+     */
+    void sendInputs(Session& session) {
+        std::unique_lock lock(mutex_);
+        while (true) {
+            changed_.wait(lock, [this] { return session_ == nullptr || !inputs_.empty(); });
+            if (session_ == nullptr) return;
+            const Input input = std::move(inputs_.front());
+            inputs_.pop_front();
+            sending_ = true;
+            lock.unlock();
+            sendInput(session, input);
+            lock.lock();
+            sending_ = false;
+            changed_.notify_all();
+        }
+    }
+
+    /**
+     * Add an event, and tell the interface.
+     * @param item  The event.
+     */
+    void post(Event item) {
+        {
+            const std::scoped_lock lock(mutex_);
+            events_.push_back(std::move(item));
+        }
+        wake();
+    }
+
+    /** Call the wake function. */
+    void wake() {
+        const std::scoped_lock lock(wakeMutex_);
+        if (wake_) wake_();
+    }
+
+    Endpoint endpoint_;
+    rfb::ClientOptions options_;
+    SharedPicture picture_;
+    std::thread thread_;
+
+    std::mutex wakeMutex_;
+    Wake wake_;
+
+    /** Protects all of the members below. */
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    std::vector<Event> events_;
+    std::deque<Input> inputs_;
+    Session* session_ = nullptr;
+    std::optional<Credentials> credentials_;
+    bool answered_ = false;
+    bool sending_ = false;
+    bool connecting_ = true;
+    bool stopping_ = false;
+    bool viewOnly_;
+};
+
+ViewerConnection::ViewerConnection(const SavedConnection& target, Wake wake)
+    : worker_(std::make_shared<Worker>(target, std::move(wake))) {
+    worker_->start();
+}
+
+ViewerConnection::~ViewerConnection() { worker_->abandon(); }
+
+std::vector<Event> ViewerConnection::takeEvents() { return worker_->takeEvents(); }
+SharedPicture& ViewerConnection::picture() noexcept { return worker_->picture(); }
+void ViewerConnection::stop() { worker_->stop(); }
+void ViewerConnection::setViewOnly(bool on) { worker_->setViewOnly(on); }
+void ViewerConnection::flush() { worker_->flush(); }
+
+void ViewerConnection::answerCredentials(std::optional<Credentials> credentials) {
+    worker_->answerCredentials(std::move(credentials));
+}
+
+void ViewerConnection::sendKey(std::uint32_t keysym, bool down) {
+    worker_->send(KeyInput{keysym, down});
+}
+
+void ViewerConnection::sendKeys(const std::vector<std::uint32_t>& keysyms) {
+    for (const std::uint32_t symbol : keysyms) sendKey(symbol, true);
+    for (auto symbol = keysyms.rbegin(); symbol != keysyms.rend(); ++symbol) sendKey(*symbol, false);
+}
+
+void ViewerConnection::sendPointer(Point position, std::uint8_t buttons) {
+    worker_->send(PointerInput{position, buttons});
+}
+
+void ViewerConnection::sendClipboard(std::string text) {
+    worker_->send(ClipboardInput{std::move(text)});
+}
+
+void ViewerConnection::requestSize(Size size) { worker_->send(SizeInput{size}); }
+
+}  // namespace solidvnc::viewer

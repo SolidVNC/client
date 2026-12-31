@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+//
+// The resource numbers. The resource compiler also reads this file.
+#pragma once
+
+#define IDR_MAINFRAME 128
+
+#define IDD_LAUNCHER 200
+#define IDD_PASSWORD 201
+#define IDD_DISPLAY_PAGE 202
+#define IDD_CONNECTION_PAGE 203
+#define IDD_ABOUT 204
+
+#define IDC_ADDRESS 1000
+#define IDC_OPTIONS 1001
+#define IDC_OPEN_FILE 1002
+#define IDC_ABOUT 1003
+#define IDC_USER_NAME 1010
+#define IDC_USER_NAME_LABEL 1011
+#define IDC_PASSWORD 1012
+#define IDC_SECURITY 1013
+#define IDC_SCALE_FIT 1020
+#define IDC_SCALE_ACTUAL 1021
+#define IDC_SCALE_RESIZE 1022
+#define IDC_FULL_SCREEN 1023
+#define IDC_VIEW_ONLY 1030
+#define IDC_SHARED 1031
+#define IDC_CLIPBOARD 1032
+#define IDC_ENCODING 1033
+#define IDC_CLEAR_RECENT 1034
+#define IDC_VERSION_TEXT 1040
+
+#define ID_VIEWER_FULL_SCREEN 32771
+#define ID_VIEWER_FIT 32772
+#define ID_VIEWER_ACTUAL 32773
+#define ID_VIEWER_RESIZE 32774
+#define ID_VIEWER_VIEW_ONLY 32775
+#define ID_VIEWER_CTRL_ALT_DEL 32776
+#define ID_VIEWER_SEND_F8 32777
+#define ID_VIEWER_INFO 32778
+#define ID_VIEWER_CLOSE 32779

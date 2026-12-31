@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+cmake_minimum_required(VERSION 3.24)
+project(solidvnc-client VERSION 0.1.0 LANGUAGES C CXX)
+
+option(SOLIDVNC_TESTS "Build the tests" ON)
+option(SOLIDVNC_GUI "Build the program with windows" ON)
+option(SOLIDVNC_BENCH "Build the benchmarks" OFF)
+option(SOLIDVNC_WERROR "Stop the build on a compiler warning" OFF)
+set(SOLIDVNC_SANITIZE "" CACHE STRING "Sanitizers for all targets, for example address,undefined")
+
+if(SOLIDVNC_SANITIZE)
+  add_compile_options(-fsanitize=${SOLIDVNC_SANITIZE} -fno-sanitize-recover=all -g)
+  add_link_options(-fsanitize=${SOLIDVNC_SANITIZE})
+endif()
+# Windows 95 has no Unicode functions. All other systems use them.
+if(WIN32 AND NOT CLANG_RETRO_TARGET STREQUAL "win95")
+  add_compile_definitions(UNICODE _UNICODE)
+endif()
+
+include(cmake/dependencies.cmake)
+
+add_library(solidvnc_viewer STATIC
+  src/viewer/command_line.cpp
+  src/viewer/connection_file.cpp
+  src/viewer/files.cpp
+  src/viewer/keyboard.cpp
+  src/viewer/options.cpp
+  src/viewer/scaler.cpp
+  src/viewer/unicode.cpp
+  src/viewer/view_layout.cpp
+  src/viewer/viewer_connection.cpp)
+target_include_directories(solidvnc_viewer PUBLIC src)
+target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb)
+target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
+solidvnc_options(solidvnc_viewer)
+
+add_library(solidvnc_console STATIC
+  src/cli/actions.cpp
+  src/cli/console.cpp
+  src/cli/console_viewer.cpp
+  src/cli/png.cpp)
+target_link_libraries(solidvnc_console PUBLIC solidvnc_viewer PRIVATE solidvnc_zlib)
+if(WIN32)
+  target_link_libraries(solidvnc_console PRIVATE shell32)
+endif()
+solidvnc_options(solidvnc_console)
+
+add_executable(solidvnc-cli src/cli/main.cpp)
+target_link_libraries(solidvnc-cli PRIVATE solidvnc_console)
+solidvnc_options(solidvnc-cli)
+
+if(SOLIDVNC_GUI)
+  include(cmake/mfc.cmake)
+  add_subdirectory(src/gui)
+endif()
+if(SOLIDVNC_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
+if(SOLIDVNC_BENCH)
+  add_subdirectory(bench)
+endif()

@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include <windows.h>
+#include <afxres.h>
+#include "gui/resource.h"
+
+IDR_MAINFRAME ICON "gui/res/solidvnc.ico"
+// 24 is RT_MANIFEST. llvm-rc cannot read the macro.
+1 24 "gui/res/solidvnc.manifest"
+
+// The menu that opens with the F8 key.
+IDR_MAINFRAME MENU
+BEGIN
+  POPUP "Viewer"
+  BEGIN
+    MENUITEM "&Full screen", ID_VIEWER_FULL_SCREEN
+    MENUITEM SEPARATOR
+    MENUITEM "Fit to &window", ID_VIEWER_FIT
+    MENUITEM "&Actual size", ID_VIEWER_ACTUAL
+    MENUITEM "&Resize the remote screen", ID_VIEWER_RESIZE
+    MENUITEM SEPARATOR
+    MENUITEM "&View only", ID_VIEWER_VIEW_ONLY
+    MENUITEM "Send Ctrl+Alt+&Del", ID_VIEWER_CTRL_ALT_DEL
+    MENUITEM "&Send F8", ID_VIEWER_SEND_F8
+    MENUITEM SEPARATOR
+    MENUITEM "Connection &information...", ID_VIEWER_INFO
+    MENUITEM "&Close connection", ID_VIEWER_CLOSE
+  END
+END
+
+IDD_LAUNCHER DIALOGEX 0, 0, 286, 78
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "SolidVNC"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  ICON IDR_MAINFRAME, -1, 10, 10, 20, 20
+  LTEXT "&Computer:", -1, 42, 12, 40, 10
+  COMBOBOX IDC_ADDRESS, 84, 10, 192, 120, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+  LTEXT "Examples: office-pc, office-pc:1, 192.168.1.20::5900", -1, 84, 27, 192, 10
+  CONTROL "", -1, "STATIC", SS_ETCHEDHORZ, 10, 46, 266, 1
+  PUSHBUTTON "&Options...", IDC_OPTIONS, 10, 55, 50, 14
+  PUSHBUTTON "Open &file...", IDC_OPEN_FILE, 63, 55, 50, 14
+  PUSHBUTTON "&About...", IDC_ABOUT, 116, 55, 50, 14
+  DEFPUSHBUTTON "Connect", IDOK, 173, 55, 50, 14
+  PUSHBUTTON "Close", IDCANCEL, 226, 55, 50, 14
+END
+
+IDD_PASSWORD DIALOGEX 0, 0, 236, 90
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Sign in"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  LTEXT "", IDC_SECURITY, 10, 8, 216, 18
+  LTEXT "&User name:", IDC_USER_NAME_LABEL, 10, 34, 50, 10
+  EDITTEXT IDC_USER_NAME, 64, 32, 162, 13, ES_AUTOHSCROLL
+  LTEXT "&Password:", -1, 10, 51, 50, 10
+  EDITTEXT IDC_PASSWORD, 64, 49, 162, 13, ES_PASSWORD | ES_AUTOHSCROLL
+  DEFPUSHBUTTON "Sign in", IDOK, 114, 70, 54, 14
+  PUSHBUTTON "Cancel", IDCANCEL, 172, 70, 54, 14
+END
+
+IDD_DISPLAY_PAGE DIALOGEX 0, 0, 220, 110
+STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
+CAPTION "Display"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  GROUPBOX "Size", -1, 7, 6, 206, 60
+  AUTORADIOBUTTON "&Fit the remote screen to the window", IDC_SCALE_FIT, 15, 19, 190, 10, WS_GROUP | WS_TABSTOP
+  AUTORADIOBUTTON "&Actual size, with scroll bars", IDC_SCALE_ACTUAL, 15, 33, 190, 10
+  AUTORADIOBUTTON "&Resize the remote screen to the window", IDC_SCALE_RESIZE, 15, 47, 190, 10
+  AUTOCHECKBOX "&Start in full screen", IDC_FULL_SCREEN, 7, 74, 200, 10, WS_GROUP | WS_TABSTOP
+END
+
+IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 110
+STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
+CAPTION "Connection"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  AUTOCHECKBOX "&View only (send no keys and no mouse)", IDC_VIEW_ONLY, 7, 8, 206, 10
+  AUTOCHECKBOX "&Let other viewers stay connected", IDC_SHARED, 7, 22, 206, 10
+  AUTOCHECKBOX "&Share the clipboard text", IDC_CLIPBOARD, 7, 36, 206, 10
+  LTEXT "&Encoding:", -1, 7, 55, 40, 10
+  COMBOBOX IDC_ENCODING, 50, 53, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 84, 130, 14
+END
+
+IDD_ABOUT DIALOGEX 0, 0, 220, 88
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About SolidVNC"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  ICON IDR_MAINFRAME, -1, 10, 10, 20, 20
+  LTEXT "", IDC_VERSION_TEXT, 42, 10, 168, 10
+  LTEXT "Copyright (C) 2026 the SolidVNC project owner and the SolidVNC contributors", -1, 42, 24, 168, 18
+  LTEXT "Free software under the GNU AGPL, version 3. There is no warranty.", -1, 42, 44, 168, 18
+  DEFPUSHBUTTON "OK", IDOK, 156, 68, 54, 14
+END
+
+STRINGTABLE
+BEGIN
+  IDR_MAINFRAME "SolidVNC"
+END

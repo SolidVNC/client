@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#
+# Each dependency has a fixed commit, thus all builds use the same source.
+# docs/dependencies.md gives the licenses.
+if(DEFINED ENV{FETCHCONTENT_BASE_DIR})
+  # CI keeps this directory for the next run.
+  set(FETCHCONTENT_BASE_DIR "$ENV{FETCHCONTENT_BASE_DIR}" CACHE PATH "The dependencies")
+endif()
+include(FetchContent)
+
+# To use a local copy, set FETCHCONTENT_SOURCE_DIR_SOLIDVNC_CORE.
+FetchContent_Declare(solidvnc_core
+  GIT_REPOSITORY https://github.com/SolidVNC/core.git
+  GIT_TAG 49f320dfc0b6f02fdcabaf205d73dec97560f541
+  EXCLUDE_FROM_ALL)
+FetchContent_MakeAvailable(solidvnc_core)
+
+if(SOLIDVNC_TESTS)
+  FetchContent_Declare(doctest
+    GIT_REPOSITORY https://github.com/doctest/doctest.git
+    GIT_TAG 2d0a9359a60c51affe2a9bebb1be1dca47868151 # v2.5.3
+    SOURCE_SUBDIR solidvnc-not-used
+    EXCLUDE_FROM_ALL)
+  FetchContent_MakeAvailable(doctest)
+  add_library(solidvnc_doctest INTERFACE)
+  target_include_directories(solidvnc_doctest SYSTEM INTERFACE ${doctest_SOURCE_DIR})
+endif()

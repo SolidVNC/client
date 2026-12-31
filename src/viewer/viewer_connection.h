@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#pragma once
+
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <variant>
+#include <vector>
+
+#include "solidvnc/base/session.h"
+#include "viewer/connection_file.h"
+
+namespace solidvnc::viewer {
+
+/** The remote picture. The network thread changes it, and the interface thread draws it. */
+class SharedPicture {
+public:
+    /**
+     * Copy the areas that changed.
+     * @param picture  The new picture.
+     * @param damage   The areas.
+     */
+    void update(const Framebuffer& picture, const std::vector<Rect>& damage);
+
+    /**
+     * Get the areas that changed after the last call.
+     *
+     * If the network is faster than the interface, areas from more than one
+     * update come together. Then the interface draws them one time.
+     */
+    std::vector<Rect> takeDamage();
+
+    /**
+     * Use the picture while no other thread changes it.
+     * @param action  A function with a const Framebuffer& parameter.
+     */
+    template <class Action>
+    auto read(Action action) const {
+        const std::scoped_lock lock(mutex_);
+        return action(static_cast<const Framebuffer&>(picture_));
+    }
+
+private:
+    mutable std::mutex mutex_;
+    Framebuffer picture_;
+    std::vector<Rect> damage_;
+};
+
+/** The events of a connection, in the sequence that they occur. */
+namespace event {
+struct Connected {};
+struct SecurityKnown { SecurityInfo security; };
+/** Answer this event with ViewerConnection::answerCredentials(). */
+struct CredentialsNeeded { CredentialRequest request; };
+struct NameChanged { std::string name; };
+struct SizeChanged { Size size; };
+struct CursorChanged { CursorImage cursor; };
+struct ClipboardChanged { std::string text; };
+struct Bell {};
+/** The last event. */
+struct Ended { SessionResult result; };
+}  // namespace event
+
+using Event = std::variant<event::Connected, event::SecurityKnown, event::CredentialsNeeded,
+                           event::NameChanged, event::SizeChanged, event::CursorChanged,
+                           event::ClipboardChanged, event::Bell, event::Ended>;
+
+/**
+ * A connection to a remote computer, for one viewer.
+ *
+ * The object has its own threads for the network. Thus no function of this
+ * class waits for the network, and an interface can always answer the user.
+ * All functions are for the thread of the interface.
+ *
+ * When there is something new, the object calls the wake function. The
+ * interface then calls takeEvents() and SharedPicture::takeDamage().
+ */
+class ViewerConnection {
+public:
+    /** Tells the interface about new events. The call comes from a different thread. */
+    using Wake = std::function<void()>;
+
+    /**
+     * Start to connect.
+     * @param target  The computer and the settings.
+     * @param wake    The wake function. There are no calls after the destructor.
+     * @throws std::invalid_argument  The address or a setting is not correct.
+     */
+    ViewerConnection(const SavedConnection& target, Wake wake);
+
+    /** End the connection. */
+    ~ViewerConnection();
+    ViewerConnection(const ViewerConnection&) = delete;
+    ViewerConnection& operator=(const ViewerConnection&) = delete;
+
+    /** Get the new events. */
+    std::vector<Event> takeEvents();
+
+    /** Get the remote picture. */
+    SharedPicture& picture() noexcept;
+
+    /** End the connection. The Ended event tells when it is done. */
+    void stop();
+
+    /**
+     * Give the answer to a CredentialsNeeded event.
+     * @param credentials  The data for the sign-in, or nothing to stop.
+     */
+    void answerCredentials(std::optional<Credentials> credentials);
+
+    /**
+     * Set the view-only mode.
+     * @param on  True to send no keys and no mouse data.
+     */
+    void setViewOnly(bool on);
+
+    /**
+     * Send a key.
+     * @param keysym  The X11 key symbol.
+     * @param down    True if the key goes down.
+     */
+    void sendKey(std::uint32_t keysym, bool down);
+
+    /**
+     * Push a key combination, then release it.
+     * @param keysyms  The key symbols.
+     */
+    void sendKeys(const std::vector<std::uint32_t>& keysyms);
+
+    /**
+     * Send the mouse data. If the network is slow, some movements are not
+     * sent. The buttons are always sent.
+     * @param position  The position in the remote picture.
+     * @param buttons   The PointerButton values of the buttons that are down.
+     */
+    void sendPointer(Point position, std::uint8_t buttons);
+
+    /**
+     * Send text for the remote clipboard.
+     * @param text  The UTF-8 text.
+     */
+    void sendClipboard(std::string text);
+
+    /**
+     * Ask the server for a different screen size.
+     * @param size  The new size.
+     */
+    void requestSize(Size size);
+
+    /**
+     * Wait until all of the input is sent, or the connection ended.
+     * Do not call this function from an interface with windows.
+     */
+    void flush();
+
+private:
+    class Worker;
+    std::shared_ptr<Worker> worker_;
+};
+
+}  // namespace solidvnc::viewer

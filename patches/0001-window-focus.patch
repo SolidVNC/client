@@ -1,0 +1,145 @@
+diff --git a/port/src/backend_cocoa.cpp b/port/src/backend_cocoa.cpp
+index b4a6664..106ceb5 100644
+--- a/port/src/backend_cocoa.cpp
++++ b/port/src/backend_cocoa.cpp
+@@ -525,6 +525,8 @@ void OnBecameKey(void* owner) {
+   if (GetActiveWindow() != h && IsWindowEnabled(h)) SetActiveWindow(h);
+ }
+ 
++void OnResignedActive() { SetActiveWindow(NULL); }
++
+ void OnQuit() {
+   // As Alt+F4 would: the active window is asked to close.
+   HWND active = GetActiveWindow();
+diff --git a/port/src/backend_cocoa.mm b/port/src/backend_cocoa.mm
+index 23958e2..e3a6c2b 100644
+--- a/port/src/backend_cocoa.mm
++++ b/port/src/backend_cocoa.mm
+@@ -1052,6 +1052,9 @@ static NSString* PlainString(id s) {
+   WinportWindow* w = Ours((NSWindow*)[note object]);
+   if (w && !w->popup) OnBecameKey(w->owner);
+ }
++- (void)applicationDidResignActive:(NSNotification*)note {
++  OnResignedActive();
++}
+ - (void)quit:(id)sender {
+   OnQuit();
+ }
+diff --git a/port/src/backend_x11.cpp b/port/src/backend_x11.cpp
+index 2105233..e39b0c0 100644
+--- a/port/src/backend_x11.cpp
++++ b/port/src/backend_x11.cpp
+@@ -53,7 +53,7 @@ namespace {
+   F(XTranslateCoordinates) F(XSync) F(XFreeCursor) F(XSetSelectionOwner) F(XGetSelectionOwner)          \
+   F(XConvertSelection) F(XGetWindowProperty) F(XFree) F(XDeleteProperty) F(XSendEvent) F(XCheckTypedWindowEvent) F(XCheckTypedEvent) \
+   F(XMatchVisualInfo) F(XCreateColormap) F(XResourceManagerString) F(XQueryPointer) F(XChangeActivePointerGrab) \
+-  F(XGetImage)
++  F(XGetImage) F(XSetErrorHandler) F(XGetInputFocus)
+ 
+ // The input method (XIM), when libX11 has it.
+ #define XIM_FUNCTIONS(F)                                                                                 \
+@@ -231,6 +231,7 @@ struct Native {
+   ::Window xid = 0;
+   Window* w = NULL;
+   bool mapped = false;
++  bool viewable = false;  // the server has mapped it, by its MapNotify
+   bool managed = true;  // by the window manager, rather than override-redirect
+   int width = 0, height = 0;
+   bool argb = false;  // a 32-bit visual with alpha
+@@ -309,11 +310,22 @@ struct X11Backend : Backend {
+   bool moving = false;  // a ConfigureNotify is moving one of ours
+   DWORD lastPress = 0;
+ 
++  // A window that the window manager hides at the same moment cannot take
++  // the focus. That is not a reason to stop the program, which is what
++  // Xlib does with an error by default.
++  static int IgnoreFocusError(Display*, XErrorEvent* e) {
++    const int setInputFocus = 42;  // X_SetInputFocus; Xproto.h redefines BOOL
++    if (e->request_code == setInputFocus) return 0;
++    fprintf(stderr, "winport: X error %d in request %d.%d\n", e->error_code, e->request_code, e->minor_code);
++    exit(1);
++  }
++
+   bool Start() {
+     if (!x.Load()) return false;
+     x.XInitThreads();
+     dpy = x.XOpenDisplay(NULL);
+     if (!dpy) return false;
++    x.XSetErrorHandler(&IgnoreFocusError);
+     screen = DefaultScreen(dpy);
+     root = RootWindow(dpy, screen);
+     visual = DefaultVisual(dpy, screen);
+@@ -705,6 +717,20 @@ struct X11Backend : Backend {
+     x.XFlush(dpy);
+   }
+ 
++  // Gives the keyboard to a top-level window that is on the screen.
++  void TakeFocus(Native* n) {
++    if (n->managed && !(n->w->style & WS_DISABLED)) x.XSetInputFocus(dpy, n->xid, RevertToParent, CurrentTime);
++  }
++
++  // Tells whether a window of this program has the keyboard.
++  bool FocusIsOurs() {
++    std::lock_guard<std::recursive_mutex> g(lock);
++    ::Window focus = None;
++    int revert = 0;
++    x.XGetInputFocus(dpy, &focus, &revert);
++    return byXid.count(focus) != 0;
++  }
++
+   void Show(Window* w, bool show) override {
+     std::lock_guard<std::recursive_mutex> g(lock);
+     if (!dpy) return;
+@@ -716,9 +742,12 @@ struct X11Backend : Backend {
+     if (show) {
+       // The screen under the window, before the window covers it.
+       if (Blends(n) && !n->mapped) Grab(n, w->rect);
++      bool viewable = n->viewable;
+       x.XMapRaised(dpy, n->xid);
+       n->mapped = true;
+-      if (n->managed && !(w->style & WS_DISABLED)) x.XSetInputFocus(dpy, n->xid, RevertToParent, CurrentTime);
++      // The window manager maps a new window later, and only a viewable
++      // window can take the focus: MapNotify gives it then.
++      if (viewable) TakeFocus(n);
+     } else {
+       x.XUnmapWindow(dpy, n->xid);
+       n->mapped = false;
+@@ -1415,8 +1444,14 @@ struct X11Backend : Backend {
+         if (e.xexpose.count == 0) x.XFlush(dpy);
+         break;
+       }
+-      case MapNotify: n->mapped = true; break;
+-      case UnmapNotify: n->mapped = false; break;
++      case MapNotify: {
++        std::lock_guard<std::recursive_mutex> g(lock);
++        n->mapped = n->viewable = true;
++        TakeFocus(n);
++        x.XFlush(dpy);
++        break;
++      }
++      case UnmapNotify: n->mapped = n->viewable = false; break;
+       case ConfigureNotify: {
+         int cw = e.xconfigure.width, ch = e.xconfigure.height;
+         // The window manager may have placed or sized the window itself.
+@@ -1461,6 +1496,8 @@ struct X11Backend : Backend {
+           std::lock_guard<std::recursive_mutex> g(lock);
+           x.XUnsetICFocus(n->ic);
+         }
++        // Another program has the keyboard now: the window becomes inactive.
++        if (n->managed && e.xfocus.mode == NotifyNormal && !FocusIsOurs()) SetActiveWindow(NULL);
+         break;
+       case ButtonPress:
+       case ButtonRelease: {
+diff --git a/port/src/cocoa.h b/port/src/cocoa.h
+index feb66f6..ef6c014 100644
+--- a/port/src/cocoa.h
++++ b/port/src/cocoa.h
+@@ -100,6 +100,8 @@ enum { kKeyDown, kKeyUp, kModifiers };
+ bool OnKey(void* owner, int type, unsigned code, unsigned mods, const uint16_t* text, size_t textLength,
+            const uint16_t* plain, size_t plainLength);
+ void OnBecameKey(void* owner);
++// Another program has the keyboard now.
++void OnResignedActive();
+ // The input method has taken a key (it shows as VK_PROCESSKEY), and the
+ // text it is composing (commit false, with its cursor) or has finished,
+ // in UTF-16. OnImeRect gives where its candidates go, in screen

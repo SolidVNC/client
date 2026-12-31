@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#pragma once
+
+#include <afxwin.h>
+
+#include <atomic>
+#include <memory>
+#include <optional>
+#include <string>
+
+#include "gui/remote_view.h"
+#include "gui/resource.h"
+#include "viewer/connection_file.h"
+#include "viewer/viewer_connection.h"
+
+namespace solidvnc::gui {
+
+/** The viewer window. It shows one remote computer. */
+class ViewerFrame : public CFrameWnd {
+public:
+    /**
+     * Keep the target.
+     * @param target  The computer and the settings.
+     */
+    explicit ViewerFrame(viewer::SavedConnection target);
+
+    /**
+     * Show the window, and return when the connection ends.
+     * @return The cause of the end.
+     * @throws std::invalid_argument  The address is not correct.
+     */
+    SessionResult run();
+
+protected:
+    BOOL PreCreateWindow(CREATESTRUCT& create) override;
+    void PostNcDestroy() override {}  // The object is not on the heap.
+    afx_msg int OnCreate(CREATESTRUCT* create);
+    afx_msg void OnClose();
+    afx_msg void OnSetFocus(CWnd* old);
+    afx_msg void OnActivate(UINT state, CWnd* other, BOOL minimized);
+    afx_msg LRESULT OnNews(WPARAM, LPARAM);
+    afx_msg LRESULT OnMenuKey(WPARAM, LPARAM);
+    afx_msg void OnFullScreen();
+    afx_msg void OnScaling(UINT command);
+    afx_msg void OnViewOnly();
+    afx_msg void OnCtrlAltDel();
+    afx_msg void OnSendF8();
+    afx_msg void OnInfo();
+    afx_msg void OnUpdateFullScreen(CCmdUI* item);
+    afx_msg void OnUpdateScaling(CCmdUI* item);
+    afx_msg void OnUpdateViewOnly(CCmdUI* item);
+    DECLARE_MESSAGE_MAP()
+
+private:
+    // One function for each event of the connection.
+    void handle(const viewer::event::Connected&);
+    void handle(const viewer::event::SecurityKnown& event);
+    void handle(const viewer::event::CredentialsNeeded& event);
+    void handle(const viewer::event::NameChanged& event);
+    void handle(const viewer::event::SizeChanged& event);
+    void handle(const viewer::event::CursorChanged& event);
+    void handle(const viewer::event::ClipboardChanged& event);
+    void handle(const viewer::event::Bell&);
+    void handle(const viewer::event::Ended& event);
+
+    /** Show the computer name and the menu key in the title bar. */
+    void updateTitle();
+
+    /**
+     * Make the window as large as the remote screen, if this screen is large enough.
+     * @param remote  The size of the remote screen.
+     */
+    void fitWindowTo(Size remote);
+
+    /**
+     * Start or stop full screen.
+     * @param on  True to start.
+     */
+    void setFullScreen(bool on);
+
+    /** Send the local clipboard text if it changed. */
+    void sendClipboard();
+
+    viewer::SavedConnection target_;
+    std::unique_ptr<viewer::ViewerConnection> connection_;
+    std::atomic<bool> newsPosted_{false};  ///< Prevents more than one message in the queue.
+    RemoteView view_;
+    SecurityInfo security_;
+    std::string name_;
+    std::string clipboard_;  ///< The last text that the two computers share.
+    std::optional<SessionResult> result_;
+    WINDOWPLACEMENT windowed_{};  ///< The position before full screen.
+    bool connected_ = false;
+    bool sized_ = false;
+    bool fullScreen_ = false;
+};
+
+}  // namespace solidvnc::gui

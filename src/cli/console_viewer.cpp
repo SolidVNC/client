@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "cli/console_viewer.h"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "cli/console.h"
+#include "viewer/files.h"
+
+namespace solidvnc::viewer {
+
+ConsoleViewer::ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout)
+    : timeout_(timeout), connection_(target, [this] {
+          const std::scoped_lock lock(mutex_);
+          woken_ = true;
+          changed_.notify_all();
+      }) {}
+
+bool ConsoleViewer::process(Clock::time_point end) {
+    {
+        std::unique_lock lock(mutex_);
+        const auto ready = [this] { return woken_; };
+        // Some systems cannot wait until the maximum time point.
+        if (end == Clock::time_point::max()) changed_.wait(lock, ready);
+        else if (!changed_.wait_until(lock, end, ready)) return false;
+        woken_ = false;
+    }
+    for (const Event& item : connection_.takeEvents()) {
+        std::visit([this](const auto& event) { handle(event); }, item);
+    }
+    if (!connection_.picture().takeDamage().empty()) hasPicture_ = true;
+    if (result_ && result_->reason != EndReason::Stopped) {
+        throw Error(result_->reason, result_->message);
+    }
+    return true;
+}
+
+void ConsoleViewer::waitForPicture() {
+    constexpr std::chrono::milliseconds kQuiet(500);
+    const auto end = Clock::now() + timeout_;
+    while (!hasPicture_) {
+        if (!process(end)) throw NetworkError("The server sent no picture.");
+    }
+    while (Clock::now() < end && process(std::min(end, Clock::now() + kQuiet))) {
+    }
+}
+
+void ConsoleViewer::wait(std::optional<std::chrono::milliseconds> time) {
+    const auto end = time ? Clock::now() + *time : Clock::time_point::max();
+    while (!result_ && process(end)) {
+    }
+}
+
+void ConsoleViewer::close() {
+    connection_.flush();
+    connection_.stop();
+    while (!result_) process(Clock::time_point::max());
+}
+
+void ConsoleViewer::handle(const event::Connected&) { std::puts("Connected."); }
+
+void ConsoleViewer::handle(const event::SecurityKnown& event) {
+    const SecurityInfo& security = event.security;
+    if (security.encryptionBits > 0) {
+        std::printf("Security: %s, %d-bit encryption\n", security.name.c_str(), security.encryptionBits);
+    } else {
+        std::printf("Security: %s. The connection is not encrypted.\n", security.name.c_str());
+    }
+}
+
+void ConsoleViewer::handle(const event::CredentialsNeeded& event) {
+    Credentials credentials{environment("VNC_USERNAME"), environment("VNC_PASSWORD")};
+    const bool needsName = event.request.needsUserName && credentials.userName.empty();
+    if (needsName || credentials.password.empty()) {
+        if (!consoleIsInteractive()) {
+            std::fputs("The server needs a password. Set VNC_PASSWORD.\n", stderr);
+            connection_.answerCredentials(std::nullopt);
+            return;
+        }
+        if (needsName) credentials.userName = askConsole("User name: ", false);
+        if (credentials.password.empty()) credentials.password = askConsole("Password: ", true);
+    }
+    connection_.answerCredentials(std::move(credentials));
+}
+
+void ConsoleViewer::handle(const event::NameChanged& event) {
+    std::printf("Computer: %s\n", event.name.c_str());
+}
+
+void ConsoleViewer::handle(const event::SizeChanged& event) {
+    std::printf("Screen: %d x %d\n", event.size.width, event.size.height);
+}
+
+void ConsoleViewer::handle(const event::ClipboardChanged& event) {
+    std::printf("Clipboard: %s\n", event.text.c_str());
+}
+
+void ConsoleViewer::handle(const event::Bell&) { std::puts("Bell"); }
+
+void ConsoleViewer::handle(const event::Ended& event) { result_ = event.result; }
+
+}  // namespace solidvnc::viewer
