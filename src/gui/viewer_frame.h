@@ -55,6 +55,8 @@ private:
     // One function for each event of the connection.
     void handle(const viewer::event::Connected&);
     void handle(const viewer::event::SecurityKnown& event);
+    void handle(const viewer::event::IdentityKnown& event);
+    void handle(const viewer::event::TrustNeeded& event);
     void handle(const viewer::event::CredentialsNeeded& event);
     void handle(const viewer::event::NameChanged& event);
     void handle(const viewer::event::SizeChanged& event);
@@ -86,6 +88,7 @@ private:
     std::atomic<bool> newsPosted_{false};  ///< Prevents more than one message in the queue.
     RemoteView view_;
     SecurityInfo security_;
+    ServerIdentity identity_;
     std::string name_;
     std::string clipboard_;  ///< The last text that the two computers share.
     std::optional<SessionResult> result_;

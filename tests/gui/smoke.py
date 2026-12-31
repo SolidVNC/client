@@ -1,0 +1,308 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+"""Test the viewer window on Windows, macOS or Linux.
+
+The script has its own small VNC server. Thus it needs only Python and
+Pillow, and it can test a computer that has no TigerVNC server. It examines
+that the picture is on the screen, and that keys and clicks come to the server.
+
+Usage: python smoke.py PROGRAM SCREENSHOT.png
+"""
+import ctypes
+import os
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+WIDTH, HEIGHT = 400, 300
+# The colors of the four quarters of the remote screen (red, green, blue).
+COLORS = [(200, 40, 40), (40, 160, 40), (40, 40, 200), (230, 200, 40)]
+
+
+class Server(threading.Thread):
+    """A VNC server for one viewer. It shows four colors and keeps the input."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.listener = socket.create_server(("127.0.0.1", 0))
+        self.port = self.listener.getsockname()[1]
+        self.keys = []
+        self.clicks = []
+        self.updates = 0
+        self.format = (32, 24, 0, 1, 255, 255, 255, 16, 8, 0)
+
+    def read(self, length):
+        """Read bytes from the viewer.
+
+        Parameters:
+            length  The number of bytes.
+        """
+        data = b""
+        while len(data) < length:
+            part = self.peer.recv(length - len(data))
+            if not part:
+                raise ConnectionError
+            data += part
+        return data
+
+    def picture(self):
+        """Get a full update with the pixel format that the viewer selected."""
+        big_endian = self.format[2]
+        shifts = self.format[7:10]
+        maxima = self.format[4:7]
+        assert self.format[0] == 32, "The viewer must use 32-bit pixels."
+        pixels = []
+        for color in COLORS:
+            value = sum(c * m // 255 << s for c, m, s in zip(color, maxima, shifts))
+            pixels.append(struct.pack(">I" if big_endian else "<I", value))
+        top = (pixels[0] * (WIDTH // 2) + pixels[1] * (WIDTH // 2)) * (HEIGHT // 2)
+        bottom = (pixels[2] * (WIDTH // 2) + pixels[3] * (WIDTH // 2)) * (HEIGHT // 2)
+        return struct.pack(">BxHHHHHi", 0, 1, 0, 0, WIDTH, HEIGHT, 0) + top + bottom
+
+    def run(self):
+        """Operate the protocol until the viewer goes away."""
+        self.peer, _ = self.listener.accept()
+        try:
+            self.peer.sendall(b"RFB 003.008\n")
+            self.read(12)
+            self.peer.sendall(b"\x01\x01")  # One method: no security
+            self.read(1)
+            self.peer.sendall(bytes(4))
+            self.read(1)
+            name = b"smoke test"
+            pixel_format = struct.pack(">BBBBHHHBBB3x", *self.format)
+            self.peer.sendall(struct.pack(">HH", WIDTH, HEIGHT) + pixel_format
+                              + struct.pack(">I", len(name)) + name)
+            while True:
+                self.message(self.read(1)[0])
+        except (ConnectionError, OSError):
+            pass
+
+    def message(self, kind):
+        """Read one message of the viewer.
+
+        Parameters:
+            kind  The message type.
+        """
+        if kind == 0:
+            self.format = struct.unpack(">BBBBHHHBBB", self.read(19)[3:16])
+        elif kind == 2:
+            self.read(4 * struct.unpack(">xH", self.read(3))[0])
+        elif kind == 3:
+            incremental = self.read(9)[0]
+            if not incremental or self.updates == 0:
+                self.peer.sendall(self.picture())
+                self.updates += 1
+        elif kind == 4:
+            down, symbol = struct.unpack(">BxxI", self.read(7))
+            self.keys.append((symbol, bool(down)))
+        elif kind == 5:
+            buttons, x, y = struct.unpack(">BHH", self.read(5))
+            if buttons:
+                self.clicks.append((buttons, x, y))
+        elif kind == 6:
+            self.read(struct.unpack(">3xI", self.read(7))[0])
+
+
+class Desktop:
+    """The base class for the local screen, mouse and keyboard."""
+
+    def prepare(self, process):
+        """Put the window of the program at the front.
+
+        Parameters:
+            process  The program.
+        """
+
+    def screenshot(self):
+        """Get a picture of the full screen."""
+        from PIL import ImageGrab
+        return ImageGrab.grab().convert("RGB")
+
+    def scale(self, picture):
+        """Get the number of pixels for each unit of the mouse position."""
+        return 1
+
+
+class WindowsDesktop(Desktop):
+    """Uses the functions of user32."""
+
+    def prepare(self, process):
+        user32 = ctypes.windll.user32
+        user32.SetProcessDPIAware()
+        window = user32.FindWindowW(None, "smoke test - SolidVNC (F8 opens the menu)")
+        assert window, "There is no viewer window."
+        # Windows permits this only after an input. Thus push Alt first.
+        user32.keybd_event(0x12, 0, 0, 0)
+        user32.SetForegroundWindow(window)
+        user32.keybd_event(0x12, 0, 2, 0)
+
+    def click(self, x, y):
+        user32 = ctypes.windll.user32
+        user32.SetCursorPos(x, y)
+        time.sleep(0.2)
+        user32.mouse_event(2, 0, 0, 0, 0)
+        time.sleep(0.1)
+        user32.mouse_event(4, 0, 0, 0, 0)
+
+    def key(self, letter):
+        user32 = ctypes.windll.user32
+        code = ord(letter.upper())
+        scan = user32.MapVirtualKeyW(code, 0)
+        user32.keybd_event(code, scan, 0, 0)
+        time.sleep(0.05)
+        user32.keybd_event(code, scan, 2, 0)
+
+
+class MacDesktop(Desktop):
+    """Uses AppleScript, and the events of Core Graphics."""
+
+    class Point(ctypes.Structure):
+        _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+    def __init__(self):
+        path = "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+        self.graphics = ctypes.CDLL(path)
+        self.graphics.CGEventCreateMouseEvent.restype = ctypes.c_void_p
+        self.graphics.CGEventCreateMouseEvent.argtypes = [
+            ctypes.c_void_p, ctypes.c_uint32, self.Point, ctypes.c_uint32]
+        self.graphics.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
+        self.graphics.CGEventCreateKeyboardEvent.argtypes = [
+            ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
+        self.graphics.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
+        self.graphics.CGMainDisplayID.restype = ctypes.c_uint32
+        self.graphics.CGDisplayPixelsWide.restype = ctypes.c_size_t
+
+    def prepare(self, process):
+        script = ('tell application "System Events" to set frontmost of '
+                  f"(first process whose unix id is {process.pid}) to true")
+        subprocess.run(["osascript", "-e", script], timeout=30, check=False)
+
+    def scale(self, picture):
+        display = self.graphics.CGMainDisplayID()
+        return picture.width / self.graphics.CGDisplayPixelsWide(display)
+
+    def click(self, x, y):
+        for kind in (5, 1, 2):  # Move, button down, button up
+            event = self.graphics.CGEventCreateMouseEvent(None, kind, self.Point(x, y), 0)
+            self.graphics.CGEventPost(0, event)
+            time.sleep(0.2)
+
+    def key(self, letter):
+        codes = {"a": 0, "b": 11}
+        for down in (True, False):
+            event = self.graphics.CGEventCreateKeyboardEvent(None, codes[letter], down)
+            self.graphics.CGEventPost(0, event)
+            time.sleep(0.1)
+
+
+class LinuxDesktop(Desktop):
+    """Uses xdotool."""
+
+    def click(self, x, y):
+        subprocess.run(["xdotool", "mousemove", str(x), str(y), "sleep", "0.2", "click", "1"], check=True)
+
+    def key(self, letter):
+        subprocess.run(["xdotool", "key", letter], check=True)
+
+    def screenshot(self):
+        from PIL import Image
+        with tempfile.NamedTemporaryFile(suffix=".png") as file:
+            subprocess.run(["import", "-window", "root", file.name], check=True)
+            return Image.open(file.name).convert("RGB")
+
+
+def eventually(condition, seconds=20):
+    """Wait until a condition is true. Tell if that occurred.
+
+    Parameters:
+        condition  The function to call.
+        seconds    The maximum time.
+    """
+    end = time.time() + seconds
+    while time.time() < end:
+        if condition():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+def find_colors(picture):
+    """Find the middle of each color on the screen. A color can be missing.
+
+    A screen can have a color profile, thus the colors are not exact.
+
+    Parameters:
+        picture  The screenshot.
+    """
+    small = picture.resize((picture.width // 4, picture.height // 4), 0)
+    pixels = small.load()
+    result = []
+    for color in COLORS:
+        points = [(x, y) for y in range(small.height) for x in range(small.width)
+                  if all(abs(a - b) < 45 for a, b in zip(pixels[x, y], color))]
+        # Half of the correct area is sufficient, because other colors can be similar.
+        if len(points) < WIDTH * HEIGHT / 4 / 16 / 2:
+            result.append(None)
+            continue
+        xs, ys = sorted(p[0] for p in points), sorted(p[1] for p in points)
+        result.append((xs[len(xs) // 2] * 4, ys[len(ys) // 2] * 4))
+    return result
+
+
+def main(program, output):
+    """Do the test. Return the exit code.
+
+    Parameters:
+        program  The path of the viewer.
+        output   The path for the screenshot.
+    """
+    server = Server()
+    server.start()
+    desktops = {"win32": WindowsDesktop, "darwin": MacDesktop}
+    desktop = desktops.get(sys.platform, LinuxDesktop)()
+    failures = []
+
+    def check(name, good):
+        print(("pass: " if good else "FAIL: ") + name, flush=True)
+        if not good:
+            failures.append(name)
+
+    with tempfile.TemporaryDirectory() as settings:
+        environment = dict(os.environ, SOLIDVNC_CONFIG_DIR=settings)
+        process = subprocess.Popen([os.path.abspath(program), f"127.0.0.1::{server.port}"], env=environment)
+        try:
+            check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
+            time.sleep(2)
+            desktop.prepare(process)
+            time.sleep(1)
+            picture = desktop.screenshot()
+            picture.save(output)
+            places = find_colors(picture)
+            check("the remote picture is on the screen", all(places))
+            if all(places):
+                scale = desktop.scale(picture)
+                x, y = places[0]
+                desktop.click(int(x / scale), int(y / scale))
+                check("the server gets a click", eventually(lambda: server.clicks))
+                if server.clicks:
+                    _, x, y = server.clicks[0]
+                    print(f"The click is at {x}, {y}.")
+                    check("the click has the correct position",
+                          abs(x - WIDTH // 4) < 20 and abs(y - HEIGHT // 4) < 20)
+            desktop.key("a")
+            check("the server gets a key", eventually(
+                lambda: (ord("a"), True) in server.keys and (ord("a"), False) in server.keys))
+            print("keys:", server.keys)
+            check("the viewer continues to operate", process.poll() is None)
+        finally:
+            process.kill()
+            process.wait()
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(*sys.argv[1:3]))

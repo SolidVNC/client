@@ -77,7 +77,8 @@ SessionResult ViewerFrame::run() {
     ShowWindow(SW_SHOW);
     UpdateWindow();
     try {
-        connection_ = std::make_unique<viewer::ViewerConnection>(target_, [this, window = m_hWnd] {
+        viewer::ServerTrust trust(viewer::knownServersPath());
+        connection_ = std::make_unique<viewer::ViewerConnection>(target_, std::move(trust), [this, window = m_hWnd] {
             if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
         });
         view_.setConnection(connection_.get());
@@ -136,6 +137,14 @@ void ViewerFrame::handle(const viewer::event::Connected&) {
 }
 
 void ViewerFrame::handle(const viewer::event::SecurityKnown& event) { security_ = event.security; }
+
+void ViewerFrame::handle(const viewer::event::IdentityKnown& event) { identity_ = event.identity; }
+
+void ViewerFrame::handle(const viewer::event::TrustNeeded& event) {
+    IdentityDialog dialog(event.question, event.identity, target_.address, this);
+    if (dialog.DoModal() == IDOK) connection_->answerTrust(true);
+    else EndModalLoop(IDCANCEL);
+}
 
 void ViewerFrame::handle(const viewer::event::CredentialsNeeded& event) {
     PasswordDialog dialog(event.request, this);
@@ -258,6 +267,7 @@ void ViewerFrame::OnInfo() {
                        "\nScreen: " + std::to_string(size.width) + " x " + std::to_string(size.height) +
                        "\nSecurity: " + security_.name + "\nEncryption: ";
     text += security_.encryptionBits > 0 ? std::to_string(security_.encryptionBits) + " bits" : "none";
+    if (!identity_.catchphrase.empty()) text += "\nCatchphrase: " + identity_.catchphrase;
     MessageBox(toCString(text), _T("Connection information"), MB_OK | MB_ICONINFORMATION);
 }
 

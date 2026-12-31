@@ -17,8 +17,9 @@ public:
      * Start to connect.
      * @param target   The computer and the settings.
      * @param timeout  The maximum time to wait for the server.
+     * @param acceptNew  True to accept a new server without a question.
      */
-    ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout);
+    ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout, bool acceptNew);
 
     /** Get the connection. */
     ViewerConnection& connection() noexcept { return connection_; }
@@ -55,6 +56,8 @@ private:
     // One function for each event that is important here.
     void handle(const event::Connected&);
     void handle(const event::SecurityKnown& event);
+    void handle(const event::IdentityKnown& event);
+    void handle(const event::TrustNeeded& event);
     void handle(const event::CredentialsNeeded& event);
     void handle(const event::NameChanged& event);
     void handle(const event::SizeChanged& event);
@@ -68,6 +71,7 @@ private:
     bool woken_ = false;
 
     std::chrono::milliseconds timeout_;
+    bool acceptNew_;
     bool hasPicture_ = false;
     std::optional<SessionResult> result_;
     ViewerConnection connection_;  ///< The last member, because its threads use the others.

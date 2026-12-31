@@ -25,12 +25,13 @@ void printHelp() {
         "%s"
         "\n"
         "Other options:\n"
-        "%s%s%s"
+        "%s%s%s%s"
         "\n"
         "The password comes from the environment variable VNC_PASSWORD, or the\n"
         "program asks for it.\n",
         ConsoleCommandLine::actionHelp().c_str(), CommandLine::optionHelp().c_str(),
         CommandLine::helpLine("timeout", " SECONDS", "The maximum time to wait for the server").c_str(),
+        CommandLine::helpLine("accept-new", "", "Accept a new computer without a question").c_str(),
         CommandLine::helpLine("help", "", "Show this text").c_str(),
         CommandLine::helpLine("version", "", "Show the version").c_str());
 }
@@ -51,7 +52,8 @@ int run(const std::vector<std::string>& arguments) {
         printHelp();
         return commandLine.helpWanted() ? 0 : 2;
     }
-    ConsoleViewer viewer(commandLine.connection(), commandLine.timeout());
+    ConsoleViewer viewer(commandLine.connection(), commandLine.timeout(),
+                         commandLine.acceptNew());
     // The server accepts input only after its first picture.
     viewer.waitForPicture();
     for (const auto& action : commandLine.actions()) action->run(viewer);

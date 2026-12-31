@@ -1,3 +1,6 @@
 build*/
 .deps/
 .ccache/
+.mfc/
+screenshots/
+__pycache__/

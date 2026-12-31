@@ -13,9 +13,10 @@ find_program(SOLIDVNC_MAKE NAMES gmake make REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_package(Git REQUIRED)
 
+set(mfc_commit fd1ba6fa024437c0a4e10728830d10aeb948a479)
 FetchContent_Declare(mfc
   GIT_REPOSITORY https://github.com/clang-retro/mfc.git
-  GIT_TAG fd1ba6fa024437c0a4e10728830d10aeb948a479
+  GIT_TAG ${mfc_commit}
   PATCH_COMMAND ${CMAKE_COMMAND} -DGIT=${GIT_EXECUTABLE} -DPATCHES=${PROJECT_SOURCE_DIR}/patches
     -P ${PROJECT_SOURCE_DIR}/cmake/apply_patches.cmake
   SOURCE_SUBDIR solidvnc-not-used
@@ -57,13 +58,31 @@ if(mfc_portable)
   list(APPEND mfc_files "${SOLIDVNC_MFC_BUILD}/libwinport.a")
 endif()
 
-cmake_host_system_information(RESULT mfc_jobs QUERY NUMBER_OF_LOGICAL_CORES)
-add_custom_command(OUTPUT ${mfc_files}
-  COMMAND ${SOLIDVNC_MAKE} -s -j${mfc_jobs} ${mfc_arguments} ${mfc_files}
-  WORKING_DIRECTORY "${mfc_SOURCE_DIR}"
-  COMMENT "Building the MFC library"
-  VERBATIM)
-add_custom_target(solidvnc_mfc_build DEPENDS ${mfc_files})
+# The key tells which source and compiler made the library. If the directory
+# has a library with the same key, for example from the cache of CI, use it.
+file(GLOB mfc_patches CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/patches/*.patch")
+set(mfc_key "${mfc_commit} ${CLANG_RETRO_TARGET} ${mfc_processor} ${CMAKE_CXX_COMPILER_VERSION}")
+foreach(patch IN LISTS mfc_patches)
+  file(SHA256 "${patch}" mfc_hash)
+  string(APPEND mfc_key " ${mfc_hash}")
+endforeach()
+set(mfc_old_key "")
+if(EXISTS "${SOLIDVNC_MFC_BUILD}/key")
+  file(READ "${SOLIDVNC_MFC_BUILD}/key" mfc_old_key)
+endif()
+if(mfc_old_key STREQUAL mfc_key)
+  add_custom_target(solidvnc_mfc_build)
+else()
+  file(WRITE "${CMAKE_BINARY_DIR}/mfc_key" "${mfc_key}")
+  cmake_host_system_information(RESULT mfc_jobs QUERY NUMBER_OF_LOGICAL_CORES)
+  add_custom_command(OUTPUT ${mfc_files}
+    COMMAND ${SOLIDVNC_MAKE} -s -j${mfc_jobs} ${mfc_arguments} ${mfc_files}
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_BINARY_DIR}/mfc_key" "${SOLIDVNC_MFC_BUILD}/key"
+    WORKING_DIRECTORY "${mfc_SOURCE_DIR}"
+    COMMENT "Building the MFC library"
+    VERBATIM)
+  add_custom_target(solidvnc_mfc_build DEPENDS ${mfc_files})
+endif()
 
 add_library(solidvnc_mfc INTERFACE)
 add_dependencies(solidvnc_mfc solidvnc_mfc_build)

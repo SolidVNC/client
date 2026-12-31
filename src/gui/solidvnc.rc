@@ -58,6 +58,25 @@ BEGIN
   PUSHBUTTON "Cancel", IDCANCEL, 172, 70, 54, 14
 END
 
+IDD_IDENTITY DIALOGEX 0, 0, 280, 142
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Is this the correct computer?"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  // The first control gets the keyboard. Thus the Return key does not accept
+  // a computer that can be an attacker.
+  DEFPUSHBUTTON "Cancel", IDCANCEL, 216, 121, 54, 14
+  ICON "", IDC_IDENTITY_ICON, 10, 10, 20, 20
+  LTEXT "", IDC_IDENTITY_TEXT, 42, 8, 228, 28, SS_NOPREFIX
+  LTEXT "Computer:", -1, 42, 42, 48, 10
+  LTEXT "", IDC_IDENTITY_COMPUTER, 92, 42, 178, 10, SS_NOPREFIX | SS_ENDELLIPSIS
+  LTEXT "&Catchphrase:", -1, 42, 57, 48, 10
+  EDITTEXT IDC_CATCHPHRASE, 92, 57, 178, 18, ES_MULTILINE | ES_READONLY | NOT WS_BORDER
+  LTEXT "&Fingerprint:", -1, 42, 80, 48, 10
+  EDITTEXT IDC_FINGERPRINT, 92, 80, 178, 34, ES_MULTILINE | ES_READONLY | NOT WS_BORDER
+  PUSHBUTTON "C&ontinue", IDOK, 158, 121, 54, 14
+END
+
 IDD_DISPLAY_PAGE DIALOGEX 0, 0, 220, 110
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Display"
@@ -78,9 +97,10 @@ BEGIN
   AUTOCHECKBOX "&View only (send no keys and no mouse)", IDC_VIEW_ONLY, 7, 8, 206, 10
   AUTOCHECKBOX "&Let other viewers stay connected", IDC_SHARED, 7, 22, 206, 10
   AUTOCHECKBOX "&Share the clipboard text", IDC_CLIPBOARD, 7, 36, 206, 10
-  LTEXT "&Encoding:", -1, 7, 55, 40, 10
-  COMBOBOX IDC_ENCODING, 50, 53, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 84, 130, 14
+  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 50, 206, 10
+  LTEXT "&Encoding:", -1, 7, 69, 40, 10
+  COMBOBOX IDC_ENCODING, 50, 67, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 89, 130, 14
 END
 
 IDD_ABOUT DIALOGEX 0, 0, 220, 88

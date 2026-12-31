@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+set(core_support ${solidvnc_core_SOURCE_DIR}/tests/support)
+add_executable(bench_scaler bench_scaler.cpp ${core_support}/screens.cpp)
+target_include_directories(bench_scaler PRIVATE ${core_support})
+target_link_libraries(bench_scaler PRIVATE solidvnc_viewer)
+solidvnc_options(bench_scaler)

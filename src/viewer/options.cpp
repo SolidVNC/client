@@ -87,6 +87,8 @@ const std::vector<OptionInfo>& optionTable() {
         {"shared", &ViewerOptions::shared, "Let other viewers stay connected"},
         {"full-screen", &ViewerOptions::fullScreen, "Start in full screen"},
         {"clipboard", &ViewerOptions::clipboard, "Share the clipboard text"},
+        {"require-256-bit", &ViewerOptions::require256Bit,
+         "Refuse a server without a certificate and 256-bit encryption"},
         {"scaling", &ViewerOptions::scaling, "fit, actual, or resize (change the remote screen)"},
         {"encoding", &ViewerOptions::encoding,
          "auto, tight, zrle, trle, zlib, hextile, rre or raw"},

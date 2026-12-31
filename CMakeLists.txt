@@ -26,6 +26,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/keyboard.cpp
   src/viewer/options.cpp
   src/viewer/scaler.cpp
+  src/viewer/server_trust.cpp
   src/viewer/unicode.cpp
   src/viewer/view_layout.cpp
   src/viewer/viewer_connection.cpp)

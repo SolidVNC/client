@@ -11,6 +11,7 @@
 
 #include "solidvnc/base/session.h"
 #include "viewer/connection_file.h"
+#include "viewer/server_trust.h"
 
 namespace solidvnc::viewer {
 
@@ -52,6 +53,12 @@ private:
 namespace event {
 struct Connected {};
 struct SecurityKnown { SecurityInfo security; };
+struct IdentityKnown { ServerIdentity identity; };
+/** Answer this event with ViewerConnection::answerTrust(). */
+struct TrustNeeded {
+    TrustQuestion question;
+    ServerIdentity identity;  ///< It is empty for TrustQuestion::Missing.
+};
 /** Answer this event with ViewerConnection::answerCredentials(). */
 struct CredentialsNeeded { CredentialRequest request; };
 struct NameChanged { std::string name; };
@@ -63,9 +70,10 @@ struct Bell {};
 struct Ended { SessionResult result; };
 }  // namespace event
 
-using Event = std::variant<event::Connected, event::SecurityKnown, event::CredentialsNeeded,
-                           event::NameChanged, event::SizeChanged, event::CursorChanged,
-                           event::ClipboardChanged, event::Bell, event::Ended>;
+using Event = std::variant<event::Connected, event::SecurityKnown, event::IdentityKnown,
+                           event::TrustNeeded, event::CredentialsNeeded, event::NameChanged,
+                           event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
+                           event::Bell, event::Ended>;
 
 /**
  * A connection to a remote computer, for one viewer.
@@ -85,10 +93,11 @@ public:
     /**
      * Start to connect.
      * @param target  The computer and the settings.
+     * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function. There are no calls after the destructor.
      * @throws std::invalid_argument  The address or a setting is not correct.
      */
-    ViewerConnection(const SavedConnection& target, Wake wake);
+    ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake);
 
     /** End the connection. */
     ~ViewerConnection();
@@ -103,6 +112,12 @@ public:
 
     /** End the connection. The Ended event tells when it is done. */
     void stop();
+
+    /**
+     * Give the answer to a TrustNeeded event.
+     * @param accept  True to continue. The next time, there is no question.
+     */
+    void answerTrust(bool accept);
 
     /**
      * Give the answer to a CredentialsNeeded event.

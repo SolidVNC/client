@@ -9,8 +9,9 @@
 
 namespace solidvnc::viewer {
 
-ConsoleViewer::ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout)
-    : timeout_(timeout), connection_(target, [this] {
+ConsoleViewer::ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout,
+                             bool acceptNew)
+    : timeout_(timeout), acceptNew_(acceptNew), connection_(target, ServerTrust(knownServersPath()), [this] {
           const std::scoped_lock lock(mutex_);
           woken_ = true;
           changed_.notify_all();
@@ -66,6 +67,27 @@ void ConsoleViewer::handle(const event::SecurityKnown& event) {
     } else {
         std::printf("Security: %s. The connection is not encrypted.\n", security.name.c_str());
     }
+}
+
+void ConsoleViewer::handle(const event::IdentityKnown& event) {
+    std::printf("Catchphrase: %s\nFingerprint: %s\n", event.identity.catchphrase.c_str(),
+                event.identity.fingerprint.c_str());
+}
+
+void ConsoleViewer::handle(const event::TrustNeeded& event) {
+    if (acceptNew_ && event.question == TrustQuestion::New) {
+        connection_.answerTrust(true);
+        return;
+    }
+    std::fprintf(stderr, "%s\n", trustText(event.question));
+    if (consoleIsInteractive()) {
+        connection_.answerTrust(askConsole("Type yes to continue: ", false) == "yes");
+        return;
+    }
+    if (event.question == TrustQuestion::New) {
+        std::fputs("To accept a new computer without a question, use --accept-new.\n", stderr);
+    }
+    connection_.answerTrust(false);
 }
 
 void ConsoleViewer::handle(const event::CredentialsNeeded& event) {

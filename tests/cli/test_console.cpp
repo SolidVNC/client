@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include <doctest/doctest.h>
+
+#include <zlib.h>
+
+#include <string>
+
+#include "cli/actions.h"
+#include "cli/png.h"
+#include "screens.h"
+
+using namespace solidvnc;
+using namespace solidvnc::viewer;
+
+namespace {
+
+/**
+ * Read a big-endian number.
+ * @param data  The data.
+ * @param at    The position.
+ */
+std::uint32_t number(const std::string& data, std::size_t at) {
+    std::uint32_t value = 0;
+    for (std::size_t i = 0; i < 4; ++i) value = value << 8 | static_cast<unsigned char>(data[at + i]);
+    return value;
+}
+
+}  // namespace
+
+TEST_CASE("encodePng makes a file with the same pixels") {
+    const Size size{53, 31};
+    const Framebuffer picture = test::photoScreen(size);
+    const std::string file = encodePng(picture);
+    REQUIRE(file.substr(0, 8) == "\x89PNG\r\n\x1A\n");
+    std::string packed;
+    std::string types;
+    for (std::size_t at = 8; at < file.size(); at += number(file, at) + 12) {
+        const std::uint32_t length = number(file, at);
+        const std::string type = file.substr(at + 4, 4);
+        types += type;
+        if (type == "IHDR") CHECK(number(file, at + 8) == 53);
+        if (type == "IHDR") CHECK(number(file, at + 12) == 31);
+        if (type == "IDAT") packed += file.substr(at + 8, length);
+        const auto* data = reinterpret_cast<const Bytef*>(file.data() + at + 4);
+        CHECK(number(file, at + 8 + length) == crc32(0, data, length + 4));
+    }
+    CHECK(types == "IHDRIDATIEND");
+
+    std::string raw(static_cast<std::size_t>(size.height * (size.width * 3 + 1)), '\0');
+    z_stream stream{};
+    REQUIRE(inflateInit(&stream) == Z_OK);
+    stream.next_in = reinterpret_cast<Bytef*>(packed.data());
+    stream.avail_in = static_cast<uInt>(packed.size());
+    stream.next_out = reinterpret_cast<Bytef*>(raw.data());
+    stream.avail_out = static_cast<uInt>(raw.size());
+    CHECK(inflate(&stream, Z_FINISH) == Z_STREAM_END);
+    inflateEnd(&stream);
+    REQUIRE(stream.total_out == raw.size());
+    bool same = true;
+    std::size_t at = 0;
+    for (int y = 0; y < size.height; ++y) {
+        same = same && raw[at++] == 0;
+        for (int x = 0; x < size.width; ++x, at += 3) {
+            const Pixel pixel = static_cast<Pixel>(static_cast<unsigned char>(raw[at])) << 16 |
+                                static_cast<Pixel>(static_cast<unsigned char>(raw[at + 1])) << 8 |
+                                static_cast<unsigned char>(raw[at + 2]);
+            same = same && pixel == (picture.row(y)[x] & 0xFFFFFF);
+        }
+    }
+    CHECK(same);
+}
+
+TEST_CASE("The command line keeps the steps") {
+    ConsoleCommandLine line(ViewerOptions{});
+    line.parse({"pc", "--type", "abc", "--key=ctrl+c", "--click", "10,20", "--timeout=5", "--accept-new"});
+    CHECK(line.actions().size() == 3);
+    CHECK(line.timeout() == std::chrono::seconds(5));
+    CHECK(line.acceptNew());
+}
+
+TEST_CASE("The command line refuses wrong steps before it connects") {
+    for (const char* wrong : {"--key=hyper", "--click=10", "--click=a,b", "--wait=-5", "--timeout=x", "--type"}) {
+        CAPTURE(wrong);
+        ConsoleCommandLine line(ViewerOptions{});
+        CHECK_THROWS_AS(line.parse({"pc", wrong}), OptionError);
+    }
+}

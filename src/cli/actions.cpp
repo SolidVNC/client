@@ -166,6 +166,7 @@ const std::vector<ActionInfo>& actionTable() {
 }  // namespace
 
 bool ConsoleCommandLine::readOption(std::string_view name, Value& value) {
+    if (name == "accept-new") return acceptNew_ = true;
     if (name == "timeout") {
         timeout_ = std::chrono::seconds(readNumber(value.required(), name));
         return true;

@@ -89,11 +89,13 @@ public:
     /**
      * Keep the settings.
      * @param target  The computer and the settings.
+     * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function.
      */
-    Worker(const SavedConnection& target, Wake wake)
-        : endpoint_(parseEndpoint(target.address)), wake_(std::move(wake)),
+    Worker(const SavedConnection& target, ServerTrust trust, Wake wake)
+        : endpoint_(parseEndpoint(target.address)), trust_(std::move(trust)), wake_(std::move(wake)),
           viewOnly_(target.options.viewOnly) {
+        if (target.options.require256Bit) options_.minimumKeyBits = 256;
         options_.shared = target.options.shared;
         options_.encodings = encodingList(target.options.encoding);
     }
@@ -159,6 +161,14 @@ public:
         if (session_ != nullptr) session_->setViewOnly(on);
     }
 
+    /** Refer to ViewerConnection::answerTrust(). */
+    void answerTrust(bool accept) {
+        const std::scoped_lock lock(mutex_);
+        accepted_ = accept;
+        answered_ = true;
+        changed_.notify_all();
+    }
+
     /** Refer to ViewerConnection::answerCredentials(). */
     void answerCredentials(std::optional<Credentials> credentials) {
         const std::scoped_lock lock(mutex_);
@@ -182,17 +192,22 @@ public:
 
     bool onSecurity(const SecurityInfo& info) override {
         post(event::SecurityKnown{info});
+        if (info.identified) return true;  // onIdentity() examines the server.
+        const auto question = trust_.examine(endpoint_, nullptr);
+        return !question || userAccepts(*question, {});
+    }
+
+    bool onIdentity(const ServerIdentity& identity) override {
+        post(event::IdentityKnown{identity});
+        const auto question = trust_.examine(endpoint_, &identity);
+        if (!question) return true;
+        if (!userAccepts(*question, identity)) return false;
+        trust_.accept(endpoint_, identity);
         return true;
     }
 
     std::optional<Credentials> onCredentials(const CredentialRequest& request) override {
-        {
-            const std::scoped_lock lock(mutex_);
-            answered_ = false;
-        }
-        post(event::CredentialsNeeded{request});
-        std::unique_lock lock(mutex_);
-        changed_.wait(lock, [this] { return answered_ || stopping_; });
+        const std::unique_lock lock = ask(event::CredentialsNeeded{request});
         if (!answered_) return std::nullopt;
         // Do not keep the password in the memory.
         auto result = std::exchange(credentials_, std::nullopt);
@@ -215,6 +230,32 @@ public:
     void onBell() override { post(event::Bell{}); }
 
 private:
+    /**
+     * Send a question to the interface, and wait for the answer or the end.
+     * @param question  The event.
+     * @return The lock for the answer. answered_ is false if there is none.
+     */
+    std::unique_lock<std::mutex> ask(Event question) {
+        {
+            const std::scoped_lock lock(mutex_);
+            answered_ = false;
+        }
+        post(std::move(question));
+        std::unique_lock lock(mutex_);
+        changed_.wait(lock, [this] { return answered_ || stopping_; });
+        return lock;
+    }
+
+    /**
+     * Ask the user if the server is the correct one.
+     * @param question  The reason.
+     * @param identity  The identity of the server.
+     */
+    bool userAccepts(TrustQuestion question, const ServerIdentity& identity) {
+        const std::unique_lock lock = ask(event::TrustNeeded{question, identity});
+        return answered_ && accepted_;
+    }
+
     /** Connect, and operate the session until it ends. */
     void run() {
         SessionResult result;
@@ -298,6 +339,7 @@ private:
     }
 
     Endpoint endpoint_;
+    ServerTrust trust_;
     rfb::ClientOptions options_;
     SharedPicture picture_;
     std::thread thread_;
@@ -313,14 +355,15 @@ private:
     Session* session_ = nullptr;
     std::optional<Credentials> credentials_;
     bool answered_ = false;
+    bool accepted_ = false;
     bool sending_ = false;
     bool connecting_ = true;
     bool stopping_ = false;
     bool viewOnly_;
 };
 
-ViewerConnection::ViewerConnection(const SavedConnection& target, Wake wake)
-    : worker_(std::make_shared<Worker>(target, std::move(wake))) {
+ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake)
+    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake))) {
     worker_->start();
 }
 
@@ -331,6 +374,7 @@ SharedPicture& ViewerConnection::picture() noexcept { return worker_->picture();
 void ViewerConnection::stop() { worker_->stop(); }
 void ViewerConnection::setViewOnly(bool on) { worker_->setViewOnly(on); }
 void ViewerConnection::flush() { worker_->flush(); }
+void ViewerConnection::answerTrust(bool accept) { worker_->answerTrust(accept); }
 
 void ViewerConnection::answerCredentials(std::optional<Credentials> credentials) {
     worker_->answerCredentials(std::move(credentials));

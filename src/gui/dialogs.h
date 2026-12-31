@@ -7,6 +7,7 @@
 #include "gui/resource.h"
 #include "solidvnc/base/session.h"
 #include "viewer/connection_file.h"
+#include "viewer/server_trust.h"
 
 namespace solidvnc::gui {
 
@@ -31,6 +32,30 @@ protected:
 private:
     CredentialRequest request_;
     Credentials credentials_;
+};
+
+/** Asks if the server is the correct computer. */
+class IdentityDialog : public CDialog {
+public:
+    /**
+     * Make the dialog.
+     * @param question  The reason for the dialog.
+     * @param identity  The identity of the server.
+     * @param computer  The address that the user gave.
+     * @param parent    The window below the dialog.
+     */
+    IdentityDialog(viewer::TrustQuestion question, ServerIdentity identity, std::string computer,
+                   CWnd* parent)
+        : CDialog(IDD_IDENTITY, parent), question_(question), identity_(std::move(identity)),
+          computer_(std::move(computer)) {}
+
+protected:
+    BOOL OnInitDialog() override;
+
+private:
+    viewer::TrustQuestion question_;
+    ServerIdentity identity_;
+    std::string computer_;
 };
 
 /** Shows the version and the license. */

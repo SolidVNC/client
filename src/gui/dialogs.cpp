@@ -16,6 +16,7 @@ CString securityText(const SecurityInfo& security) {
     CString text;
     if (security.encryptionBits > 0) {
         text.Format(_T("The connection has %d-bit encryption."), security.encryptionBits);
+        if (!security.identified) text += _T(" The server does not show who it is.");
     } else {
         text = _T("The connection is not encrypted. Other people on the network can see your keys ")
                _T("and the screen.");
@@ -41,6 +42,19 @@ void PasswordDialog::OnOK() {
     credentials_.password = controlText(*this, IDC_PASSWORD);
     SetDlgItemText(IDC_PASSWORD, _T(""));
     CDialog::OnOK();
+}
+
+BOOL IdentityDialog::OnInitDialog() {
+    CDialog::OnInitDialog();
+    const bool isNew = question_ == viewer::TrustQuestion::New;
+    auto* icon = static_cast<CStatic*>(GetDlgItem(IDC_IDENTITY_ICON));
+    icon->SetIcon(::LoadIcon(nullptr, isNew ? IDI_QUESTION : IDI_WARNING));
+    SetDlgItemText(IDC_IDENTITY_TEXT, toCString(viewer::trustText(question_)));
+    SetDlgItemText(IDC_IDENTITY_COMPUTER, toCString(computer_));
+    const bool missing = question_ == viewer::TrustQuestion::Missing;
+    SetDlgItemText(IDC_CATCHPHRASE, toCString(missing ? "None" : identity_.catchphrase));
+    SetDlgItemText(IDC_FINGERPRINT, toCString(missing ? "None" : identity_.fingerprint));
+    return TRUE;
 }
 
 BOOL AboutDialog::OnInitDialog() {
@@ -83,6 +97,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
     exchangeCheck(exchange, IDC_VIEW_ONLY, options_.viewOnly);
     exchangeCheck(exchange, IDC_SHARED, options_.shared);
     exchangeCheck(exchange, IDC_CLIPBOARD, options_.clipboard);
+    exchangeCheck(exchange, IDC_REQUIRE_256_BIT, options_.require256Bit);
     CString encoding = toCString(options_.encoding);
     DDX_CBStringExact(exchange, IDC_ENCODING, encoding);
     options_.encoding = fromCString(encoding);
