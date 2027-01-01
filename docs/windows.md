@@ -107,7 +107,12 @@ Windows do not have this function.
 | Windows 95, 98, ME, NT 4 and 2000 | No, only VNC |
 
 The remote screen gets the size that is the best for your screen when you
-connect. Sound, printers, disks and gateways are not available.
+connect. Printers, disks and gateways are not available.
+
+Your computer plays the sound of the Windows computer. To keep the sound on
+the Windows computer, clear **Play the sound of a Windows Remote Desktop
+server** in the options. On Linux, the program plays sound with ALSA, which
+PipeWire and PulseAudio also supply.
 
 ## Viewer window
 

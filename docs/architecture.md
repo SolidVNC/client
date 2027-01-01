@@ -32,6 +32,18 @@ Win32 layer of MFC both have functions with the same names, for example
 other part. `cmake/rdp.cmake` keeps them apart. The library in a package
 contains FreeRDP and OpenSSL, and shows only the names of SolidVNC.
 
+## Sound
+
+`SoundOutput` plays the sound of the server. Each system has a class for its
+sound device: `waveOut` on Windows, an audio queue on macOS, and ALSA on
+Linux. DOS has none. If there is no device, `ViewerConnection` tells the
+server to keep its sound.
+
+The network thread gives the samples to the device, and never waits for it.
+The sound starts after 80 ms of silence, thus a small delay of the network
+makes no gap. If the device has more than 400 ms, `SoundOutput` ignores new
+samples, thus the sound does not stay behind the picture.
+
 ## Threads
 
 `ViewerConnection` has two threads. One thread reads from the server. The

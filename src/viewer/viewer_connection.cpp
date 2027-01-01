@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "viewer/session_factory.h"
+#include "viewer/sound_output.h"
 
 namespace solidvnc::viewer {
 namespace {
@@ -239,6 +240,10 @@ public:
     void onClipboard(const std::string& text) override { post(event::ClipboardChanged{text}); }
     void onBell() override { post(event::Bell{}); }
 
+    void onSound(const SoundFormat& format, std::span<const std::int16_t> samples) override {
+        sound_->play(format, samples);
+    }
+
 private:
     /**
      * Send a question to the interface, and wait for the answer or the end.
@@ -275,6 +280,9 @@ private:
     /** Connect, and operate the session until it ends. */
     void run() {
         SessionResult result;
+        // If this computer cannot play the sound, the server must keep it.
+        if (options_.sound && server_.protocol == Protocol::Rdp) sound_ = makeSoundOutput();
+        options_.sound = sound_ != nullptr;
         try {
             const std::unique_ptr<Session> session =
                 makeSession(server_, options_, screen_, *this, stopping_);
@@ -284,6 +292,7 @@ private:
         } catch (const std::exception& error) {
             result = {EndReason::InternalError, error.what()};
         }
+        sound_.reset();
         {
             const std::scoped_lock lock(mutex_);
             connecting_ = false;
@@ -363,6 +372,7 @@ private:
     Size screen_;
     ServerTrust trust_;
     SharedPicture picture_;
+    std::unique_ptr<SoundOutput> sound_;  ///< Only the network thread uses it.
     std::thread thread_;
 
     std::mutex wakeMutex_;

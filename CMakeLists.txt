@@ -45,6 +45,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/server_link.cpp
   src/viewer/server_trust.cpp
   src/viewer/session_factory.cpp
+  src/viewer/sound_output.cpp
   src/viewer/thumbnail.cpp
   src/viewer/unicode.cpp
   src/viewer/vector_shape.cpp
@@ -57,6 +58,19 @@ if(SOLIDVNC_RDP)
   include(cmake/rdp.cmake)
   target_link_libraries(solidvnc_viewer PRIVATE solidvnc_client_rdp)
   target_compile_definitions(solidvnc_viewer PRIVATE SOLIDVNC_RDP)
+endif()
+# Each system has its own sound device.
+if(WIN32)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_windows.cpp)
+  target_link_libraries(solidvnc_viewer PUBLIC winmm)
+elseif(APPLE)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_mac.cpp)
+  target_link_libraries(solidvnc_viewer PUBLIC "-framework AudioToolbox")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_linux.cpp)
+  target_link_libraries(solidvnc_viewer PUBLIC ${CMAKE_DL_LIBS})
+else()
+  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_none.cpp)
 endif()
 solidvnc_options(solidvnc_viewer)
 

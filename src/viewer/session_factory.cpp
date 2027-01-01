@@ -42,6 +42,7 @@ std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOpti
     rdp::ClientOptions settings;
     settings.desktopSize = {screen.width & ~1, screen.height};  // RDP needs an even width.
     if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
+    settings.sound = options.sound;
     return std::make_unique<rdp::ClientSession>(server, listener, settings);
 #else
     static_cast<void>(server), static_cast<void>(options), static_cast<void>(screen), static_cast<void>(listener);
