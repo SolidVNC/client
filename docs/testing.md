@@ -41,10 +41,12 @@ sudo apt-get install freerdp3-shadow-x11
 tests/gui/run.sh build/src/gui/solidvnc screenshots rdp
 ```
 
-The part `chat` needs the SolidVNC server of the unit tests:
+The parts `chat`, `files` and `sound` need the SolidVNC server of the unit
+tests. The part `sound` also needs the package `libasound2t64`, but no sound
+device:
 
 ```sh
-CHAT_SERVER=build/tests/chat_server tests/gui/run.sh build/src/gui/solidvnc screenshots chat
+TEST_SERVER=build/tests/test_server tests/gui/run.sh build/src/gui/solidvnc screenshots chat files sound
 ```
 
 The part `no-manager` is also not in the default list. It uses full screen

@@ -8,22 +8,24 @@
 #include <vector>
 
 #include "solidvnc/base/tcp_listener.h"
+#include "solidvnc/files/file_exchange.h"
 #include "solidvnc/rfb/server_session.h"
 
 namespace solidvnc::test {
 
 /**
  * A SolidVNC server on this computer, with encryption and for one client.
- * It asks for no password, and it answers each chat message.
+ * It asks for no password, answers each chat message, and accepts all files.
  */
-class SolidVncServer final : public rfb::ServerListener {
+class SolidVncServer final : public FileExchangeEvents<rfb::ServerListener>, private FileExchangeListener {
 public:
     /**
      * Start the server.
      * @param size      The size of the screen.
      * @param features  The functions that the client can use.
+     * @param directory  The directory for the received files.
      */
-    SolidVncServer(Size size, Feature features);
+    SolidVncServer(Size size, Feature features, std::string directory = ".");
     ~SolidVncServer() override;
 
     /** Get the address for a viewer. */
@@ -43,10 +45,25 @@ public:
      */
     void permit(Feature features);
 
+    /**
+     * Send a file or a folder, when the client permits it.
+     * @param path  The UTF-8 path.
+     */
+    void sendFiles(const std::string& path);
+
+    /**
+     * Play sound at the client.
+     * @param format   The format.
+     * @param samples  The samples.
+     * @return False if the client does not get the sound.
+     */
+    bool sendSound(const SoundFormat& format, std::span<const std::int16_t> samples);
+
     /** Wait until the client disconnects. */
     void wait();
 
 private:
+    void onTransfersChanged() override {}
     rfb::Decision onSignIn(const rfb::SignInAttempt&) override { return rfb::Decision::accept(); }
     void onChat(const std::string& text, const std::string& sender) override;
 
@@ -64,6 +81,7 @@ private:
     std::condition_variable changed_;
     std::unique_ptr<rfb::ServerSession> session_;
     bool ended_ = false;
+    FileExchange files_;
     std::thread thread_;  ///< The last member, because the thread uses the others.
 };
 

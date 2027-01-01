@@ -8,6 +8,8 @@
 #include <thread>
 #include <utility>
 
+#include "solidvnc/base/files.h"
+#include "solidvnc/files/local_files.h"
 #include "viewer/session_factory.h"
 #include "viewer/sound_output.h"
 
@@ -62,7 +64,8 @@ bool onlyLastCounts(const Event& item) {
     return std::holds_alternative<event::NameChanged>(item) || std::holds_alternative<event::SizeChanged>(item) ||
            std::holds_alternative<event::CursorChanged>(item) ||
            std::holds_alternative<event::ClipboardChanged>(item) ||
-           std::holds_alternative<event::ChatChanged>(item) || std::holds_alternative<event::Bell>(item);
+           std::holds_alternative<event::ChatChanged>(item) || std::holds_alternative<event::FilesChanged>(item) ||
+           std::holds_alternative<event::TransfersChanged>(item) || std::holds_alternative<event::Bell>(item);
 }
 
 /** The maximum number of chat messages that wait for the interface. */
@@ -103,7 +106,8 @@ std::vector<Rect> SharedPicture::takeDamage() {
  * The network thread shares the ownership. Thus the interface does not have
  * to wait for a connection attempt that it does not want anymore.
  */
-class ViewerConnection::Worker final : public SessionListener,
+class ViewerConnection::Worker final : public FileExchangeEvents<SessionListener>,
+                                       public FileExchangeListener,
                                        public std::enable_shared_from_this<Worker> {
 public:
     /**
@@ -112,10 +116,12 @@ public:
      * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function.
      * @param screen  The size to ask for.
+     * @param downloads  The directory for the received files, or an empty text.
      */
-    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen)
-        : server_(parseServerAddress(target.address)), options_(target.options), screen_(screen),
-          trust_(std::move(trust)), wake_(std::move(wake)), viewOnly_(target.options.viewOnly) {
+    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, std::string downloads)
+        : server_(parseServerAddress(target.address)), source_(target.address), options_(target.options),
+          screen_(screen), downloads_(std::move(downloads)), trust_(std::move(trust)), wake_(std::move(wake)),
+          viewOnly_(target.options.viewOnly) {
         encodingList(options_.encoding);  // This call examines the name.
     }
 
@@ -196,6 +202,46 @@ public:
         changed_.notify_all();
     }
 
+    /**
+     * Send files and folders. The search in a large folder can take some
+     * time, thus it has its own thread.
+     * @param paths  The paths.
+     */
+    void sendFiles(std::vector<std::string> paths) {
+        useFiles([&](FileExchange&) {
+            std::thread([self = shared_from_this(), peer = peer_, paths = std::move(paths)] {
+                for (const std::string& path : paths) {
+                    for (FileToSend& file : filesToSend(path)) self->files_->send(peer, std::move(file));
+                }
+            }).detach();
+        });
+    }
+
+    /**
+     * Send files that are known already.
+     * @param list  The files.
+     */
+    void sendFiles(std::vector<FileToSend> list) {
+        useFiles([&](FileExchange& files) {
+            for (FileToSend& file : list) files.send(peer_, std::move(file));
+        });
+    }
+
+    /**
+     * Use the file transfers, if the connection had some.
+     * @param action  The function. Its parameter is the FileExchange.
+     */
+    template <class Action>
+    void useFiles(Action action) {
+        const std::scoped_lock lock(mutex_);
+        if (files_ != nullptr) action(*files_);
+    }
+
+    /** Accept all files of this connection. */
+    void acceptAllFiles() {
+        useFiles([this](FileExchange& files) { files.acceptAll(peer_); });
+    }
+
     /** Refer to ViewerConnection::takeEvents(). */
     std::vector<Event> takeEvents() {
         const std::scoped_lock lock(mutex_);
@@ -249,7 +295,9 @@ public:
     void onClipboard(const std::string& text) override { post(event::ClipboardChanged{text}); }
 
     void onFeaturesChanged() override {
+        FileExchangeEvents::onFeaturesChanged();
         // Only this thread changes session_, thus it can read it without the mutex.
+        post(event::FilesChanged{has(session_->features(), Feature::FilesToServer)});
         post(event::ChatChanged{has(session_->features(), Feature::Chat)});
     }
 
@@ -262,6 +310,8 @@ public:
     void onSound(const SoundFormat& format, std::span<const std::int16_t> samples) override {
         sound_->play(format, samples);
     }
+
+    void onTransfersChanged() override { post(event::TransfersChanged{}); }
 
 private:
     /**
@@ -300,7 +350,7 @@ private:
     void run() {
         SessionResult result;
         // If this computer cannot play the sound, the server must keep it.
-        if (options_.sound && server_.protocol == Protocol::Rdp) sound_ = makeSoundOutput();
+        if (options_.sound && server_.protocol != Protocol::Ica) sound_ = makeSoundOutput();
         options_.sound = sound_ != nullptr;
         try {
             const std::unique_ptr<Session> session =
@@ -330,9 +380,16 @@ private:
             if (stopping_) return {};
             session.setViewOnly(viewOnly_);
             session_ = &session;
+            if (PeerFiles* const files = session.files(); files != nullptr && options_.files) {
+                if (downloads_.empty()) downloads_ = downloadsDirectory();
+                files_ = std::make_unique<FileExchange>(std::make_unique<LocalFiles>(downloads_), *this);
+                joinFiles(*files_, *files, source_, false);
+                peer_ = filePeer();
+            }
         }
         std::thread sender([this, &session] { sendInputs(session); });
         SessionResult result = session.run();
+        leaveFiles();
         {
             const std::scoped_lock lock(mutex_);
             session_ = nullptr;
@@ -399,8 +456,10 @@ private:
     }
 
     ServerAddress server_;
+    std::string source_;  ///< The address as the user wrote it. A part of a file continues only for the same one.
     ViewerOptions options_;
     Size screen_;
+    std::string downloads_;
     ServerTrust trust_;
     SharedPicture picture_;
     std::unique_ptr<SoundOutput> sound_;  ///< Only the network thread uses it.
@@ -424,10 +483,13 @@ private:
     bool sending_ = false;
     bool connecting_ = true;
     bool viewOnly_;
+    PeerNumber peer_ = 0;                  ///< The number of the connection at files_.
+    std::unique_ptr<FileExchange> files_;  ///< The last member, because its threads use the others.
 };
 
-ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen)
-    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen)) {
+ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen,
+                                   std::string downloads)
+    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen, std::move(downloads))) {
     worker_->start();
 }
 
@@ -462,6 +524,30 @@ void ViewerConnection::sendClipboard(std::string text) {
 }
 
 void ViewerConnection::sendChat(std::string text) { worker_->send(ChatInput{std::move(text)}); }
+
+void ViewerConnection::sendFiles(std::vector<std::string> paths) { worker_->sendFiles(std::move(paths)); }
+
+void ViewerConnection::sendFiles(std::vector<FileToSend> files) { worker_->sendFiles(std::move(files)); }
+
+std::vector<FileTransfer> ViewerConnection::transfers() const {
+    std::vector<FileTransfer> result;
+    worker_->useFiles([&](const FileExchange& files) { result = files.transfers(); });
+    return result;
+}
+
+void ViewerConnection::acceptFile(TransferNumber transfer) {
+    worker_->useFiles([transfer](FileExchange& files) { files.accept(transfer); });
+}
+
+void ViewerConnection::acceptAllFiles() { worker_->acceptAllFiles(); }
+
+void ViewerConnection::stopFile(TransferNumber transfer) {
+    worker_->useFiles([transfer](FileExchange& files) { files.stop(transfer); });
+}
+
+void ViewerConnection::clearTransfers() {
+    worker_->useFiles([](FileExchange& files) { files.clear(); });
+}
 
 void ViewerConnection::requestSize(Size size) { worker_->send(SizeInput{size}); }
 

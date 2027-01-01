@@ -27,15 +27,16 @@ function(solidvnc_test name)
 endfunction()
 
 # A SolidVNC server for tests/gui/run.sh.
-add_executable(chat_server support/chat_server.cpp)
-target_link_libraries(chat_server PRIVATE solidvnc_client_test_support)
-solidvnc_options(chat_server)
+add_executable(test_server support/test_server.cpp)
+target_link_libraries(test_server PRIVATE solidvnc_client_test_support)
+solidvnc_options(test_server)
 
 solidvnc_test(viewer
   viewer/test_chat.cpp
   viewer/test_block_heap.cpp
   viewer/test_computer_list.cpp
   viewer/test_connection.cpp
+  viewer/test_files.cpp
   viewer/test_keyboard.cpp
   viewer/test_link.cpp
   viewer/test_picture.cpp

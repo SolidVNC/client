@@ -53,6 +53,8 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_COMMAND(ID_VIEWER_CTRL_ALT_DEL, OnCtrlAltDel)
     ON_COMMAND(ID_VIEWER_SEND_F8, OnSendF8)
     ON_COMMAND(ID_VIEWER_CHAT, OnChat)
+    ON_COMMAND(ID_VIEWER_FILES, OnFiles)
+    ON_WM_DROPFILES()
     ON_COMMAND(ID_VIEWER_INFO, OnInfo)
     ON_COMMAND(ID_VIEWER_CLOSE, OnClose)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_FULL_SCREEN, OnUpdateFullScreen)
@@ -61,11 +63,12 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_CTRL_ALT_DEL, OnUpdateSendKeys)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_SEND_F8, OnUpdateSendKeys)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_CHAT, OnUpdateChat)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_FILES, OnUpdateFiles)
 END_MESSAGE_MAP()
 
 ViewerFrame::ViewerFrame(viewer::SavedConnection target)
     : target_(std::move(target)),
-      chat_(this, [this](const std::string& text) { connection_->sendChat(text); }) {}
+      chat_(this, [this](const std::string& text) { connection_->sendChat(text); }), files_(this) {}
 
 SessionResult ViewerFrame::run() {
     name_ = target_.label();
@@ -89,6 +92,7 @@ SessionResult ViewerFrame::run() {
             if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
         }, largestPicture());
         view_.setConnection(connection_.get());
+        files_.setConnection(connection_.get());
         RunModalLoop();
     } catch (...) {
         DestroyWindow();
@@ -96,6 +100,7 @@ SessionResult ViewerFrame::run() {
     }
     updatePreview();
     view_.setConnection(nullptr);
+    files_.setConnection(nullptr);
     connection_.reset();
     DestroyWindow();
     // There is no result if the user closed the window.
@@ -111,10 +116,18 @@ BOOL ViewerFrame::PreCreateWindow(CREATESTRUCT& create) {
 
 int ViewerFrame::OnCreate(CREATESTRUCT* create) {
     if (CFrameWnd::OnCreate(create) == -1) return -1;
-    return view_.create(this) ? 0 : -1;
+    if (!view_.create(this)) return -1;
+    DragAcceptFiles(TRUE);
+    return 0;
 }
 
-void ViewerFrame::OnClose() { EndModalLoop(IDCANCEL); }
+void ViewerFrame::OnClose() {
+    const TCHAR* const question = _T("The files are not complete. Do you want to close the connection?\n\n")
+                                  _T("You can send the same files again later, and they continue.");
+    constexpr UINT kStyle = MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2;
+    if (files_.isBusy() && MessageBox(question, _T("SolidVNC"), kStyle) != IDYES) return;
+    EndModalLoop(IDCANCEL);
+}
 
 void ViewerFrame::OnSetFocus(CWnd*) { view_.SetFocus(); }
 
@@ -198,6 +211,10 @@ void ViewerFrame::handle(const viewer::event::ChatReceived& event) {
 void ViewerFrame::handle(const viewer::event::ChatSent& event) {
     chat_.add(name_, event.sent ? "You" : "You (not sent)", event.text);
 }
+
+void ViewerFrame::handle(const viewer::event::FilesChanged& event) { files_.setAvailable(event.canSend); }
+
+void ViewerFrame::handle(const viewer::event::TransfersChanged&) { files_.showChanges(name_); }
 
 void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
 
@@ -309,6 +326,10 @@ void ViewerFrame::OnSendF8() { connection_->sendKeys({viewer::keysym::kF8}); }
 
 void ViewerFrame::OnChat() { chat_.open(name_); }
 
+void ViewerFrame::OnFiles() { files_.open(name_); }
+
+void ViewerFrame::OnDropFiles(HDROP drop) { files_.sendDropped(name_, drop); }
+
 void ViewerFrame::OnInfo() {
     InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_}, this).DoModal();
 }
@@ -324,5 +345,7 @@ void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) { item->SetCheck(target_.option
 void ViewerFrame::OnUpdateSendKeys(CCmdUI* item) { item->Enable(!target_.options.viewOnly); }
 
 void ViewerFrame::OnUpdateChat(CCmdUI* item) { item->Enable(canChat_); }
+
+void ViewerFrame::OnUpdateFiles(CCmdUI* item) { item->Enable(files_.available() || files_.hasTransfers()); }
 
 }  // namespace solidvnc::gui

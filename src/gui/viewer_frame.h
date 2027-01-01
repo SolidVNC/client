@@ -9,6 +9,7 @@
 #include <string>
 
 #include "gui/chat_window.h"
+#include "gui/files_window.h"
 #include "gui/remote_view.h"
 #include "gui/resource.h"
 #include "viewer/connection_file.h"
@@ -47,12 +48,15 @@ protected:
     afx_msg void OnCtrlAltDel();
     afx_msg void OnSendF8();
     afx_msg void OnChat();
+    afx_msg void OnFiles();
+    afx_msg void OnDropFiles(HDROP drop);
     afx_msg void OnInfo();
     afx_msg void OnUpdateFullScreen(CCmdUI* item);
     afx_msg void OnUpdateScaling(CCmdUI* item);
     afx_msg void OnUpdateViewOnly(CCmdUI* item);
     afx_msg void OnUpdateSendKeys(CCmdUI* item);
     afx_msg void OnUpdateChat(CCmdUI* item);
+    afx_msg void OnUpdateFiles(CCmdUI* item);
     DECLARE_MESSAGE_MAP()
 
 private:
@@ -69,6 +73,8 @@ private:
     void handle(const viewer::event::ChatChanged& event);
     void handle(const viewer::event::ChatReceived& event);
     void handle(const viewer::event::ChatSent& event);
+    void handle(const viewer::event::FilesChanged& event);
+    void handle(const viewer::event::TransfersChanged&);
     void handle(const viewer::event::Bell&);
     void handle(const viewer::event::Ended& event);
 
@@ -104,6 +110,7 @@ private:
     std::atomic<bool> newsPosted_{false};  ///< Prevents more than one message in the queue.
     RemoteView view_;
     ChatWindow chat_;
+    FilesWindow files_;
     SecurityInfo security_;
     ServerIdentity identity_;
     std::string name_;

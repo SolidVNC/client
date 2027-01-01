@@ -22,13 +22,15 @@ public:
      * Start to connect.
      * @param address  The address of the server.
      * @param options  The settings.
+     * @param downloads  The directory for the received files.
      */
-    explicit TestViewer(const std::string& address, const viewer::ViewerOptions& options = {})
+    explicit TestViewer(const std::string& address, const viewer::ViewerOptions& options = {},
+                        std::string downloads = ".")
         : connection({address, options}, viewer::ServerTrust(kTrustFile), [this] {
               const std::scoped_lock lock(mutex_);
               woken_ = true;
               changed_.notify_all();
-          }) {}
+          }, viewer::ViewerConnection::kUsualScreen, std::move(downloads)) {}
     ~TestViewer() { std::remove(kTrustFile); }
 
     /** Wait for the next event of a type. The other events before it go away. */

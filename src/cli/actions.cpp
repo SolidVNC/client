@@ -7,6 +7,7 @@
 
 #include "cli/console_viewer.h"
 #include "cli/png.h"
+#include "solidvnc/base/disk_file.h"
 #include "solidvnc/base/files.h"
 #include "viewer/keyboard.h"
 #include "viewer/unicode.h"
@@ -122,6 +123,16 @@ private:
     std::string text_;
 };
 
+/** Sends a file or a folder. */
+class FileAction final : public Action {
+public:
+    explicit FileAction(std::string path) : path_(std::move(path)) {}
+    void run(ConsoleViewer& viewer) const override { viewer.sendFiles(path_); }
+
+private:
+    std::string path_;
+};
+
 /** Waits for a time. */
 class WaitAction final : public Action {
 public:
@@ -165,6 +176,8 @@ const std::vector<ActionInfo>& actionTable() {
          [](const std::string& v) { return std::make_unique<ClipboardAction>(v); }},
         {"send-chat", "TEXT", "Send a message to the person at a SolidVNC server",
          [](const std::string& v) { return std::make_unique<ChatAction>(v); }},
+        {"send-file", "PATH", "Send a file or a folder to a SolidVNC server",
+         [](const std::string& v) { return std::make_unique<FileAction>(v); }},
         {"wait", "MS", "Wait for this number of milliseconds",
          [](const std::string& v) {
              return std::make_unique<WaitAction>(milliseconds(readNumber(v, "wait")));
@@ -179,6 +192,13 @@ const std::vector<ActionInfo>& actionTable() {
 
 bool ConsoleCommandLine::readOption(std::string_view name, Value& value) {
     if (name == "accept-new") return acceptNew_ = true;
+    if (name == "save-files") {
+        saveFiles_ = value.required();
+        if (diskEntry(saveFiles_, true).type != DiskEntryType::Directory) {
+            throw OptionError("There is no directory " + saveFiles_);
+        }
+        return true;
+    }
     if (name == "timeout") {
         timeout_ = std::chrono::seconds(readNumber(value.required(), name));
         return true;

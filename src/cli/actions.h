@@ -39,6 +39,9 @@ public:
     /** Tell if the program accepts a new server without a question. */
     bool acceptNew() const noexcept { return acceptNew_; }
 
+    /** Get the directory for files from the other computer. Empty: refuse them. */
+    const std::string& saveFiles() const noexcept { return saveFiles_; }
+
     /** Get the help text for the options of this class. */
     static std::string actionHelp();
 
@@ -48,6 +51,7 @@ protected:
 private:
     std::vector<std::unique_ptr<Action>> actions_;
     bool acceptNew_ = false;
+    std::string saveFiles_;
     std::chrono::milliseconds timeout_ = std::chrono::seconds(30);
 };
 
