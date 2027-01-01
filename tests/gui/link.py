@@ -44,6 +44,15 @@ def stop_programs():
             os.kill(number, signal.SIGKILL)
 
 
+def link_program():
+    """Get the path of the application that macOS selects for vnc:// links."""
+    script = ('ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL('
+              '$.NSURL.URLWithString("vnc://office-pc")).path.js')
+    result = subprocess.run(["osascript", "-l", "JavaScript", "-e", script],
+                            capture_output=True, text=True, check=False)
+    return result.stdout.strip()
+
+
 def describe(desktop, options):
     """Write the state of macOS to the log, to find the cause of a failure.
 
@@ -125,6 +134,9 @@ def main(output, application=None):
     options = output.replace(".png", "-options.png")
     if application:
         select_program(desktop, application, options)
+        check("macOS selects SolidVNC for links",
+              eventually(lambda: link_program().endswith(os.path.basename(application)), 60))
+        print("The program for links is", link_program(), flush=True)
     open_link(server.port)
     try:
         check("the link starts the program", eventually(programs, 60))
