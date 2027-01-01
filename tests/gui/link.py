@@ -18,9 +18,9 @@ import sys
 import time
 from types import SimpleNamespace
 
-from PIL import Image
+from PIL import Image, ImageChops
 
-from smoke import MacDesktop, Server, WindowsDesktop, eventually
+from smoke import MacDesktop, Server, WindowsDesktop, eventually, shows_band
 
 WINDOWS = sys.platform == "win32"
 
@@ -83,6 +83,17 @@ def link_check_box():
     return next(number for number, line in enumerate(boxes, 1) if "IDC_OPEN_LINKS" in line)
 
 
+def changed_part(before, after):
+    """Get the part of the screen that changed, from 0 to 1.
+
+    Parameters:
+        before  The first picture.
+        after   The second picture, with the same size.
+    """
+    counts = ImageChops.difference(before, after).convert("L").histogram()
+    return sum(counts[8:]) / sum(counts)
+
+
 def select_program(desktop, application, output):
     """Select SolidVNC for links, with the keyboard, in the options window of macOS.
 
@@ -92,14 +103,20 @@ def select_program(desktop, application, output):
         output       The path for the screenshot.
     """
     subprocess.run(["open", application], check=True)
-    eventually(programs, 60)
-    time.sleep(5)
+    assert eventually(programs, 60), "The program does not start."
+    assert eventually(lambda: shows_band(desktop.screenshot()), 60), "The start window does not open."
+    time.sleep(2)
     desktop.prepare(SimpleNamespace(pid=programs()[0]), "SolidVNC")
     time.sleep(1)
+    before = desktop.screenshot()
     # Go to Connect, Save, the link to open a file, and the options.
     for letter in ["Tab"] * 4 + ["space"]:
         desktop.key(letter)
-    time.sleep(2)
+    # A slow Mac needs some seconds. Keys before the window opens go to the start window.
+    # A small change is only the text cursor or the keyboard focus.
+    opened = eventually(lambda: changed_part(before, desktop.screenshot()) > 0.03, 60)
+    print("The options window opened." if opened else "The options window did not open.", flush=True)
+    time.sleep(1)
     # Go to the names of the pages, select the second page, and go to the check box.
     for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * link_check_box() + ["space"]:
         desktop.key(letter)
