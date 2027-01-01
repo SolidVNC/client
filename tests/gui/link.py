@@ -119,12 +119,25 @@ def select_program(desktop, application, output):
     opened = eventually(lambda: changed_part(before, desktop.screenshot()) > 0.03, 60)
     print("The options window opened." if opened else "The options window did not open.", flush=True)
     time.sleep(1)
-    # Go to the names of the pages, select the second page, and go to the check box.
-    for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * link_check_box() + ["space"]:
+    # Go to the names of the pages, and select the second page. A slow Mac can
+    # lose or delay keys, thus continue only when the page is on the screen.
+    first_page = desktop.screenshot()
+    for attempt in range(1, 4):
+        for letter in ["Tab"] * 4 + ["Right"]:
+            desktop.key(letter)
+        if eventually(lambda: changed_part(first_page, desktop.screenshot()) > 0.015):
+            break
+        print(f"Attempt {attempt}: the second page is not on the screen.", flush=True)
+        desktop.prepare(SimpleNamespace(pid=programs()[0]), "SolidVNC")
+    time.sleep(1)
+    for letter in ["Tab"] * link_check_box() + ["space"]:
         desktop.key(letter)
     time.sleep(1)
     desktop.screenshot().save(output)
+    options_window = desktop.screenshot()
     desktop.key("Return")
+    # The program saves the options when the window closes.
+    eventually(lambda: changed_part(options_window, desktop.screenshot()) > 0.03)
     time.sleep(2)
     stop_programs()
 
