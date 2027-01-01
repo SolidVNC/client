@@ -74,6 +74,15 @@ def describe(desktop, options):
         print("picture:", base64.b64encode(data.getvalue()).decode(), flush=True)
 
 
+def link_check_box():
+    """Get the position of the check box for links on its page of the options window. The first one has the number 1."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../src/gui/solidvnc.rc")
+    with open(path, encoding="utf-8") as file:
+        page = file.read().split("IDD_CONNECTION_PAGE DIALOGEX")[1].split("\nEND")[0]
+    boxes = [line for line in page.splitlines() if "AUTOCHECKBOX" in line]
+    return next(number for number, line in enumerate(boxes, 1) if "IDC_OPEN_LINKS" in line)
+
+
 def select_program(desktop, application, output):
     """Select SolidVNC for links, with the keyboard, in the options window of macOS.
 
@@ -91,8 +100,8 @@ def select_program(desktop, application, output):
     for letter in ["Tab"] * 4 + ["space"]:
         desktop.key(letter)
     time.sleep(2)
-    # Go to the names of the pages, select the second page, and go to its seventh check box.
-    for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * 9 + ["space"]:
+    # Go to the names of the pages, select the second page, and go to the check box.
+    for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * link_check_box() + ["space"]:
         desktop.key(letter)
     time.sleep(1)
     desktop.screenshot().save(output)
