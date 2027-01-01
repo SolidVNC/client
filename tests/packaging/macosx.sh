@@ -10,9 +10,14 @@ work=$(mktemp -d)
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/image" "$1"
 cp -R "$work/image/"*.app "$work"
 # The Finder of Mac OS X 10.4 finds the picture with these records.
-for record in BKGD pict fwi0 icvo; do
-  LC_ALL=C tr -d '\0' <"$work/image/.DS_Store" | LC_ALL=C grep -q "${record}blob"
+for record in ICVObool BKGDblob pictblob fwi0blob icvoblob; do
+  LC_ALL=C tr -d '\0' <"$work/image/.DS_Store" | LC_ALL=C grep -q "$record"
 done
+# A PNG picture in the icon of the disk stops the Finder of Mac OS X 10.4.
+if LC_ALL=C grep -q PNG "$work/image/.VolumeIcon.icns"; then
+  echo "The icon of the disk has a PNG picture" >&2
+  exit 1
+fi
 hdiutil detach -quiet "$work/image"
 
 for application in "$work/"*.app; do

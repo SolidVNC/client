@@ -6,6 +6,7 @@
 #include <afxdlgs.h>
 
 #include <array>
+#include <cstdint>
 #include <optional>
 
 #include "gui/resource.h"
@@ -54,7 +55,20 @@ protected:
     BOOL PreTranslateMessage(MSG* message) override;
 
 private:
+    /**
+     * Use an event, and show the progress. Close the dialog when it has all numbers.
+     * @param value  The key, or the position of the mouse.
+     */
+    void add(std::uint32_t value);
+
+    /**
+     * Use the position of the mouse when it is not above the dialog. The
+     * system sends no messages for these movements.
+     */
+    void addOutsidePosition();
+
     IconView icon_;
+    CPoint outside_;
 };
 
 /** Asks if the server is the correct computer. */

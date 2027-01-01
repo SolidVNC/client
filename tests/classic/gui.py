@@ -32,6 +32,8 @@ import time
 from PIL import Image, ImageDraw
 
 MOUSE_DOWN, MOUSE_UP, KEY_DOWN, KEY_UP = 1, 2, 3, 4
+# The address of the system event mask. It has one bit for each type of event that the program gets.
+EVENT_MASK = 0x144
 # The codes of the keys on a Mac keyboard.
 KEYS = dict(zip("asdfhgzxcv", range(10))) | dict(zip("bqweryt123465=97-80]ou[ip", range(11, 36))) | {
     "\r": 36, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47,
@@ -252,6 +254,9 @@ class Desktop:
         if not self.events:
             self.do_steps()
         what, message = self.events.pop(0) if self.events else (0, 0)
+        if what == KEY_UP and not struct.unpack(">H", self.uc.mem_read(EVENT_MASK, 2))[0] & 1 << KEY_UP:
+            print("gui.py: the program does not ask the system for the releases of the keys", flush=True)
+            os._exit(1)
         if what in (MOUSE_DOWN, MOUSE_UP):
             self.button = what == MOUSE_DOWN
         x, y = self.mouse
