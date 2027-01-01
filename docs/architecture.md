@@ -202,12 +202,13 @@ To use the appearance in a new window that is not a dialog:
 2. In `OnCreate`, call `fonts_.create(messageFont())`.
 3. Set `band_`. Put your own controls after `bandLogoWidth()`.
 
-## Links
+## Links and files
 
 Windows and Linux put a link in the command line, after `--link`.
-`parseLink()` reads it. macOS sends an event, and `receiveLink()` waits for
-it at the start of the program. For each subsequent link, the program starts
-itself again.
+`parseLink()` reads it. The path of a file is an argument without an option.
+macOS sends an event for a link or a file. `receiveArguments()` waits for it at
+the start of the program, and makes the same arguments. For each subsequent
+link or file, the program starts itself again.
 
 ## Keyboard
 

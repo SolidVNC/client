@@ -203,9 +203,8 @@ tells you if the other computer records the session.
 - Other servers cannot tell them. Thus the program asks if you told them, and
   records only after your answer **Yes**.
 
-To play a recording, double-click the file on Windows or Linux. As an
-alternative on all systems, select the file with **Open a file** in the quick
-launcher.
+To play a recording, double-click the file. As an alternative, select the file
+with **Open a file** in the quick launcher.
 
 ![A recording in the viewer window](images/player.png)
 
