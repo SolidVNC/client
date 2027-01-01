@@ -1,0 +1,70 @@
+diff --git a/port/src/backend_x11.cpp b/port/src/backend_x11.cpp
+index b3e48ef..d9b77f5 100644
+--- a/port/src/backend_x11.cpp
++++ b/port/src/backend_x11.cpp
+@@ -234,6 +234,7 @@ struct Native {
+   bool viewable = false;  // the server has mapped it, by its MapNotify
+   bool managed = true;  // by the window manager, rather than override-redirect
+   int width = 0, height = 0;
++  unsigned long placed = 0;  // the serial number of our last request to move or size it
+   bool argb = false;  // a 32-bit visual with alpha
+   // Without a compositing manager, what the screen showed under a
+   // translucent window, in screen coordinates, for blending.
+@@ -307,7 +308,7 @@ struct X11Backend : Backend {
+   DWORD clipGeneration = 0;
+   bool notified = false;  // a SelectionNotify came through the event loop
+   XSelectionEvent notifyEvent = {};
+-  bool moving = false;  // a ConfigureNotify is moving one of ours
++  Native* configuring = NULL;  // the window that a ConfigureNotify is moving or sizing
+   DWORD lastPress = 0;
+ 
+   // A window that the window manager hides at the same moment cannot take
+@@ -789,12 +790,17 @@ struct X11Backend : Backend {
+   void Moved(Window* w) override {
+     std::lock_guard<std::recursive_mutex> g(lock);
+     Native* n = NativeOf(w);
+-    if (!n || !dpy || moving) return;
+-    n->width = std::max(1, (int)(w->rect.right - w->rect.left));
+-    n->height = std::max(1, (int)(w->rect.bottom - w->rect.top));
++    if (!n || !dpy) return;
++    int width = std::max(1, (int)(w->rect.right - w->rect.left));
++    int height = std::max(1, (int)(w->rect.bottom - w->rect.top));
++    // The server told us this size, so do not ask it for the same size.
++    if (n == configuring && width == n->width && height == n->height) return;
++    n->width = width;
++    n->height = height;
+     if (n->managed) SetSizeHints(n);
+     bool regrab = Blends(n) && n->mapped && !EqualRect(&n->underRect, &w->rect);
+     if (regrab) Grab(n, w->rect);
++    n->placed = NextRequest(dpy);
+     x.XMoveResizeWindow(dpy, n->xid, w->rect.left, w->rect.top, n->width, n->height);
+     if (regrab && w->surface) Put(n, RECT{0, 0, w->surface->width, w->surface->height});
+     x.XFlush(dpy);
+@@ -1470,6 +1476,10 @@ struct X11Backend : Backend {
+       }
+       case UnmapNotify: n->mapped = n->viewable = false; break;
+       case ConfigureNotify: {
++        // An event from before our last request has an old size. To obey it
++        // would undo the request, and the two sizes would then change again
++        // and again.
++        if ((long)(e.xconfigure.serial - n->placed) < 0) break;
+         int cw = e.xconfigure.width, ch = e.xconfigure.height;
+         // The window manager may have placed or sized the window itself.
+         int rx = e.xconfigure.x, ry = e.xconfigure.y;
+@@ -1484,12 +1494,14 @@ struct X11Backend : Backend {
+         if (cw != r.right - r.left || ch != r.bottom - r.top) {
+           n->width = cw;
+           n->height = ch;
++          configuring = n;
+           ResizeRequested(w, cw, ch);
++          configuring = NULL;
+         }
+         if (n->managed && (rx != w->rect.left || ry != w->rect.top)) {
+-          moving = true;
++          configuring = n;
+           SetWindowPos(w->hwnd, NULL, rx, ry, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+-          moving = false;
++          configuring = NULL;
+         }
+         break;
+       }

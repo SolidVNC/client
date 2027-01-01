@@ -11,9 +11,15 @@
 #   $2     The directory for the screenshots.
 #   $3...  Optional. The parts of the test: launcher link viewer sizes
 #          certificate manager.
+<<<<<<< HEAD
 #          The default is all of these. One more part, rdp, is only for a
 #          program with RDP. It needs the FreeRDP shadow server. The part chat
 #          needs the program CHAT_SERVER.
+=======
+#          The default is all of these. Two more parts are not for all
+#          programs: rdp needs a program with RDP and the FreeRDP shadow
+#          server, and no-manager needs the program for Linux.
+>>>>>>> origin/main
 #
 # Environment:
 #   CHAT_SERVER   The path of build/tests/chat_server, for the part chat.
@@ -27,6 +33,7 @@ shots=$(realpath "$2")
 [ -z "${CHAT_SERVER:-}" ] || export CHAT_SERVER=$(realpath "$CHAT_SERVER")
 shift 2
 size=1024x768
+local_size=$size
 run=("$program")
 manager=("$program-manager")
 wait_scale=1
@@ -64,6 +71,7 @@ if [ $# -ne 1 ]; then
 fi
 
 part=$1
+[ "$part" != no-manager ] || local_size=1920x1080
 work=$(mktemp -d)
 cd "$work" || exit 1
 failed=0
@@ -344,6 +352,23 @@ test_viewer() {
   check "view-only sends no clicks" not received xev.txt 'button 3'
 }
 
+# Tell if the viewer window has the size of the local screen.
+fills_screen() {
+  user search --onlyvisible --name 'F8 opens the menu' getwindowgeometry | grep -q "Geometry: $local_size"
+}
+
+# Use full screen without a window manager. The remote screen is smaller than
+# the local one, thus the window first gets the size of the remote screen and
+# immediately after that the full size. A late report about the first size
+# must not undo the second one.
+test_no-manager() {
+  connect
+  check "full screen needs no window manager" eventually fills_screen
+  shot no-manager
+  menu c
+  check "the menu closes the connection" eventually ended
+}
+
 test_sizes() {
   DISPLAY=$remote_display vncconfig -nowin >/dev/null 2>&1 &
   printf 'an old secret' | DISPLAY=$local_display xclip -selection clipboard
@@ -592,10 +617,10 @@ test_certificate() {
 }
 
 printf 'secret\nsecret\nn\n' | vncpasswd password >/dev/null 2>&1
-Xvfb "$local_display" -screen 0 1024x768x24 >/dev/null 2>&1 &
+Xvfb "$local_display" -screen 0 "${local_size}x24" >/dev/null 2>&1 &
 start_server -SecurityTypes VncAuth
 eventually env DISPLAY="$local_display" xdpyinfo >/dev/null
-DISPLAY=$local_display openbox >/dev/null 2>&1 &
+[ "$part" = no-manager ] || DISPLAY=$local_display openbox >/dev/null 2>&1 &
 DISPLAY=$remote_display hsetroot -add '#204080' -add '#d0a040' -gradient 45 >/dev/null
 settle
 

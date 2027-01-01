@@ -113,9 +113,13 @@ jobs:
             -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build --target solidvnc solidvnc-manager solidvnc-cli chat_server
       - name: Test the windows
+<<<<<<< HEAD
         run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat
         env:
           CHAT_SERVER: build/tests/chat_server
+=======
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp no-manager
+>>>>>>> origin/main
       # The programs must find their library for RDP after the installation.
       - name: Test the installed program
         run: |
@@ -336,7 +340,10 @@ jobs:
             -DCLANG_RETRO_TARGET=dos32 -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
       - name: Unit tests
-        run: .deps/solidvnc_core-src/tests/dos/run.sh build/tests/test_viewer.exe build/tests/test_console.exe
+        timeout-minutes: 10
+        run: |
+          sed -i 's/timeout "/timeout -k 5 "/' .deps/solidvnc_core-src/tests/dos/run.sh
+          TIMEOUT=130 .deps/solidvnc_core-src/tests/dos/run.sh build/tests/test_viewer.exe build/tests/test_console.exe
       - name: Test the windows
         run: tests/dos/gui.sh build/src/gui screenshots
       - uses: actions/upload-artifact@v7
