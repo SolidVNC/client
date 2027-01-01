@@ -9,6 +9,8 @@ Usage: python link.py SCREENSHOT.png [APPLICATION]
                  own program for these links. Thus the script first selects
                  SolidVNC in the options window.
 """
+import base64
+import io
 import os
 import signal
 import subprocess
@@ -40,6 +42,25 @@ def stop_programs():
             os.kill(number, signal.SIGKILL)
 
 
+def describe(desktop):
+    """Write the state of macOS to the log, to find the cause of a failure.
+
+    Parameters:
+        desktop  The local screen.
+    """
+    script = ('tell application "System Events" to get {name, name of windows} of '
+              "(every process whose background only is false)")
+    for command in (["osascript", "-e", script],
+                    ["defaults", "read", "com.apple.LaunchServices/com.apple.launchservices.secure", "LSHandlers"]):
+        result = subprocess.run(command, capture_output=True, text=True, check=False)
+        print(result.stdout + result.stderr, flush=True)
+    picture = desktop.screenshot().convert("L")
+    picture.thumbnail((800, 800))
+    data = io.BytesIO()
+    picture.quantize(8).save(data, "PNG", optimize=True)
+    print("picture:", base64.b64encode(data.getvalue()).decode(), flush=True)
+
+
 def select_program(desktop, application, output):
     """Select SolidVNC for links, with the keyboard, in the options window of macOS.
 
@@ -64,8 +85,10 @@ def select_program(desktop, application, output):
         desktop.key(letter)
     time.sleep(1)
     desktop.screenshot().save(output)
+    describe(desktop)
     desktop.key("Return")
     time.sleep(2)
+    describe(desktop)
     stop_programs()
 
 
