@@ -66,6 +66,23 @@ void SolidVncServer::sendFiles(const std::string& path) {
     for (const FileToSend& file : filesToSend(path)) files_.send(filePeer(), file);
 }
 
+void SolidVncServer::print(const std::string& path, PrintJob job) {
+    if (session() != nullptr) files_.send(filePeer(), {.path = path, .name = {}, .print = std::move(job)});
+}
+
+Printer SolidVncServer::waitForPrinter() {
+    std::unique_lock lock(mutex_);
+    changed_.wait_for(lock, std::chrono::seconds(20), [&] { return !printer_.name.empty(); });
+    return printer_;
+}
+
+void SolidVncServer::onPrinterChanged(const Printer& printer) {
+    FileExchangeEvents::onPrinterChanged(printer);
+    const std::scoped_lock lock(mutex_);
+    printer_ = printer;
+    changed_.notify_all();
+}
+
 bool SolidVncServer::sendSound(const SoundFormat& format, std::span<const std::int16_t> samples) {
     rfb::ServerSession* const target = session();
     return target != nullptr && target->sendSound(format, samples);

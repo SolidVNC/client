@@ -13,6 +13,7 @@
 #include "solidvnc/record/player.h"
 #include "solidvnc/record/recording_file.h"
 #include "solidvnc/sso/open_id.h"
+#include "viewer/print_queue.h"
 #include "viewer/session_factory.h"
 #include "viewer/session_recording.h"
 #include "viewer/sound_output.h"
@@ -43,7 +44,12 @@ struct RecordingInput {
     std::string path;
     bool peopleKnow;
 };
-using Input = std::variant<KeyInput, PointerInput, ClipboardInput, ChatInput, SizeInput, RecordingInput>;
+/** Tells the server about the printer. */
+struct PrinterInput {
+    Printer printer;
+};
+using Input =
+    std::variant<KeyInput, PointerInput, ClipboardInput, ChatInput, SizeInput, RecordingInput, PrinterInput>;
 
 /**
  * Send one input to the session.
@@ -61,6 +67,10 @@ bool sendInput(Session& session, const Input& input) {
         bool operator()(const ClipboardInput& clipboard) { return session.sendClipboard(clipboard.text); }
         bool operator()(const ChatInput& chat) { return session.sendChat(chat.text); }
         bool operator()(const SizeInput& change) { return session.requestDesktopSize(change.size); }
+        bool operator()(const PrinterInput& change) {
+            session.setPrinter(change.printer);
+            return true;
+        }
         bool operator()(const RecordingInput&) { return false; }  // The worker does this.
     };
     return std::visit(Sender{session}, input);
@@ -127,12 +137,12 @@ public:
      * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function.
      * @param screen  The size to ask for.
-     * @param downloads  The directory for the received files, or an empty text.
+     * @param parts   The parts of this computer.
      */
-    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, std::string downloads,
-           std::shared_ptr<SingleSignOn> signOn)
+    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, LocalParts parts)
         : server_(target.recording ? ServerAddress{} : parseServerAddress(target.address)), playing_(target.recording), source_(target.address), options_(target.options),
-          screen_(screen), downloads_(std::move(downloads)), trust_(std::move(trust)), signOn_(std::move(signOn)),
+          screen_(screen), downloads_(std::move(parts.downloads)), trust_(std::move(trust)), signOn_(std::move(parts.signOn)),
+          printer_(std::move(parts.printer)),
           wake_(std::move(wake)), viewOnly_(target.options.viewOnly) {
         encodingList(options_.encoding);  // This call examines the name.
     }
@@ -237,6 +247,7 @@ public:
      * @param paths  The paths.
      */
     void sendFiles(std::vector<std::string> paths) {
+        if (!options_.files) return;
         useFiles([&](FileExchange&) {
             std::thread([self = shared_from_this(), peer = peer_, paths = std::move(paths)] {
                 for (const std::string& path : paths) {
@@ -251,6 +262,7 @@ public:
      * @param list  The files.
      */
     void sendFiles(std::vector<FileToSend> list) {
+        if (!options_.files) return;
         useFiles([&](FileExchange& files) {
             for (FileToSend& file : list) files.send(peer_, std::move(file));
         });
@@ -414,6 +426,8 @@ public:
 
     void onTransfersChanged() override { post(event::TransfersChanged{}); }
 
+    void onPrintJob(const FileTransfer& job) override { prints_->add(job.path, *job.print); }
+
 private:
     /**
      * Send a question to the interface, and wait for the answer or the end.
@@ -543,9 +557,11 @@ private:
             if (stopping_) return {};
             session.setViewOnly(viewOnly_);
             session_ = &session;
-            if (PeerFiles* const files = session.files(); files != nullptr && options_.files) {
+            if (PeerFiles* const files = session.files(); files != nullptr && (options_.files || options_.printing)) {
                 if (downloads_.empty()) downloads_ = downloadsDirectory();
-                files_ = std::make_unique<FileExchange>(std::make_unique<LocalFiles>(downloads_), *this);
+                if (options_.printing) startPrinting(session);
+                files_ = std::make_unique<FileExchange>(
+                    std::make_unique<LocalFiles>(downloads_, prints_ ? prints_->directory() : std::string()), *this);
                 joinFiles(*files_, *files, source_, false);
                 peer_ = filePeer();
             }
@@ -561,6 +577,28 @@ private:
         sender.join();
         recording_.stop();
         return result;
+    }
+
+    /**
+     * Prepare the printer for a session. The caller has the lock.
+     * @param session  The session.
+     */
+    void startPrinting(Session& session) {
+        if (prints_ != nullptr) {
+            session.setPrinter(localPrinter_);  // This is the second sign-in.
+            return;
+        }
+        prints_ = std::make_unique<PrintQueue>(
+            printer_, PrintQueue::Events{[this](const Printer& printer) {
+                                             {
+                                                 const std::scoped_lock lock(mutex_);
+                                                 localPrinter_ = printer;
+                                             }
+                                             send(PrinterInput{printer});
+                                         },
+                                         [this](const std::string& title, const std::string& error) {
+                                             post(event::Printed{title, error});
+                                         }});
     }
 
     /**
@@ -674,6 +712,7 @@ private:
     std::atomic<bool> told_{false};  ///< The other computer shows that this computer records.
     std::unique_ptr<SoundOutput> sound_;  ///< Only the network thread uses it.
     const std::shared_ptr<SingleSignOn> signOn_;
+    const PrinterFactory printer_;
     // Only the network thread uses these.
     bool ticketUsed_ = false;     ///< The program sent a Kerberos ticket.
     bool ticketRefused_ = false;  ///< The server did not accept it.
@@ -704,13 +743,14 @@ private:
     double speed_ = 1;
     bool paused_ = false;
     PeerNumber peer_ = 0;                  ///< The number of the connection at files_.
+    Printer localPrinter_;                 ///< The printer that the server can use. It has no name if there is none.
+    std::unique_ptr<PrintQueue> prints_;   ///< Its thread uses the members above.
     std::unique_ptr<FileExchange> files_;  ///< The last member, because its threads use the others.
 };
 
 ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen,
-                                   std::string downloads, std::shared_ptr<SingleSignOn> signOn)
-    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen, std::move(downloads),
-                                       std::move(signOn))) {
+                                   LocalParts parts)
+    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen, std::move(parts))) {
     worker_->start();
 }
 

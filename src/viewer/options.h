@@ -26,6 +26,7 @@ struct ViewerOptions {
     bool sound = true;
     bool chat = true;
     bool files = true;
+    bool printing = true;
     bool singleSignOn = true;
     bool require256Bit = false;
     bool preview = true;

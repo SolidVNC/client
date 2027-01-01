@@ -32,6 +32,7 @@ std::unique_ptr<Session> makeVncSession(const Endpoint& server, const ViewerOpti
     settings.features = Feature::Recording;
     if (options.chat) settings.features = settings.features | Feature::Chat;
     if (options.files) settings.features = settings.features | Feature::FilesToServer | Feature::FilesToClient;
+    if (options.printing) settings.features = settings.features | Feature::Printing;
     if (options.sound) settings.features = settings.features | Feature::Sound;
     settings.encodings = encodingList(options.encoding);
     return std::make_unique<rfb::ClientSession>(TcpStream::connect(server, kConnectTime, &stop), listener,

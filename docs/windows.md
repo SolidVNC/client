@@ -165,6 +165,24 @@ with active transfers.
 To refuse all files, clear **Send and receive files with a SolidVNC server**
 in the options.
 
+## Printing
+
+A SolidVNC server can print on your usual printer, if its user permits it.
+Print the document in a program on the remote computer, and the paper comes out
+of the printer at your computer.
+
+- The server uses the usual printer that your computer has at the start of the
+  connection. To use a different one, change it in the settings of your system
+  and connect again.
+- On Linux and macOS, the program prints with CUPS, which most systems have.
+- If the printer does not accept a document, a message tells the cause.
+- The [files window](#files) also shows the print jobs.
+- If you close the window while a job goes to the printer, the program prints
+  the full job before it stops.
+
+To permit no printing, clear **Print the documents of a SolidVNC server here**
+in the options. DOS has no printing.
+
 ## Recordings
 
 You can save a session in a file, and play it later. A recording has the

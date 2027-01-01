@@ -41,6 +41,8 @@ add_library(solidvnc_viewer STATIC
   src/viewer/connection_file.cpp
   src/viewer/keyboard.cpp
   src/viewer/options.cpp
+  src/viewer/page_pdf.cpp
+  src/viewer/print_queue.cpp
   src/viewer/scaler.cpp
   src/viewer/server_address.cpp
   src/viewer/server_link.cpp
@@ -57,25 +59,26 @@ add_library(solidvnc_viewer STATIC
   src/viewer/view_layout.cpp
   src/viewer/viewer_connection.cpp)
 target_include_directories(solidvnc_viewer PUBLIC src)
-target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb solidvnc::files solidvnc::record solidvnc::sso PRIVATE solidvnc::ica)
+target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb solidvnc::files solidvnc::print solidvnc::record solidvnc::sso
+  PRIVATE solidvnc::ica solidvnc_zlib)
 target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
 if(SOLIDVNC_RDP)
   include(cmake/rdp.cmake)
   target_link_libraries(solidvnc_viewer PRIVATE solidvnc_client_rdp)
   target_compile_definitions(solidvnc_viewer PRIVATE SOLIDVNC_RDP)
 endif()
-# Each system has its own sound device.
+# Each system has its own sound device and its own printers.
 if(WIN32)
-  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_windows.cpp)
-  target_link_libraries(solidvnc_viewer PUBLIC winmm)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_windows.cpp src/viewer/sound_output_windows.cpp)
+  target_link_libraries(solidvnc_viewer PUBLIC gdi32 winmm winspool)
 elseif(APPLE)
-  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_mac.cpp)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_cups.cpp src/viewer/sound_output_mac.cpp)
   target_link_libraries(solidvnc_viewer PUBLIC "-framework AudioToolbox")
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
-  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_linux.cpp)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_cups.cpp src/viewer/sound_output_linux.cpp)
   target_link_libraries(solidvnc_viewer PUBLIC ${CMAKE_DL_LIBS})
 else()
-  target_sources(solidvnc_viewer PRIVATE src/viewer/sound_output_none.cpp)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_none.cpp src/viewer/sound_output_none.cpp)
 endif()
 solidvnc_options(solidvnc_viewer)
 

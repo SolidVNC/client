@@ -52,6 +52,26 @@ and `ChatLog` contains their text. The interface gets a maximum of 100 waiting
 messages, and `ChatLog` has a maximum of 30,000 bytes. Thus a server cannot
 fill the memory.
 
+## Printing
+
+| Part | Work |
+| --- | --- |
+| `PrinterOutput` | Operates the printers of a system. Windows uses GDI. Linux and macOS use CUPS, which the program loads while it runs |
+| `PrintQueue` | Has the thread for the printer, and the directory for the files |
+| `convertToPdf()` | Changes page images to PDF, because all CUPS systems can print it |
+
+`ViewerConnection` starts a `PrintQueue` when the connection permits printing.
+The queue finds the usual printer, and the connection tells the server about it.
+After that, the `FileExchange` of the core receives the jobs.
+
+A server deletes its copy after the client has the file. Thus the queue prints
+all of its jobs before the program stops.
+
+On Windows, a page goes to the printer in parts of up to 256 rows, because old
+drivers cannot use a full page. Parts that are fully white do not go to the
+printer. Windows gets no PDF files, because it has no function that prints them
+on all versions.
+
 ## Files
 
 The `FileExchange` of the core does the transfers. `ViewerConnection` starts

@@ -7,6 +7,7 @@
 //   chat             Send a chat message first.
 //   files DIR PATH   Save the files in DIR, and send the file or folder PATH first.
 //   sound            Play a tone of 1000 Hz for one second.
+//   print            Make a document with one page, and print it with the title "Test page".
 //   sign-in [ISSUER]  Accept the password "secret" or any token of an account
 //                    service, and then ask for the code 123456.
 //   recording        Change the color of the screen each 0.1 seconds.
@@ -18,6 +19,8 @@
 #include <thread>
 #include <vector>
 
+#include "page_sample.h"
+#include "solidvnc/base/files.h"
 #include "solidvnc_server.h"
 
 using namespace solidvnc;
@@ -66,6 +69,20 @@ void changeColors(test::SolidVncServer& server) {
 }
 
 /**
+ * Print one page at the client.
+ * @param server  The server.
+ */
+void printPage(test::SolidVncServer& server) {
+    const std::string path = "document-of-the-server";
+    removeFile(path);
+    test::writePageImages(path, 1);
+    const Printer printer = server.waitForPrinter();
+    std::printf("Printer: %s, %d x %d\n", printer.name.c_str(), printer.paperWidth, printer.paperHeight);
+    std::fflush(stdout);
+    server.print(path, {.title = "Test page"});
+}
+
+/**
  * Examine a client, and ask it for a code.
  * @param attempt  The data of the client.
  */
@@ -90,12 +107,12 @@ int main(int count, char** values) {
     const bool files = part == "files" && count == 4;
     const bool recording = part == "recording";
     const bool signIn = part == "sign-in";
-    if (!files && !recording && !signIn && part != "chat" && part != "sound") {
-        std::fputs("Usage: test_server chat | files DIR PATH | sound | recording | sign-in [ISSUER]\n", stderr);
+    if (!files && !recording && !signIn && part != "chat" && part != "sound" && part != "print") {
+        std::fputs("Usage: test_server chat | files DIR PATH | sound | print | recording | sign-in [ISSUER]\n", stderr);
         return 2;
     }
     const Feature features = Feature::Chat | Feature::FilesToServer | Feature::FilesToClient | Feature::Sound |
-                             Feature::Recording;
+                             Feature::Recording | Feature::Printing;
     test::SignInRules rules;
     if (signIn) rules = {.decide = askForCode, .password = true};
     if (signIn && count == 3) rules.tokens = {{TokenType::OpenIdConnect, values[2], "solidvnc", "openid"}};
@@ -104,6 +121,7 @@ int main(int count, char** values) {
     std::fflush(stdout);
     if (files) server.sendFiles(values[3]);
     else if (part == "sound") playSound(server);
+    else if (part == "print") printPage(server);
     else if (recording) changeColors(server);
     else if (signIn) server.wait();
     else eventually([&] { return server.sendChat("Welcome"); });

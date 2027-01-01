@@ -26,6 +26,9 @@ Files from the other computer come only when you accept them.
 
 <p align="center"><img src="docs/images/files.png" alt="The files window, with the files that went to and came from the other computer" width="500"></p>
 
+**You can print on your own printer.** Print on the remote computer, and the
+paper comes out at your side. This also needs a SolidVNC server.
+
 **You can record a session and play it later.** The viewer shows a clear
 sign while somebody records.
 

@@ -27,21 +27,22 @@ public:
      */
     explicit TestViewer(const std::string& address, const viewer::ViewerOptions& options = {},
                         std::string downloads = ".")
-        : TestViewer(viewer::SavedConnection{address, options}, std::move(downloads)) {}
+        : TestViewer(viewer::SavedConnection{address, options}, {.downloads = std::move(downloads), .printer = noPrinter}) {}
 
     /**
      * Start to connect.
-     * @param target     The server or the recording.
-     * @param downloads  The directory for the received files.
-     * @param signOn     Makes the tokens for a sign-in without a password.
+     * @param target  The server or the recording.
+     * @param parts   The parts of this computer. Without them, there is no printer.
      */
-    explicit TestViewer(const viewer::SavedConnection& target, std::string downloads = ".",
-                        std::shared_ptr<viewer::SingleSignOn> signOn = std::make_shared<viewer::SingleSignOn>())
+    explicit TestViewer(const viewer::SavedConnection& target, viewer::LocalParts parts = {.downloads = ".", .printer = noPrinter})
         : connection(target, viewer::ServerTrust(kTrustFile), [this] {
               const std::scoped_lock lock(mutex_);
               woken_ = true;
               changed_.notify_all();
-          }, viewer::ViewerConnection::kUsualScreen, std::move(downloads), std::move(signOn)) {}
+          }, viewer::ViewerConnection::kUsualScreen, std::move(parts)) {}
+
+    /** A computer without a printer. A test must not use the real one. */
+    static std::unique_ptr<viewer::PrinterOutput> noPrinter() { return nullptr; }
 
     /** Accept the certificate of a new server. */
     void accept() {

@@ -14,6 +14,7 @@ use **Report a vulnerability** on the
 | Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
 | A chat message | The window replaces control characters. It moves all lines after the first one to the right, thus a message cannot imitate a different person. The window does not take the keyboard, thus a password for the remote screen does not go into the chat. |
 | A file from the server | The program saves no file before the user accepts it. The core refuses a name that leaves the download directory, and never replaces a file. A connection file cannot select the directory. |
+| A print job from the server | The server can print without a question, but only while the option `printing` is on. The core refuses a job with a format for printer commands. CUPS reads PDF files with a different account than that of the user. The client examines that a PDF job is a PDF file. On Windows, it accepts only pictures of the pages. |
 | A question during the sign-in | The window tells that the text comes from the server, and warns about passwords of other services. It replaces control characters. |
 | The address of an account service | It must start with `https://`, and its name must have only usual characters. If not, the program does not offer the service. The window shows the name before the web browser opens. |
 | A recording | The core examines its data as it does for a server, and has a fuzz test for it. |
@@ -35,6 +36,8 @@ use **Report a vulnerability** on the
 - The clipboard goes to the server when the user copies text after the start
   of the connection. Text from before the connection goes only to a computer
   with an accepted certificate.
+- A SolidVNC server gets the name of the usual printer while `printing` is on.
+- The file of a print job is in the settings directory until the printer has it.
 - The client never saves a password, a ticket or a token.
 - The settings directory permits access only to its user on macOS and Linux.
   On Windows, the user profile has the same function. Windows 95 has no
