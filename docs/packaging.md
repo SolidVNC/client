@@ -59,8 +59,14 @@ The directory `programs` has `macos11-arm64`, `macos11-x86_64` and
 [RDP library](building.md#build-with-rdp) for the processor:
 
 ```sh
+python3 -m pip install dmgbuild
 packaging/macos/build.sh programs SolidVNC.dmg
 ```
+
+`packaging/macos/disk_image.py` has the positions of the icons. The picture
+`background.png` comes from the
+[brand repository](https://github.com/SolidVNC/brand/tree/main/installers/macos).
+Change it there, and then copy it.
 
 ## DOS
 

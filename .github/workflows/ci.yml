@@ -487,8 +487,12 @@ jobs:
         with:
           pattern: retro-macos*
           path: programs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
       - name: Make the disk image
         run: |
+          python -m pip install -q dmgbuild==2.0.0
           for file in programs/retro-*; do mv "$file" "programs/${file#programs/retro-}"; done
           cp programs/macos11-arm64/third-party.txt programs/
           packaging/macos/build.sh programs "packages/SolidVNC-$(packaging/version.sh).dmg"
@@ -497,9 +501,6 @@ jobs:
           name: package-macos
           path: packages
           retention-days: 7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
       - name: Test the disk image
         run: |
           python -m pip install -q pillow

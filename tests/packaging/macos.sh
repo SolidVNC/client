@@ -8,10 +8,21 @@
 # Usage: macos.sh IMAGE.dmg
 set -euo pipefail
 work=$(mktemp -d)
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/image" "$1"
-cp -R "$work/image/"*.app /Applications/
+image=/Volumes/SolidVNC
+hdiutil attach -quiet -readonly "$1"
+# Finder shows the window with the picture from these files.
+[ "$(readlink "$image/Applications")" = /Applications ]
+[ -s "$image/.DS_Store" ] && [ -s "$image/.background.tiff" ]
+open "$image"
+sleep 8
+screencapture -x screenshot-image.png
+sips -Z 1400 screenshot-image.png >/dev/null
+echo "::group::screenshot-image.png"
+base64 -i screenshot-image.png
+echo "::endgroup::"
+cp -R "$image/"*.app /Applications/
 # macOS can open a link with each copy that it knows, thus remove the image.
-hdiutil detach -quiet "$work/image"
+hdiutil detach -quiet -force "$image"
 
 for application in /Applications/SolidVNC*.app; do
   codesign --verify --deep --strict --verbose=2 "$application"

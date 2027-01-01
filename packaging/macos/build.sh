@@ -6,6 +6,8 @@
 #
 # Each application also contains the library for RDP.
 #
+# The Python package dmgbuild makes the window of the image, with its picture.
+#
 # Usage: build.sh PROGRAMS OUTPUT.dmg
 #   PROGRAMS    A directory with the directories macos11-arm64 and
 #               macos11-x86_64, and with the file third-party.txt.
@@ -89,9 +91,9 @@ make_application() {
 
 make_application "SolidVNC" io.github.solidvnc.manager solidvnc-manager solidvnc-cli
 make_application "SolidVNC Quick Launcher" io.github.solidvnc.launcher solidvnc
-ln -s /Applications "$image/Applications"
 
-hdiutil create -quiet -ov -fs HFS+ -format UDZO -volname SolidVNC -srcfolder "$image" "$output"
+python3 -m dmgbuild -s "$source/packaging/macos/disk_image.py" \
+  -D "image=$image" -D "source=$source/packaging/macos" SolidVNC "$output"
 if [ -n "${SIGN_IDENTITY:-}" ]; then sign "$output"; fi
 if [ -n "${NOTARY_PROFILE:-}" ]; then
   xcrun notarytool submit "$output" --keychain-profile "$NOTARY_PROFILE" --wait
