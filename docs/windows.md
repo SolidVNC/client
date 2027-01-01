@@ -109,6 +109,29 @@ Windows do not have this function.
 The remote screen gets the size that is the best for your screen when you
 connect. Sound, printers, disks and gateways are not available.
 
+## Citrix
+
+To connect to a Citrix server, type `ica://` before the address, for example
+`ica://office-pc`. All systems can do this, also DOS and Windows 95.
+
+| Server | Tested |
+| --- | --- |
+| WinFrame 1.6 | Yes |
+| MetaFrame XP | Yes |
+| Citrix Virtual Apps and Desktops 7 2212, on Linux | Yes |
+| Other versions | No, but they can operate |
+
+- Use the user name and the password of your account on that computer. For an
+  account in a domain, type `DOMAIN\user`.
+- To sign in on the remote screen, leave the user name empty. WinFrame always
+  has its own sign-in window.
+- **The connection has no safe encryption.** Use it only on a network that
+  you trust.
+- The server must accept direct connections. SolidVNC cannot use StoreFront,
+  Citrix Cloud or files of the type `.ica`.
+- The remote screen gets its size when you connect. WinFrame has a maximum of
+  1920 x 1024. The clipboard, sound, printers and disks are not available.
+
 ## Viewer window
 
 ![The viewer window with its menu](images/viewer.png)

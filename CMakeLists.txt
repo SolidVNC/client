@@ -51,7 +51,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/view_layout.cpp
   src/viewer/viewer_connection.cpp)
 target_include_directories(solidvnc_viewer PUBLIC src)
-target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb)
+target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb PRIVATE solidvnc::ica)
 target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
 if(SOLIDVNC_RDP)
   include(cmake/rdp.cmake)

@@ -13,6 +13,7 @@
 #include "fake_server.h"
 #include "local_server.h"
 #include "screens.h"
+#include "solidvnc/ica/framing.h"
 #include "solidvnc/rfb/encodings.h"
 #include "viewer/keyboard.h"
 #include "viewer/server_address.h"
@@ -322,4 +323,24 @@ TEST_CASE("The end of an RDP connection has the correct reason") {
     const EndReason reason = viewer.next<event::Ended>().result.reason;
     CHECK(reason != EndReason::InternalError);
     CHECK(reason != EndReason::Stopped);
+}
+
+TEST_CASE("A Citrix address uses ICA") {
+    LocalServer server;
+    TestViewer viewer("ica://" + server.address());
+    server.accept();
+    // The two computers send the same bytes at the start.
+    const std::vector<std::uint8_t> greeting(ica::kGreeting.begin(), ica::kGreeting.end());
+    server.send(ByteWriter().bytes(greeting));
+    CHECK(server.receive(greeting.size()) == greeting);
+    viewer.connection.stop();
+    CHECK(viewer.next<event::Ended>().result.reason == EndReason::Stopped);
+}
+
+TEST_CASE("A Citrix address is not permitted if the encryption must have 256 bits") {
+    const LocalServer server;
+    ViewerOptions options;
+    options.require256Bit = true;
+    TestViewer viewer("ica://" + server.address(), options);
+    CHECK(viewer.next<event::Ended>().result.reason == EndReason::EncryptionFailed);
 }

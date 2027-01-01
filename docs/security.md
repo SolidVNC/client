@@ -10,6 +10,7 @@ use **Report a vulnerability** on the
 | --- | --- |
 | The server and the network | The core examines each length and position. A screen has a maximum of 64 million pixels, and a clipboard text a maximum of 1 MB. The core has a fuzz test for this data. |
 | An RDP server | FreeRDP reads its data. The packages contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
+| A Citrix server | The core examines its data as it does for VNC, and has a fuzz test for it. |
 | Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
 | Connection files | A file can give only a computer and options. It cannot start a program, contain a password or switch off `require-256-bit`. |
 | Links | Any web page can have a link. The program asks the user before it connects, and the usual answer is No. It uses only the computer and the port. It refuses a link that adds arguments to the command line. |
@@ -43,6 +44,8 @@ use **Report a vulnerability** on the
 - Many VNC servers have no encryption. The password window tells the user.
   A person on the network can then read and change all data. Set
   `require-256-bit` to refuse these servers.
+- A Citrix connection has no safe encryption and shows no identity. A person
+  on the network can read the password. `require-256-bit` refuses it.
 - A VNC password has a maximum of 8 characters, and its method is weak. Use
   it only in an encrypted connection.
 - The program deletes its copy of a password after the sign-in. The system

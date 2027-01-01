@@ -21,6 +21,7 @@ TEST_CASE("A link has a computer and a port") {
         {"vnc://[2001:db8::1]:5902/", {Protocol::Vnc, {"2001:db8::1", 5902}}},
         {"vnc://sam:secret@office-pc:5901?VncPassword=x", {Protocol::Vnc, {"office-pc", 5901}}},
         {"vnc://good.example@bad.example", {Protocol::Vnc, {"bad.example", 5900}}},
+        {"ica://office-pc:1495", {Protocol::Ica, {"office-pc", 1495}}},
         {"rdp://192.0.2.7", {Protocol::Rdp, {"192.0.2.7", 3389}}},
         {"rdp://full%20address=s:office-pc:3390&audiomode=i:2", {Protocol::Rdp, {"office-pc", 3390}}},
         {"rdp://audiomode=i:2&Full%20Address=s:office-pc", {Protocol::Rdp, {"office-pc", 3389}}},
