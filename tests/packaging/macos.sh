@@ -43,7 +43,7 @@ for processor in arm64 x86_64; do
 done
 
 # Finder shows the window of the image, with its picture. This is the last
-# test, because macOS then also knows the applications on the image.
+# test, thus the window is not behind the windows of the other tests.
 image=/Volumes/SolidVNC
 hdiutil attach -quiet -readonly "$1"
 [ "$(readlink "$image/Applications")" = /Applications ]
