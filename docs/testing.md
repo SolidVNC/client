@@ -108,6 +108,9 @@ on a computer that you do not need, because they change the system. On
 Windows and macOS, `tests/gui/link.py` also opens a `vnc://` link. On macOS, it first selects
 SolidVNC for these links in the options window.
 
+The scripts for Linux and macOS also connect to an RDP server of FreeRDP. On
+Linux, they do this only on Debian and Ubuntu, if the system has that server.
+
 ```sh
 sh tests/packaging/linux.sh solidvnc_0.1.0_amd64.deb
 ```

@@ -126,9 +126,51 @@ jobs:
           path: screenshots
           retention-days: 7
 
+  # The RDP library for the macOS programs. Only a Mac can build FreeRDP for it.
+  rdp-macos:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        processor: [arm64, x86_64]
+    name: RDP library (macOS ${{ matrix.processor }})
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: rdp-macos-${{ matrix.processor }}
+      - name: Install Ninja
+        run: command -v ninja || brew install --quiet ninja
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
+      - uses: ./.github/actions/freerdp
+        with:
+          target: macos11-${{ matrix.processor }}
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DSOLIDVNC_GUI=OFF -DSOLIDVNC_TESTS=OFF \
+            -DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_SHARED=ON "-DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" \
+            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.processor }} -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --target solidvnc_client_rdp
+          strip -x build/libsolidvnc-rdp.dylib
+      - name: Examine the libraries that it needs
+        run: |
+          otool -L build/libsolidvnc-rdp.dylib | tee needs.txt
+          ! grep -E 'freerdp|winpr|libssl|libcrypto|/opt/|/usr/local/' needs.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rdp-macos11-${{ matrix.processor }}
+          path: build/libsolidvnc-rdp.dylib
+          if-no-files-found: error
+          retention-days: 7
+
   # Windows 95 to 11 and macOS, with the clang-retro compiler.
   retro:
-    needs: changes
+    needs: [changes, rdp-macos]
     if: needs.changes.outputs.gui == 'true'
     runs-on: ubuntu-24.04
     strategy:
@@ -136,10 +178,10 @@ jobs:
       matrix:
         include:
           - { target: win95, sysroot: win9x-msvcrt }
-          - { target: winxp, sysroot: win2k-xp, rdp: true }
-          - { target: win7-x64, sysroot: win-vista-x64, rdp: true }
-          - { target: macos11-arm64, sysroot: macos11 }
-          - { target: macos11-x86_64, sysroot: macos11 }
+          - { target: winxp, sysroot: win2k-xp, rdp: freerdp }
+          - { target: win7-x64, sysroot: win-vista-x64, rdp: freerdp }
+          - { target: macos11-arm64, sysroot: macos11, rdp: library }
+          - { target: macos11-x86_64, sysroot: macos11, rdp: library }
     name: clang-retro (${{ matrix.target }})
     steps:
       - uses: actions/checkout@v7
@@ -162,15 +204,23 @@ jobs:
         if: steps.toolchain.outputs.cache-hit != 'true'
         run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- ${{ matrix.sysroot }}
       - uses: ./.github/actions/freerdp
-        if: matrix.rdp
+        if: matrix.rdp == 'freerdp'
         with:
           target: ${{ matrix.target }}
+      - uses: actions/download-artifact@v8
+        if: matrix.rdp == 'library'
+        with:
+          name: rdp-${{ matrix.target }}
+          path: .rdp
       - name: Build
         run: |
+          case '${{ matrix.rdp }}' in
+            freerdp) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" ;;
+            library) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_LIBRARY=$PWD/.rdp/libsolidvnc-rdp.dylib" ;;
+          esac
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
             -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
-            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc \
-            ${{ matrix.rdp && '-DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp' || '' }}
+            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc ${rdp:-}
           cmake --build build
       # MFC has functions with Unicode names that the program does not use.
       - name: Examine the imports for Windows 95
@@ -185,7 +235,8 @@ jobs:
           mkdir programs
           cp build/third-party.txt programs/
           cp build/solidvnc-cli* build/src/gui/solidvnc{,-manager}{,.exe} \
-            build/tests/test_viewer* build/tests/test_console* programs/ 2>/dev/null || true
+            build/tests/test_viewer* build/tests/test_console* \
+            .rdp/*.dylib programs/ 2>/dev/null || true
           ls -l programs
       - uses: actions/upload-artifact@v7
         with:
@@ -323,14 +374,19 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends sudo git ca-certificates clang-16 llvm-16 \
-            make cmake python3 file rpm libx11-dev
+            make perl cmake python3 file rpm libx11-dev
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
           name: package-${{ matrix.name }}
+      # The system has no FreeRDP 3, thus the packages contain it.
+      - uses: ./.github/actions/freerdp
+        with:
+          target: linux
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DSOLIDVNC_RDP=ON "-DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" \
             -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
           cd build
@@ -469,7 +525,7 @@ jobs:
   # One result for the branch rules. A job that did not run is not a failure.
   result:
     if: always()
-    needs: [changes, unit, linux, retro, retro-test, dos, native, package-linux, package-linux-test,
+    needs: [changes, unit, linux, rdp-macos, retro, retro-test, dos, native, package-linux, package-linux-test,
       package-windows, package-windows-test, package-macos]
     runs-on: ubuntu-24.04
     steps:

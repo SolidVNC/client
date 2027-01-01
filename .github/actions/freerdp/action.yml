@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
-name: Get FreeRDP for Windows
+name: Get FreeRDP
 description: Build FreeRDP with the script of the core, or get it from the cache. The result is in .freerdp.
 inputs:
   target:
-    description: The clang-retro target.
+    description: The target, as third_party/freerdp/build.sh of the core needs it.
     required: true
 runs:
   using: composite
@@ -22,7 +22,7 @@ runs:
       id: cache
       with:
         path: .freerdp
-        key: freerdp-${{ inputs.target }}-${{ hashFiles('.core/third_party/freerdp/**') }}
+        key: freerdp-${{ inputs.target }}-${{ runner.arch }}-${{ hashFiles('.core/third_party/freerdp/**') }}
     - name: Build FreeRDP
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash

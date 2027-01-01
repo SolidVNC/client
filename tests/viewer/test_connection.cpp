@@ -291,3 +291,15 @@ TEST_CASE("An RDP address uses RDP, or tells that the program does not have it")
     CHECK(start[1] == 0);
     // The server gives no answer, thus the end must not wait for it.
 }
+
+TEST_CASE("The end of an RDP connection has the correct reason") {
+    if (!hasRdp()) return;
+    TestViewer viewer([] {
+        LocalServer server;  // It stops immediately, thus nobody listens.
+        return "rdp://" + server.address();
+    }());
+    // The RDP library reports the error, and the program must know its type.
+    const EndReason reason = viewer.next<event::Ended>().result.reason;
+    CHECK(reason != EndReason::InternalError);
+    CHECK(reason != EndReason::Stopped);
+}

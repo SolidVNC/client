@@ -20,7 +20,9 @@ cpack
 ```
 
 CI builds these packages on Debian 12. A program needs the C library of its
-build system or a later one, thus do not use a new system for a release.
+build system or a later one, thus do not use a new system for a release. The
+packages contain [FreeRDP](building.md#build-with-rdp), because Debian 12 and
+Ubuntu 22.04 do not have version 3.
 
 ## Windows
 
@@ -52,7 +54,8 @@ not start on Windows 95.
 ## macOS
 
 The directory `programs` has `macos11-arm64`, `macos11-x86_64` and
-`third-party.txt`:
+`third-party.txt`. The first two also have the
+[RDP library](building.md#build-with-rdp) for the processor:
 
 ```sh
 packaging/macos/build.sh programs SolidVNC.dmg

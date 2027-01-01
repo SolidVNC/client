@@ -4,6 +4,8 @@
 # Make the disk image for macOS, on macOS. The programs in it are for Apple
 # and Intel processors.
 #
+# Each application also contains the library for RDP.
+#
 # Usage: build.sh PROGRAMS OUTPUT.dmg
 #   PROGRAMS    A directory with the directories macos11-arm64 and
 #               macos11-x86_64, and with the file third-party.txt.
@@ -33,6 +35,14 @@ sign() {
   fi
 }
 
+# Join the files for the two processors.
+# $1  The name of the file.
+# $2  The directory for the result.
+join() {
+  lipo -create "$programs/macos11-arm64/$1" "$programs/macos11-x86_64/$1" -output "$2/$1"
+  chmod 755 "$2/$1"
+}
+
 # Make one application.
 # $1  The name that the user sees.
 # $2  The identifier.
@@ -41,11 +51,11 @@ sign() {
 make_application() {
   local name=$1 identifier=$2 program=$3 contents="$image/$1.app/Contents" file
   shift 2
-  mkdir -p "$contents/MacOS" "$contents/Resources"
+  mkdir -p "$contents/MacOS" "$contents/Frameworks" "$contents/Resources"
+  join libsolidvnc-rdp.dylib "$contents/Frameworks"
+  sign "$contents/Frameworks/libsolidvnc-rdp.dylib"
   for file in "$@"; do
-    lipo -create "$programs/macos11-arm64/$file" "$programs/macos11-x86_64/$file" \
-      -output "$contents/MacOS/$file"
-    chmod 755 "$contents/MacOS/$file"
+    join "$file" "$contents/MacOS"
     [ "$file" = "$program" ] || sign "$contents/MacOS/$file"
   done
   sed -e "s/@NAME@/$name/; s/@IDENTIFIER@/$identifier/; s/@PROGRAM@/$program/; s/@VERSION@/$version/" \

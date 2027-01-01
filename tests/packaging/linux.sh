@@ -47,6 +47,24 @@ for program in solidvnc solidvnc-manager; do
   echo "pass: $program operates"
 done
 
+# Only some systems have the RDP server of FreeRDP. It shows the screen of Xvfb.
+if command -v apt-get >/dev/null && apt-get install -y -qq --no-install-recommends freerdp3-shadow-x11; then
+  home=$(mktemp -d)
+  # The server compares the password with this NT hash of "test1234".
+  echo "sam:::3b1b47e42e0463276e3ded6cef349f93:::" >"$home/sam"
+  DISPLAY=:9 HOME=$home freerdp-shadow-cli3 /port:3390 /bind-address:127.0.0.1 /sec:nla "/sam-file:$home/sam" &
+  rdp=$!
+  trap 'kill $rdp $server' EXIT
+  sleep 3
+  # A wrong password must not open the connection.
+  if VNC_USERNAME=sam VNC_PASSWORD=wrong solidvnc-cli --accept-new --timeout 20 --wait 100 rdp://127.0.0.1::3390; then
+    echo "FAIL: the RDP server accepts an incorrect password"
+    exit 1
+  fi
+  VNC_USERNAME=sam VNC_PASSWORD=test1234 solidvnc-cli --accept-new --timeout 20 --wait 1000 rdp://127.0.0.1::3390
+  echo "pass: the RDP connection"
+fi
+
 $remove
 if command -v solidvnc; then echo "FAIL: the program is still there"; exit 1; fi
 echo "pass: the package goes away"
