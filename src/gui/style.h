@@ -119,6 +119,13 @@ protected:
     BOOL OnInitDialog() override;
 
     /**
+     * Make a window that does not stop the other windows.
+     * @param parent  The window below it.
+     * @return False if there is no such window.
+     */
+    bool createModeless(CWnd* parent);
+
+    /**
      * Show the band at the top.
      * @param height    The height, in dialog units.
      * @param subtitle  The text after the logo.

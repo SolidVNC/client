@@ -85,6 +85,15 @@ std::string foldCase(std::string_view text) {
     return out;
 }
 
+std::string printable(std::string_view text) {
+    std::wstring wide = utf8ToWide(text);
+    for (wchar_t& c : wide) {
+        const bool control = c < 0x20 || (c >= 0x7F && c < 0xA0);
+        if (control && c != L'\t' && c != L'\n') c = L'?';
+    }
+    return wideToUtf8(wide);
+}
+
 std::string wideToUtf8(std::wstring_view text) {
     std::string out;
     out.reserve(text.size());

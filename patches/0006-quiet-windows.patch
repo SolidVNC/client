@@ -1,0 +1,85 @@
+diff --git a/port/src/backend_cocoa.cpp b/port/src/backend_cocoa.cpp
+index 106ceb5..738aabb 100644
+--- a/port/src/backend_cocoa.cpp
++++ b/port/src/backend_cocoa.cpp
+@@ -236,7 +236,7 @@ struct CocoaBackend : Backend {
+       if (Translucent(w)) SetTranslucent(n);
+     }
+     if (show) SetAppIcon(n);
+-    cocoa::Show(n->win, !show ? cocoa::kHide : (n->popup || (w->style & WS_DISABLED)) ? cocoa::kShow : cocoa::kShowKey);
++    cocoa::Show(n->win, !show ? cocoa::kHide : (n->popup || w->quiet || (w->style & WS_DISABLED)) ? cocoa::kShow : cocoa::kShowKey);
+   }
+ 
+   void Destroy(Window* w) override {
+diff --git a/port/src/backend_x11.cpp b/port/src/backend_x11.cpp
+index b3e48ef..f6c523c 100644
+--- a/port/src/backend_x11.cpp
++++ b/port/src/backend_x11.cpp
+@@ -267,6 +267,7 @@ struct X11Backend : Backend {
+   bool haveShape = false;
+   int wakePipe[2] = {-1, -1};
+   Atom netIcon = 0;
++  Atom netUserTime = 0;
+   Atom wmDelete = 0, wmProtocols = 0, motifHints = 0, netName = 0, utf8 = 0, netType = 0, typeNormal = 0,
+        typeDialog = 0, typeMenu = 0, typeTooltip = 0, typeCombo = 0;
+   std::map<::Window, Native*> byXid;
+@@ -355,6 +356,7 @@ struct X11Backend : Backend {
+     wmProtocols = x.XInternAtom(dpy, "WM_PROTOCOLS", False);
+     motifHints = x.XInternAtom(dpy, "_MOTIF_WM_HINTS", False);
+     netName = x.XInternAtom(dpy, "_NET_WM_NAME", False);
++    netUserTime = x.XInternAtom(dpy, "_NET_WM_USER_TIME", False);
+     netIcon = x.XInternAtom(dpy, "_NET_WM_ICON", False);
+     utf8 = x.XInternAtom(dpy, "UTF8_STRING", False);
+     netType = x.XInternAtom(dpy, "_NET_WM_WINDOW_TYPE", False);
+@@ -760,11 +762,17 @@ struct X11Backend : Backend {
+       // The screen under the window, before the window covers it.
+       if (Blends(n) && !n->mapped) Grab(n, w->rect);
+       bool viewable = n->viewable;
++      // The time 0 asks the window manager not to give the focus.
++      long never = 0;
++      if (w->quiet)
++        x.XChangeProperty(dpy, n->xid, netUserTime, XA_CARDINAL, 32, PropModeReplace, (unsigned char*)&never, 1);
++      else
++        x.XDeleteProperty(dpy, n->xid, netUserTime);
+       x.XMapRaised(dpy, n->xid);
+       n->mapped = true;
+       // The window manager maps a new window later, and only a viewable
+       // window can take the focus: MapNotify gives it then.
+-      if (viewable) TakeFocus(n);
++      if (viewable && !w->quiet) TakeFocus(n);
+     } else {
+       x.XUnmapWindow(dpy, n->xid);
+       n->mapped = false;
+@@ -1464,7 +1472,7 @@ struct X11Backend : Backend {
+       case MapNotify: {
+         std::lock_guard<std::recursive_mutex> g(lock);
+         n->mapped = n->viewable = true;
+-        TakeFocus(n);
++        if (!w->quiet) TakeFocus(n);
+         x.XFlush(dpy);
+         break;
+       }
+diff --git a/port/src/user.h b/port/src/user.h
+index 2d9e853..131baf7 100644
+--- a/port/src/user.h
++++ b/port/src/user.h
+@@ -60,6 +60,7 @@ struct Window {
+   bool unicode = true;  // the procedure takes W messages
+   bool ansiCreate = false;  // made with CreateWindowExA: an edit control's buffer is ANSI
+   DWORD style = 0, exStyle = 0;
++  bool quiet = false;  // shown last with SWP_NOACTIVATE: it must not take the keyboard
+   Window* parent = NULL;  // NULL for a top-level window
+   Window* owner = NULL;
+   std::vector<Window*> children;  // top of the z-order first
+diff --git a/port/src/user_core.cpp b/port/src/user_core.cpp
+index b1b08b7..38fe0bc 100644
+--- a/port/src/user_core.cpp
++++ b/port/src/user_core.cpp
+@@ -1181,6 +1181,7 @@ static BOOL SetWindowPosCore(Window* w, HWND after, int x, int y, int cx, int cy
+                        w->client.bottom - w->client.top != oldClient.bottom - oldClient.top;
+ 
+   if (!w->parent) {
++    if (flags & SWP_SHOWWINDOW) w->quiet = (flags & SWP_NOACTIVATE) != 0;
+     if (flags & (SWP_SHOWWINDOW | SWP_HIDEWINDOW)) GetBackend()->Show(w, w->Visible());
+     if (sized || moved) GetBackend()->Moved(w);
+   }

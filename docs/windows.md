@@ -90,6 +90,23 @@ not the same as before.
 
 The program does not ask again until the certificate changes.
 
+## Chat
+
+![The chat window](images/chat.png)
+
+You can write to the person at the other computer. That computer must have a
+SolidVNC server that permits it, and the connection must be encrypted.
+
+1. Push **F8** and select **Chat**.
+2. Type your message, and push the **Return** key.
+
+The window opens without your action when a message comes. Your keys continue
+to go to the remote screen until you select the chat window. You can also
+chat in the view-only mode. The messages go away when the connection ends.
+
+To refuse the chat, clear **Chat with the person at a SolidVNC server** in
+the options.
+
 ## Windows Remote Desktop
 
 To connect to a Windows computer with its own remote desktop function (RDP),
@@ -152,6 +169,7 @@ All keys go to the remote computer, but F8 opens the menu:
 | View only | Send no keys and no mouse data |
 | Send Ctrl+Alt+Del | Send this key combination |
 | Send F8 | Send the F8 key |
+| Chat | Open the [chat](#chat). The entry is gray if the other computer does not permit it. |
 | Connection information | Show the next window |
 | Close connection | Stop |
 

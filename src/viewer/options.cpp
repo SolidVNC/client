@@ -89,6 +89,7 @@ const std::vector<OptionInfo>& optionTable() {
         {"full-screen", &ViewerOptions::fullScreen, "Start in full screen"},
         {"clipboard", &ViewerOptions::clipboard, "Share the clipboard text"},
         {"sound", &ViewerOptions::sound, "Play the sound of a Windows Remote Desktop server here"},
+        {"chat", &ViewerOptions::chat, "Permit messages to and from the person at a SolidVNC server"},
         {"require-256-bit", &ViewerOptions::require256Bit,
          "Refuse a server without a certificate and 256-bit encryption"},
         {"preview", &ViewerOptions::preview, "Keep a small picture of the screen of a saved computer"},

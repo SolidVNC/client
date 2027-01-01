@@ -35,6 +35,7 @@ endif()
 include(cmake/dependencies.cmake)
 
 add_library(solidvnc_viewer STATIC
+  src/viewer/chat_log.cpp
   src/viewer/command_line.cpp
   src/viewer/computer_list.cpp
   src/viewer/connection_file.cpp

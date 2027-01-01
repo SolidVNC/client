@@ -26,6 +26,15 @@ std::wstring utf8ToWide(std::string_view text);
 std::string foldCase(std::string_view text);
 
 /**
+ * Replace the control characters in a text from a different computer. They
+ * can operate a terminal, for example change its title.
+ * @param text  The UTF-8 text.
+ * @return The text with a question mark for each control character. Tabs and
+ *     line feeds stay.
+ */
+std::string printable(std::string_view text);
+
+/**
  * Join the two halves of a UTF-16 surrogate pair.
  * @param high  The first half, 0xD800 to 0xDBFF.
  * @param low   The second half, 0xDC00 to 0xDFFF.

@@ -110,10 +110,12 @@ jobs:
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
-            -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
-          cmake --build build
+            -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+          cmake --build build --target solidvnc solidvnc-manager solidvnc-cli chat_server
       - name: Test the windows
-        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp no-manager
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat no-manager
+        env:
+          CHAT_SERVER: build/tests/chat_server
       # The programs must find their library for RDP after the installation.
       - name: Test the installed program
         run: |
@@ -334,6 +336,7 @@ jobs:
             -DCLANG_RETRO_TARGET=dos32 -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
       - name: Unit tests
+        timeout-minutes: 10
         run: .deps/solidvnc_core-src/tests/dos/run.sh build/tests/test_viewer.exe build/tests/test_console.exe
       - name: Test the windows
         run: tests/dos/gui.sh build/src/gui screenshots

@@ -4,7 +4,7 @@
 set(core_support ${solidvnc_core_SOURCE_DIR}/tests/support)
 add_library(solidvnc_client_test_support STATIC
   ${core_support}/encoders.cpp ${core_support}/fake_server.cpp ${core_support}/screens.cpp
-  support/local_server.cpp)
+  support/local_server.cpp support/solidvnc_server.cpp)
 target_include_directories(solidvnc_client_test_support PUBLIC support ${core_support}
   PRIVATE ${solidvnc_core_SOURCE_DIR}/src/rfb)
 target_link_libraries(solidvnc_client_test_support PUBLIC solidvnc_viewer PRIVATE solidvnc_zlib solidvnc_zstd)
@@ -26,7 +26,13 @@ function(solidvnc_test name)
   add_test(NAME ${name} COMMAND test_${name})
 endfunction()
 
+# A SolidVNC server for tests/gui/run.sh.
+add_executable(chat_server support/chat_server.cpp)
+target_link_libraries(chat_server PRIVATE solidvnc_client_test_support)
+solidvnc_options(chat_server)
+
 solidvnc_test(viewer
+  viewer/test_chat.cpp
   viewer/test_block_heap.cpp
   viewer/test_computer_list.cpp
   viewer/test_connection.cpp

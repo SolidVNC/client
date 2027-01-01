@@ -152,6 +152,10 @@ StyledDialog::StyledDialog(UINT resource, CWnd* parent)
     InitModalIndirect(reinterpret_cast<const DLGTEMPLATE*>(template_.data()), parent);
 }
 
+bool StyledDialog::createModeless(CWnd* parent) {
+    return CreateIndirect(reinterpret_cast<const DLGTEMPLATE*>(template_.data()), parent) != FALSE;
+}
+
 BOOL StyledDialog::OnInitDialog() {
     CDialog::OnInitDialog();
     ModifyStyle(0, WS_CLIPCHILDREN);

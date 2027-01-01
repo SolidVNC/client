@@ -40,6 +40,13 @@ public:
      */
     void wait(std::optional<std::chrono::milliseconds> time);
 
+    /**
+     * Send a chat message. The function waits until the other computer permits chat.
+     * @param text  The UTF-8 text.
+     * @throws Error  The connection ended, or there is no chat.
+     */
+    void sendChat(const std::string& text);
+
     /** Send the last input and end the connection. */
     void close();
 
@@ -63,6 +70,9 @@ private:
     void handle(const event::SizeChanged& event);
     void handle(const event::CursorChanged&) {}
     void handle(const event::ClipboardChanged& event);
+    void handle(const event::ChatChanged& event);
+    void handle(const event::ChatReceived& event);
+    void handle(const event::ChatSent& event);
     void handle(const event::Bell&);
     void handle(const event::Ended& event);
 
@@ -73,6 +83,7 @@ private:
     std::chrono::milliseconds timeout_;
     bool acceptNew_;
     bool hasPicture_ = false;
+    bool chat_ = false;  ///< The other computer permits chat.
     std::optional<SessionResult> result_;
     ViewerConnection connection_;  ///< The last member, because its threads use the others.
 };

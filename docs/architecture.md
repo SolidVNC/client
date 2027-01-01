@@ -44,6 +44,14 @@ The sound starts after 80 ms of silence, thus a small delay of the network
 makes no gap. If the device has more than 400 ms, `SoundOutput` ignores new
 samples, thus the sound does not stay behind the picture.
 
+## Chat
+
+`ViewerConnection` asks the core for the chat if the option is on.
+`ChatChanged` tells if the server permits it. `ChatWindow` shows the messages,
+and `ChatLog` contains their text. The interface gets a maximum of 100 waiting
+messages, and `ChatLog` has a maximum of 30,000 bytes. Thus a server cannot
+fill the memory.
+
 ## Threads
 
 `ViewerConnection` has two threads. One thread reads from the server. The
