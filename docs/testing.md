@@ -127,6 +127,10 @@ address `10.0.2.2`. Do these steps:
 4. Make a saved computer. Stop the program, and start it again.
 5. Make sure that the saved computer is there.
 
+For Mac OS X 10.4, open the disk image in the Finder first. Make sure that the
+window shows the picture, and install the programs from it. The Finder of this
+system cannot read a PNG picture in an icon file, and then stops.
+
 ## Test the windows on Windows and macOS
 
 `tests/gui/smoke.py` has its own VNC server. It needs only Python and

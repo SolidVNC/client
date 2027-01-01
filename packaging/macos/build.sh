@@ -112,7 +112,7 @@ make_application "SolidVNC" io.github.solidvnc.manager solidvnc-manager solidvnc
 make_application "SolidVNC Quick Launcher" io.github.solidvnc.launcher solidvnc
 
 python3 -m dmgbuild -s "$source/packaging/macos/disk_image.py" \
-  -D "image=$image" -D "source=$source/packaging/macos" SolidVNC "$output"
+  -D "image=$image" -D "source=$source/packaging/macos" -D "icon=$icon" SolidVNC "$output"
 if [ "$system" = old ]; then python3 "$source/packaging/macosx/old_finder.py" "$output"; fi
 if [ -n "${SIGN_IDENTITY:-}" ]; then sign "$output"; fi
 if [ -n "${NOTARY_PROFILE:-}" ]; then
