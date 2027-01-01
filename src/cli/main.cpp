@@ -5,7 +5,7 @@
 #include "cli/actions.h"
 #include "cli/console.h"
 #include "cli/console_viewer.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
 #include "viewer/server_address.h"
 
 using namespace solidvnc;
@@ -63,6 +63,7 @@ int run(const std::vector<std::string>& arguments) {
         printHelp();
         return commandLine.helpWanted() ? 0 : 2;
     }
+    prepareRandomNumbers();
     ConsoleViewer viewer(commandLine.connection(), commandLine.timeout(),
                          commandLine.acceptNew());
     // The server accepts input only after its first picture.

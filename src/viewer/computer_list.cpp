@@ -5,7 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "viewer/files.h"
+#include "solidvnc/base/endpoint.h"
+#include "solidvnc/base/files.h"
 #include "viewer/server_address.h"
 #include "viewer/text_lines.h"
 #include "viewer/unicode.h"

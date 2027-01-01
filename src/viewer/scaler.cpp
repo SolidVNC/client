@@ -11,6 +11,25 @@ namespace {
 constexpr std::uint32_t kRedBlue = 0x00FF00FF;
 constexpr std::uint32_t kGreen = 0x0000FF00;
 
+/**
+ * Add a row of pixels to the sums of some colors. The function has one array
+ * for its result, because a 32-bit processor has few registers.
+ * @param in      The first pixel.
+ * @param colors  The mask of the colors to add.
+ * @param weight  The weight of the row.
+ * @param first   True for the first row. Then the function sets the sums.
+ * @param sums    The first sum.
+ * @param count   The number of pixels.
+ */
+void addRow(const Pixel* in, std::uint32_t colors, std::uint32_t weight, bool first,
+            std::uint32_t* sums, std::size_t count) {
+    if (first) {
+        for (std::size_t x = 0; x < count; ++x) sums[x] = (in[x] & colors) * weight;
+    } else {
+        for (std::size_t x = 0; x < count; ++x) sums[x] += (in[x] & colors) * weight;
+    }
+}
+
 }  // namespace
 
 void Scaler::Axis::build(int source, int target) {
@@ -62,39 +81,35 @@ void Scaler::draw(const Framebuffer& source, const Rect& area) {
     const auto left = static_cast<std::size_t>(leftSpan.first);
     const auto right = static_cast<std::size_t>(rightSpan.first + rightSpan.count);
 
+    const std::size_t width = right - left;
+
     for (int y = area.y; y < area.y + area.height; ++y) {
-        // Join the rows first. This loop is simple, thus the compiler can use
-        // vector instructions for it.
+        // Join the rows first. The loops are simple, thus the compiler can use
+        // vector instructions for them.
         const Span& rows = vertical_.spans[static_cast<std::size_t>(y)];
-        std::fill(redBlue_.begin() + static_cast<std::ptrdiff_t>(left),
-                  redBlue_.begin() + static_cast<std::ptrdiff_t>(right), 0U);
-        std::fill(green_.begin() + static_cast<std::ptrdiff_t>(left),
-                  green_.begin() + static_cast<std::ptrdiff_t>(right), 0U);
         for (int i = 0; i < rows.count; ++i) {
-            const Pixel* in = source.row(rows.first + i);
+            const Pixel* in = source.row(rows.first + i) + left;
             const std::uint32_t weight = vertical_.weights[rows.weight + static_cast<std::size_t>(i)];
-            for (std::size_t x = left; x < right; ++x) {
-                redBlue_[x] += (in[x] & kRedBlue) * weight;
-                green_[x] += ((in[x] & kGreen) >> 8) * weight;
-            }
+            addRow(in, kRedBlue, weight, i == 0, redBlue_.data(), width);
+            addRow(in, kGreen, weight, i == 0, green_.data(), width);
         }
-        for (std::size_t x = left; x < right; ++x) {
-            row_[x] = ((redBlue_[x] >> 8) & kRedBlue) | (green_[x] & kGreen);
+        for (std::size_t x = 0; x < width; ++x) {
+            row_[x] = ((redBlue_[x] >> 8) & kRedBlue) | ((green_[x] >> 8) & kGreen);
         }
 
         // Then join the columns.
         Pixel* out = result_.row(y);
         for (int x = area.x; x < area.x + area.width; ++x) {
             const Span& columns = horizontal_.spans[static_cast<std::size_t>(x)];
-            const Pixel* in = row_.data() + columns.first;
+            const Pixel* in = row_.data() + (static_cast<std::size_t>(columns.first) - left);
             const std::uint32_t* weight = horizontal_.weights.data() + columns.weight;
-            std::uint32_t redBlue = 0;
-            std::uint32_t green = 0;
+            std::uint32_t redBlueSum = 0;
+            std::uint32_t greenSum = 0;
             for (int i = 0; i < columns.count; ++i) {
-                redBlue += (in[i] & kRedBlue) * weight[i];
-                green += ((in[i] & kGreen) >> 8) * weight[i];
+                redBlueSum += (in[i] & kRedBlue) * weight[i];
+                greenSum += (in[i] & kGreen) * weight[i];
             }
-            out[x] = ((redBlue >> 8) & kRedBlue) | (green & kGreen);
+            out[x] = ((redBlueSum >> 8) & kRedBlue) | ((greenSum >> 8) & kGreen);
         }
     }
 }

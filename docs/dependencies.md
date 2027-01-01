@@ -19,6 +19,11 @@ The core has more dependencies. Refer to its
 [list](https://github.com/solidvnc/core/blob/main/docs/dependencies.md).
 Each [package](packaging.md) has the license notices in `third-party.txt`.
 
+The programs for DOS also contain lwIP, picolibc and DOS/32A from
+clang-retro. The list of the core gives their licenses. A release for DOS
+must show them, and this text: "This product uses DOS/32 Advanced DOS
+Extender technology."
+
 `cmake/clang-retro.cmake` is a copy from the
 [clang-retro CMake template](https://github.com/clang-retro/cmake-template).
 It is in the public domain (The Unlicense).
@@ -34,6 +39,7 @@ CMake applies the files in `patches` to MFC:
 | --- | --- |
 | `0001-window-focus-and-keys.patch` | Prevents a failure when X11 refuses the focus. Gives the keyboard back to a dialog when the window below it gets the focus. Releases an Alt key that X11 did not report. Tells a window on Linux and macOS when a different program becomes active. |
 | `0002-dialogs.patch` | Lets the Tab key leave a combo box. Gives the keyboard to the default button of a message box, and not to the first one. Makes the buttons of a message box larger on a high-resolution screen. |
+| `0003-dos.patch` | Makes MFC compile with the present DOS sysroot. Reads the keys up and down from the keyboard interrupt. Adds the mouse wheel. Makes windows, fonts and pictures faster on a slow computer. |
 | `0004-program-path.patch` | Lets a program on Linux find its resources when the shell finds the program in `PATH`. |
 
 Remove a patch when MFC contains the change.

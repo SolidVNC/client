@@ -9,7 +9,7 @@
 The program with windows also needs:
 
 - clang, on Linux, or [clang-retro](https://clang-retro.github.io/), for
-  Windows and macOS
+  Windows, macOS and DOS
 - `make`, `llvm-rc` and Python 3
 - The header files of X11, on Linux
 
@@ -29,7 +29,7 @@ build/src/gui/solidvnc
 
 The first build also compiles the MFC library.
 
-## Build for Windows and macOS
+## Build for Windows, macOS and DOS
 
 1. Install clang-retro with the sysroot of the system:
 
@@ -52,9 +52,13 @@ The first build also compiles the MFC library.
 | 64-bit Windows 7 to 11 | `win7-x64` | `win-vista-x64` |
 | macOS 11 and later, Apple processors | `macos11-arm64` | `macos11` |
 | macOS 11 and later, Intel processors | `macos11-x86_64` | `macos11` |
+| DOS, 32-bit | `dos32` | `dos` |
 
 The program for Windows 95 does not use Unicode functions. The program for
 all other systems uses them.
+
+On DOS, the programs are `solidvnc.exe`, `svncmgr.exe` and `svnccli.exe`.
+Refer to [DOS](dos.md).
 
 ## Build with RDP
 

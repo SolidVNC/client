@@ -19,6 +19,13 @@ class ViewerApp : public CWinApp {
 public:
     BOOL InitInstance() override;
 
+    /**
+     * Connect to a computer as the command line does, and show the result to
+     * the user. The function returns when the connection ends.
+     * @param computer  The name of a saved computer, or an address.
+     */
+    void connectTo(const std::string& computer);
+
 protected:
     /**
      * Get the name of the program file, for the help text.

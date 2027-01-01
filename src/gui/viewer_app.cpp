@@ -4,11 +4,15 @@
 #include <afxcmn.h>
 #include <shellapi.h>
 
+#include <thread>
+
 #include "gui/dialogs.h"
 #include "gui/system_links.h"
 #include "gui/text.h"
 #include "gui/viewer_frame.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
+#include "solidvnc/base/tcp_stream.h"
+#include "solidvnc/tls/random.h"
 #include "viewer/server_link.h"
 
 namespace solidvnc::gui {
@@ -50,8 +54,12 @@ BOOL ViewerApp::InitInstance() {
     CWinApp::InitInstance();
     INITCOMMONCONTROLSEX controls{sizeof controls, ICC_WIN95_CLASSES};
     InitCommonControlsEx(&controls);
+#ifdef __MSDOS__
+    // DOS needs some seconds to get a network address. Start before the user types.
+    std::thread(TcpStream::prepare).detach();
+#endif
 
-    store_ = std::make_unique<viewer::SettingsStore>(viewer::settingsDirectory());
+    store_ = std::make_unique<viewer::SettingsStore>(settingsDirectory());
     computers_ = std::make_unique<viewer::ComputerList>(viewer::savedComputersPath());
     reloadComputers(*computers_);
     const std::vector<std::string> arguments = programArguments();
@@ -106,7 +114,19 @@ bool ViewerApp::readCommandLine(viewer::CommandLine& commandLine,
     return true;
 }
 
+void ViewerApp::connectTo(const std::string& computer) {
+    viewer::CommandLine commandLine(store_->defaults(), computers_.get());
+    try {
+        commandLine.parse({computer});
+    } catch (const viewer::OptionError& error) {
+        AfxMessageBox(toCString(error.what()));
+        return;
+    }
+    connect(commandLine.connection());
+}
+
 bool ViewerApp::connect(const viewer::SavedConnection& target) {
+    if (!tls::randomReady() && RandomDialog(nullptr).DoModal() != IDOK) return false;
     try {
         ViewerFrame frame(target);
         const SessionResult result = frame.run();

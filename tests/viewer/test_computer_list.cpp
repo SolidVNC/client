@@ -4,10 +4,10 @@
 #include <string>
 #include <vector>
 
+#include "solidvnc/base/files.h"
 #include "temporary_file.h"
 #include "viewer/command_line.h"
 #include "viewer/computer_list.h"
-#include "viewer/files.h"
 #include "viewer/unicode.h"
 
 using namespace solidvnc;

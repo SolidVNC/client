@@ -54,7 +54,7 @@ jobs:
               elif grep -qE '^(src|tests)/cli/' <<<"$files"; then
                 tests='console'
               fi
-              if grep -qE '^((src|tests)/gui|packaging)/' <<<"$files"; then gui=true; fi
+              if grep -qE '^((src|tests)/(gui|dos)|packaging)/' <<<"$files"; then gui=true; fi
             fi
           fi
           { echo "tests=$tests"; echo "gui=$gui"; echo "all=$all"; } | tee -a "$GITHUB_OUTPUT"
@@ -85,7 +85,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF ${{ matrix.options }}
           targets=$(sed 's/[^|]*/test_&/g; s/|/ /g' <<<"$TESTS")
-          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers solidvnc-cli"
+          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers bench_heap solidvnc-cli"
           cmake --build build --target $targets
       - name: Test
         run: ctest --test-dir build --output-on-failure -R "^($TESTS)\$"
@@ -247,6 +247,59 @@ jobs:
         if: failure() && runner.os == 'Windows'
         shell: bash
         run: python tests/start_check.py programs/*.exe
+
+  # 32-bit DOS, with the clang-retro compiler and an emulator.
+  dos:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: retro-dos32
+          packages: >-
+            dosbox-x nasm tigervnc-standalone-server tigervnc-tools
+            tigervnc-common xvfb xdotool x11-utils hsetroot imagemagick openssl
+      # The key changes when clang-retro has a new nightly release.
+      - name: Find the clang-retro release
+        id: release
+        run: |
+          curl -fsSL --retry 3 -o sums \
+            https://github.com/clang-retro/toolchain/releases/download/nightly/SHA256SUMS
+          echo "key=$(sha256sum sums | cut -c1-16)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: toolchain
+        with:
+          path: ~/.local/opt/clang-retro
+          key: clang-retro-dos-${{ steps.release.outputs.key }}
+      - name: Install clang-retro
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- dos
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
+            -DCLANG_RETRO_TARGET=dos32 -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+          cmake --build build
+      - name: Unit tests
+        run: .deps/solidvnc_core-src/tests/dos/run.sh build/tests/test_viewer.exe build/tests/test_console.exe
+      - name: Test the windows
+        run: tests/dos/gui.sh build/src/gui screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-dos32
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: retro-dos32
+          path: |
+            build/svnccli.exe
+            build/src/gui/*.exe
+          retention-days: 7
 
   # The packages for Linux. Debian 12 has an old C library, thus the programs
   # also start on other systems that are not new.
@@ -416,7 +469,7 @@ jobs:
   # One result for the branch rules. A job that did not run is not a failure.
   result:
     if: always()
-    needs: [changes, unit, linux, retro, retro-test, native, package-linux, package-linux-test,
+    needs: [changes, unit, linux, retro, retro-test, dos, native, package-linux, package-linux-test,
       package-windows, package-windows-test, package-macos]
     runs-on: ubuntu-24.04
     steps:

@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | `src/viewer` | All behavior that needs no window | [SolidVNC core](https://github.com/solidvnc/core) |
 | `src/cli` | `solidvnc-cli`, the command-line viewer | `src/viewer` |
+| `src/dos` | The memory allocator for DOS | |
 | `src/gui` | `solidvnc`, the quick launcher, `solidvnc-manager`, the connection manager, and the viewer window | `src/viewer`, MFC |
 
 All programs share the options, the settings, the saved computers, the
@@ -126,6 +127,20 @@ The core sends X11 key symbols. `keyboard.cpp` changes the Windows key codes
 and characters to these symbols. It remembers the symbol for each key that is
 down, and sends the same symbol when the key goes up. When the window is not
 active, the viewer releases all keys.
+
+## DOS
+
+MFC draws the windows itself on DOS, with a VESA or VGA video mode. The
+differences from the other systems are:
+
+- DOS runs one program. The connection manager hides its window and opens the
+  viewer in the same program.
+- The network starts in the background when the program starts, because DHCP
+  can need some seconds.
+- `RandomDialog` collects random numbers one time. The core tells
+  [the reason](https://github.com/solidvnc/core/blob/main/docs/encryption.md#random-numbers-on-dos).
+- `BlockHeap` replaces the memory functions of the C library, which look at
+  each free block. Refer to [Benchmarks](benchmarks.md#memory-on-dos).
 
 ## Known limits
 

@@ -9,7 +9,8 @@
 #include "gui/process.h"
 #include "gui/text.h"
 #include "gui/viewer_app.h"
-#include "viewer/files.h"
+#include "solidvnc/base/endpoint.h"
+#include "solidvnc/base/files.h"
 #include "viewer/server_address.h"
 #include "viewer/text_lines.h"
 
@@ -141,10 +142,13 @@ BOOL ManagerDialog::OnInitDialog() {
     list_.InsertColumn(1, _T("Address"), LVCFMT_LEFT, scaled(180));
     list_.InsertColumn(2, _T("Group"), LVCFMT_LEFT, scaled(120));
 
-    SetWindowPos(nullptr, 0, 0, scaled(780), scaled(540), SWP_NOMOVE | SWP_NOZORDER);
+    CRect screen(0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &screen, 0);
+    SetWindowPos(nullptr, 0, 0, std::min(scaled(780), screen.Width()), std::min(scaled(540), screen.Height()),
+                 SWP_NOMOVE | SWP_NOZORDER);
     CenterWindow();
     layOut();
-    setDetails(viewer::readFile(viewer::joinPath(viewer::settingsDirectory(), kViewFile)) == kDetails);
+    setDetails(readFile(joinPath(settingsDirectory(), kViewFile)) == kDetails);
     fillGroups();
     fillComputers("");
     search_.SetFocus();
@@ -426,11 +430,28 @@ void ManagerDialog::OnConnect() {
     if (const viewer::SavedConnection* computer = selected()) connect(computer->name);
 }
 
+#ifdef __MSDOS__
+void ManagerDialog::connect(const std::string& computer) {
+    // DOS runs only one program, thus the viewer uses this one.
+    ShowWindow(SW_HIDE);
+    static_cast<ViewerApp*>(AfxGetApp())->connectTo(computer);
+    ShowWindow(SW_SHOW);
+    // The pointer keeps the shape of the remote computer until it moves.
+    SetCursor(AfxGetApp()->LoadStandardCursor(IDC_ARROW));
+    rememberOpened(computer);
+    PostMessage(kReturnedMessage);
+}
+#else
 void ManagerDialog::connect(const std::string& computer) {
     if (!startProgram({computer})) {
         AfxMessageBox(_T("The program cannot open the viewer window."));
         return;
     }
+    rememberOpened(computer);
+}
+#endif
+
+void ManagerDialog::rememberOpened(const std::string& computer) {
     const viewer::SavedConnection* saved = computers_.find(computer);
     if (saved != nullptr && std::find(opened_.begin(), opened_.end(), saved->address) == opened_.end()) {
         opened_.push_back(saved->address);
@@ -490,13 +511,13 @@ void ManagerDialog::setDetails(bool details) {
 
 void ManagerDialog::OnPictures() {
     setDetails(false);
-    viewer::removeFile(viewer::joinPath(viewer::settingsDirectory(), kViewFile));
+    removeFile(joinPath(settingsDirectory(), kViewFile));
 }
 
 void ManagerDialog::OnDetails() {
     setDetails(true);
     try {
-        viewer::writeFile(viewer::joinPath(viewer::settingsDirectory(), kViewFile), kDetails);
+        writeFile(joinPath(settingsDirectory(), kViewFile), kDetails);
     } catch (const std::exception& error) {
         AfxMessageBox(toCString(error.what()));
     }
