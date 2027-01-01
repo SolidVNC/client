@@ -9,6 +9,8 @@ ctest --test-dir build --output-on-failure
 
 `test_viewer` tests `src/viewer`. `test_console` tests `src/cli`.
 `tests/support/local_server.cpp` is a small VNC server for these tests.
+`solidvnc_server.cpp` in the same directory uses the server of the core, for
+the functions that only SolidVNC computers have.
 
 ## Test the windows with TigerVNC
 
@@ -37,6 +39,12 @@ because it needs a program with RDP and the server of FreeRDP:
 ```sh
 sudo apt-get install freerdp3-shadow-x11
 tests/gui/run.sh build/src/gui/solidvnc screenshots rdp
+```
+
+The part `chat` needs the SolidVNC server of the unit tests:
+
+```sh
+CHAT_SERVER=build/tests/chat_server tests/gui/run.sh build/src/gui/solidvnc screenshots chat
 ```
 
 The part `manager` starts `solidvnc-manager` from the same directory.

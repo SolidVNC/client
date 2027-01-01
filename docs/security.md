@@ -12,6 +12,7 @@ use **Report a vulnerability** on the
 | An RDP server | FreeRDP reads its data. The packages contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
 | A Citrix server | The core examines its data as it does for VNC, and has a fuzz test for it. |
 | Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
+| A chat message | The window replaces control characters. It moves all lines after the first one to the right, thus a message cannot imitate a different person. The window does not take the keyboard, thus a password for the remote screen does not go into the chat. |
 | Connection files | A file can give only a computer and options. It cannot start a program, contain a password or switch off `require-256-bit`. |
 | Links | Any web page can have a link. The program asks the user before it connects, and the usual answer is No. It uses only the computer and the port. It refuses a link that adds arguments to the command line. |
 | The directory of a connection file | On Windows XP and later, the programs do not load libraries from the current directory. |

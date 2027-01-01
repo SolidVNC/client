@@ -6,6 +6,7 @@
 
 #include "cli/console.h"
 #include "solidvnc/base/files.h"
+#include "viewer/unicode.h"
 
 namespace solidvnc::viewer {
 
@@ -44,6 +45,14 @@ void ConsoleViewer::waitForPicture() {
     }
     while (Clock::now() < end && process(std::min(end, Clock::now() + kQuiet))) {
     }
+}
+
+void ConsoleViewer::sendChat(const std::string& text) {
+    const auto end = Clock::now() + timeout_;
+    while (!chat_) {
+        if (!process(end)) throw UnsupportedError("The other computer does not permit chat.");
+    }
+    connection_.sendChat(text);
 }
 
 void ConsoleViewer::wait(std::optional<std::chrono::milliseconds> time) {
@@ -117,6 +126,17 @@ void ConsoleViewer::handle(const event::SizeChanged& event) {
 
 void ConsoleViewer::handle(const event::ClipboardChanged& event) {
     std::printf("Clipboard: %s\n", printable(event.text).c_str());
+}
+
+void ConsoleViewer::handle(const event::ChatChanged& event) { chat_ = event.available; }
+
+void ConsoleViewer::handle(const event::ChatReceived& event) {
+    const std::string sender = event.sender.empty() ? "" : " from " + printable(event.sender);
+    std::printf("Message%s: %s\n", sender.c_str(), printable(event.text).c_str());
+}
+
+void ConsoleViewer::handle(const event::ChatSent& event) {
+    if (!event.sent) std::fputs("The other computer did not get the message.\n", stderr);
 }
 
 void ConsoleViewer::handle(const event::Bell&) { std::puts("Bell"); }

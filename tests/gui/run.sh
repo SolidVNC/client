@@ -12,9 +12,11 @@
 #   $3...  Optional. The parts of the test: launcher link viewer sizes
 #          certificate manager.
 #          The default is all of these. One more part, rdp, is only for a
-#          program with RDP. It needs the FreeRDP shadow server.
+#          program with RDP. It needs the FreeRDP shadow server. The part chat
+#          needs the program CHAT_SERVER.
 #
 # Environment:
+#   CHAT_SERVER   The path of build/tests/chat_server, for the part chat.
 #   WINDOWED=yes  Use a small window and not full screen. Wine holds the mouse
 #                 in a window with full screen, and stops in an endless loop
 #                 when the program is for Windows 95.
@@ -22,6 +24,7 @@ set -u
 program=$(realpath "$1")
 mkdir -p "$2"
 shots=$(realpath "$2")
+[ -z "${CHAT_SERVER:-}" ] || export CHAT_SERVER=$(realpath "$CHAT_SERVER")
 shift 2
 size=1024x768
 run=("$program")
@@ -175,6 +178,12 @@ clipboard() { DISPLAY=$1 timeout 2 xclip -selection clipboard -o; }
 # Compare the text of a clipboard.
 clipboard_is() { [ "$(clipboard "$1")" = "$2" ]; }
 
+# Examine the text of the local clipboard. The line ends become spaces.
+#
+# Parameters:
+#   $1  The regular expression.
+clipboard_has() { clipboard "$local_display" | tr '\r\n' '  ' | grep -qE "$1"; }
+
 # Start the program.
 #
 # Parameters:
@@ -205,6 +214,9 @@ sign_in() {
 
 # Tell if the sign-in window has the keyboard.
 sign_in_has_focus() { [ "$(user getwindowfocus getwindowname)" = "Sign in" ]; }
+
+# Tell if the viewer has the keyboard, and not its chat window.
+viewer_has_focus() { [[ $(user getactivewindow getwindowname) == *"F8 opens the menu"* ]]; }
 
 # Select an entry in the menu of the viewer.
 #
@@ -495,6 +507,40 @@ test_rdp() {
   settle
   menu c
   check "the menu closes the RDP connection" eventually ended
+}
+
+test_chat() {
+  "$CHAT_SERVER" >address.txt &
+  eventually received address.txt ::
+  start "$(cat address.txt)"
+  eventually window '^Is this the correct computer'
+  settle
+  user key alt+o
+  eventually window '^test computer - SolidVNC \(F8'
+  check "a message opens the chat window" eventually window '^Chat - test computer$'
+  settle
+  check "the viewer keeps the keyboard" viewer_has_focus
+  menu h
+  settle
+  user type 'Hello'
+  user key Return
+  settle
+  shot chat
+  user key Tab Tab
+  user key ctrl+a ctrl+c
+  check "the message and the answer are in the window" eventually \
+    clipboard_has 'test computer: Welcome.*You: Hello.*test computer: Answer: Hello'
+  user key Escape
+  check "the chat window closes" eventually no_window '^Chat - '
+  check "the connection continues" window '^test computer - SolidVNC'
+  settle
+  menu h
+  check "the chat window opens again" eventually window '^Chat - test computer$'
+  settle
+  user key Escape
+  settle
+  menu c
+  check "the menu closes the connection" eventually ended
 }
 
 # Make a certificate, and start a server that uses it.

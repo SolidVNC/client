@@ -52,6 +52,7 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_COMMAND(ID_VIEWER_VIEW_ONLY, OnViewOnly)
     ON_COMMAND(ID_VIEWER_CTRL_ALT_DEL, OnCtrlAltDel)
     ON_COMMAND(ID_VIEWER_SEND_F8, OnSendF8)
+    ON_COMMAND(ID_VIEWER_CHAT, OnChat)
     ON_COMMAND(ID_VIEWER_INFO, OnInfo)
     ON_COMMAND(ID_VIEWER_CLOSE, OnClose)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_FULL_SCREEN, OnUpdateFullScreen)
@@ -59,9 +60,12 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_VIEW_ONLY, OnUpdateViewOnly)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_CTRL_ALT_DEL, OnUpdateSendKeys)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_SEND_F8, OnUpdateSendKeys)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_CHAT, OnUpdateChat)
 END_MESSAGE_MAP()
 
-ViewerFrame::ViewerFrame(viewer::SavedConnection target) : target_(std::move(target)) {}
+ViewerFrame::ViewerFrame(viewer::SavedConnection target)
+    : target_(std::move(target)),
+      chat_(this, [this](const std::string& text) { connection_->sendChat(text); }) {}
 
 SessionResult ViewerFrame::run() {
     name_ = target_.label();
@@ -182,6 +186,19 @@ void ViewerFrame::handle(const viewer::event::ClipboardChanged& event) {
     writeClipboard(*this, clipboard_);
 }
 
+void ViewerFrame::handle(const viewer::event::ChatChanged& event) {
+    canChat_ = event.available;
+    chat_.setAvailable(canChat_);
+}
+
+void ViewerFrame::handle(const viewer::event::ChatReceived& event) {
+    chat_.add(name_, event.sender.empty() ? name_ : event.sender, event.text);
+}
+
+void ViewerFrame::handle(const viewer::event::ChatSent& event) {
+    chat_.add(name_, event.sent ? "You" : "You (not sent)", event.text);
+}
+
 void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
 
 void ViewerFrame::handle(const viewer::event::Ended& event) {
@@ -290,6 +307,8 @@ void ViewerFrame::OnCtrlAltDel() {
 
 void ViewerFrame::OnSendF8() { connection_->sendKeys({viewer::keysym::kF8}); }
 
+void ViewerFrame::OnChat() { chat_.open(name_); }
+
 void ViewerFrame::OnInfo() {
     InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_}, this).DoModal();
 }
@@ -303,5 +322,7 @@ void ViewerFrame::OnUpdateScaling(CCmdUI* item) {
 void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) { item->SetCheck(target_.options.viewOnly ? 1 : 0); }
 
 void ViewerFrame::OnUpdateSendKeys(CCmdUI* item) { item->Enable(!target_.options.viewOnly); }
+
+void ViewerFrame::OnUpdateChat(CCmdUI* item) { item->Enable(canChat_); }
 
 }  // namespace solidvnc::gui

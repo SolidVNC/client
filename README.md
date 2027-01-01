@@ -17,6 +17,9 @@ remembers the last computers for you.
 **It opens links.** Select a `vnc://` link on a web page, and SolidVNC asks you
 and then connects.
 
+**You can write to the person at the other computer.** When that computer has
+a SolidVNC server, open the chat from the menu.
+
 **It works with the VNC servers that you have.** We test each change with a
 TigerVNC server.
 

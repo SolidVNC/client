@@ -65,6 +65,17 @@ struct NameChanged { std::string name; };
 struct SizeChanged { Size size; };
 struct CursorChanged { CursorImage cursor; };
 struct ClipboardChanged { std::string text; };
+/** The other computer permitted or stopped the chat. At the start, there is none. */
+struct ChatChanged { bool available; };
+struct ChatReceived {
+    std::string text;
+    std::string sender;  ///< It is empty for the person at the server.
+};
+/** The result of ViewerConnection::sendChat(). */
+struct ChatSent {
+    std::string text;
+    bool sent;
+};
 struct Bell {};
 /** The last event. */
 struct Ended { SessionResult result; };
@@ -73,7 +84,7 @@ struct Ended { SessionResult result; };
 using Event = std::variant<event::Connected, event::SecurityKnown, event::IdentityKnown,
                            event::TrustNeeded, event::CredentialsNeeded, event::NameChanged,
                            event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
-                           event::Bell, event::Ended>;
+                           event::ChatChanged, event::ChatReceived, event::ChatSent, event::Bell, event::Ended>;
 
 /**
  * A connection to a remote computer, for one viewer.
@@ -162,6 +173,12 @@ public:
      * @param text  The UTF-8 text.
      */
     void sendClipboard(std::string text);
+
+    /**
+     * Send a chat message. The ChatSent event gives the result.
+     * @param text  The UTF-8 text, with up to kMaxChat bytes.
+     */
+    void sendChat(std::string text);
 
     /**
      * Ask the server for a different screen size.

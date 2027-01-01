@@ -41,5 +41,6 @@ CMake applies the files in `patches` to MFC:
 | `0002-dialogs.patch` | Lets the Tab key leave a combo box. Gives the keyboard to the default button of a message box, and not to the first one. Makes the buttons of a message box larger on a high-resolution screen. |
 | `0003-dos.patch` | Makes MFC compile with the present DOS sysroot. Reads the keys up and down from the keyboard interrupt. Adds the mouse wheel. Makes windows, fonts and pictures faster on a slow computer. |
 | `0004-program-path.patch` | Lets a program on Linux find its resources when the shell finds the program in `PATH`. |
+| `0006-quiet-windows.patch` | Lets a window on Linux and macOS open without the keyboard, for example for a chat message. |
 
 Remove a patch when MFC contains the change.

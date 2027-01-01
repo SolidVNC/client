@@ -9,6 +9,7 @@
 #include "cli/console.h"
 #include "cli/png.h"
 #include "screens.h"
+#include "viewer/unicode.h"
 
 using namespace solidvnc;
 using namespace solidvnc::viewer;

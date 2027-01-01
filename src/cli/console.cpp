@@ -80,15 +80,6 @@ std::vector<std::string> consoleArguments(int count, char** values) {
     return result;
 }
 
-std::string printable(std::string_view text) {
-    std::wstring wide = utf8ToWide(text);
-    for (wchar_t& c : wide) {
-        const bool control = c < 0x20 || (c >= 0x7F && c < 0xA0);
-        if (control && c != L'\t' && c != L'\n') c = L'?';
-    }
-    return wideToUtf8(wide);
-}
-
 bool consoleIsInteractive() {
 #ifdef _WIN32
     return _isatty(_fileno(stdin)) != 0;

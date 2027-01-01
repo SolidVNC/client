@@ -26,27 +26,32 @@ struct PointerInput {
 struct ClipboardInput {
     std::string text;
 };
+struct ChatInput {
+    std::string text;
+};
 struct SizeInput {
     Size size;
 };
-using Input = std::variant<KeyInput, PointerInput, ClipboardInput, SizeInput>;
+using Input = std::variant<KeyInput, PointerInput, ClipboardInput, ChatInput, SizeInput>;
 
 /**
  * Send one input to the session.
  * @param session  The session.
  * @param input    The input.
+ * @return False if the session cannot send it now.
  */
-void sendInput(Session& session, const Input& input) {
+bool sendInput(Session& session, const Input& input) {
     struct Sender {
         Session& session;
-        void operator()(const KeyInput& key) { session.sendKey(key.keysym, key.down); }
-        void operator()(const PointerInput& pointer) {
-            session.sendPointer(pointer.position, pointer.buttons);
+        bool operator()(const KeyInput& key) { return session.sendKey(key.keysym, key.down); }
+        bool operator()(const PointerInput& pointer) {
+            return session.sendPointer(pointer.position, pointer.buttons);
         }
-        void operator()(const ClipboardInput& clipboard) { session.sendClipboard(clipboard.text); }
-        void operator()(const SizeInput& change) { session.requestDesktopSize(change.size); }
+        bool operator()(const ClipboardInput& clipboard) { return session.sendClipboard(clipboard.text); }
+        bool operator()(const ChatInput& chat) { return session.sendChat(chat.text); }
+        bool operator()(const SizeInput& change) { return session.requestDesktopSize(change.size); }
     };
-    std::visit(Sender{session}, input);
+    return std::visit(Sender{session}, input);
 }
 
 /**
@@ -56,8 +61,12 @@ void sendInput(Session& session, const Input& input) {
 bool onlyLastCounts(const Event& item) {
     return std::holds_alternative<event::NameChanged>(item) || std::holds_alternative<event::SizeChanged>(item) ||
            std::holds_alternative<event::CursorChanged>(item) ||
-           std::holds_alternative<event::ClipboardChanged>(item) || std::holds_alternative<event::Bell>(item);
+           std::holds_alternative<event::ClipboardChanged>(item) ||
+           std::holds_alternative<event::ChatChanged>(item) || std::holds_alternative<event::Bell>(item);
 }
+
+/** The maximum number of chat messages that wait for the interface. */
+constexpr int kMaxChatEvents = 100;
 
 /** The number of damaged areas from which the picture draws its full size. */
 constexpr std::size_t kMaxDamage = 512;
@@ -238,6 +247,16 @@ public:
 
     void onCursor(const CursorImage& cursor) override { post(event::CursorChanged{cursor}); }
     void onClipboard(const std::string& text) override { post(event::ClipboardChanged{text}); }
+
+    void onFeaturesChanged() override {
+        // Only this thread changes session_, thus it can read it without the mutex.
+        post(event::ChatChanged{has(session_->features(), Feature::Chat)});
+    }
+
+    void onChat(const std::string& text, const std::string& sender) override {
+        post(event::ChatReceived{text, sender});
+    }
+
     void onBell() override { post(event::Bell{}); }
 
     void onSound(const SoundFormat& format, std::span<const std::int16_t> samples) override {
@@ -337,7 +356,8 @@ private:
             inputs_.pop_front();
             sending_ = true;
             lock.unlock();
-            sendInput(session, input);
+            const bool sent = sendInput(session, input);
+            if (const auto* chat = std::get_if<ChatInput>(&input)) post(event::ChatSent{chat->text, sent});
             lock.lock();
             sending_ = false;
             changed_.notify_all();
@@ -357,8 +377,19 @@ private:
                 std::erase_if(events_, [&](const Event& old) { return old.index() == item.index(); });
             }
             events_.push_back(std::move(item));
+            limitChat();
         }
         wake();
+    }
+
+    /**
+     * Remove the oldest chat message if there are too many. A server can send
+     * them faster than the interface shows them. The caller has the lock.
+     */
+    void limitChat() {
+        const auto isChat = [](const Event& item) { return std::holds_alternative<event::ChatReceived>(item); };
+        if (!isChat(events_.back()) || std::count_if(events_.begin(), events_.end(), isChat) <= kMaxChatEvents) return;
+        events_.erase(std::find_if(events_.begin(), events_.end(), isChat));
     }
 
     /** Call the wake function. */
@@ -429,6 +460,8 @@ void ViewerConnection::sendPointer(Point position, std::uint8_t buttons) {
 void ViewerConnection::sendClipboard(std::string text) {
     worker_->send(ClipboardInput{std::move(text)});
 }
+
+void ViewerConnection::sendChat(std::string text) { worker_->send(ChatInput{std::move(text)}); }
 
 void ViewerConnection::requestSize(Size size) { worker_->send(SizeInput{size}); }
 

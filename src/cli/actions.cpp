@@ -112,6 +112,16 @@ private:
     std::string text_;
 };
 
+/** Sends a chat message. */
+class ChatAction final : public Action {
+public:
+    explicit ChatAction(std::string text) : text_(std::move(text)) {}
+    void run(ConsoleViewer& viewer) const override { viewer.sendChat(text_); }
+
+private:
+    std::string text_;
+};
+
 /** Waits for a time. */
 class WaitAction final : public Action {
 public:
@@ -153,6 +163,8 @@ const std::vector<ActionInfo>& actionTable() {
          [](const std::string& v) { return std::make_unique<PointerAction>(v, kRightButton); }},
         {"send-clipboard", "TEXT", "Send clipboard text",
          [](const std::string& v) { return std::make_unique<ClipboardAction>(v); }},
+        {"send-chat", "TEXT", "Send a message to the person at a SolidVNC server",
+         [](const std::string& v) { return std::make_unique<ChatAction>(v); }},
         {"wait", "MS", "Wait for this number of milliseconds",
          [](const std::string& v) {
              return std::make_unique<WaitAction>(milliseconds(readNumber(v, "wait")));
