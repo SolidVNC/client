@@ -32,6 +32,20 @@ Win32 layer of MFC both have functions with the same names, for example
 other part. `cmake/rdp.cmake` keeps them apart. The library in a package
 contains FreeRDP and OpenSSL, and shows only the names of SolidVNC.
 
+## Codes
+
+`parseServerAddress()` also knows the codes of a gateway. The result has
+`Protocol::Code`, and the code is the host. Thus the saved computers, the
+pictures and the list of certificates use a code as they use an address.
+
+`ViewerConnection` gives the code to the `GatewayClient` of the core. The result
+is a stream, and the VNC session uses it in place of TCP. The gateway does not
+wait while a user reads its catchphrase. Thus the client closes the connection
+to a new gateway, asks the user, and connects again.
+
+`waitFor()` does a function that needs much time, and `stop()` can end it. The
+gateway and the sign-in in the web browser use it.
+
 ## Sound
 
 `SoundOutput` plays the sound of the server. Each system has a class for its
@@ -170,6 +184,9 @@ asks the user in these conditions:
 - The server is new.
 - The certificate is not the same as before.
 - The server had a certificate before, but it shows none now.
+
+It also has the certificates of the gateways. Their usual port makes their names
+different from those of the computers.
 
 The core makes a catchphrase from the certificate. Two persons can compare
 the catchphrase by telephone.

@@ -12,6 +12,7 @@
 #include "solidvnc/base/session.h"
 #include "solidvnc/files/file_exchange.h"
 #include "viewer/connection_file.h"
+#include "viewer/gateway.h"
 #include "viewer/printer_output.h"
 #include "viewer/server_trust.h"
 #include "viewer/single_sign_on.h"
@@ -61,6 +62,7 @@ struct IdentityKnown { ServerIdentity identity; };
 struct TrustNeeded {
     TrustQuestion question;
     ServerIdentity identity;  ///< It is empty for TrustQuestion::Missing.
+    std::string gateway{};    ///< The address of the gateway, if the question is about the gateway.
 };
 /**
  * Answer this event with ViewerConnection::answerCredentials() or signInWith().
@@ -143,6 +145,7 @@ struct LocalParts {
     std::string downloads = {};  ///< The directory for the received files. If it is empty, this is the usual one.
     std::shared_ptr<SingleSignOn> signOn = std::make_shared<SingleSignOn>();
     PrinterFactory printer = makePrinterOutput;
+    GatewaySettings gateway = {};  ///< Finds the computers with a code.
 };
 
 /**
@@ -215,6 +218,9 @@ public:
      * @param answers  One answer for each question, or nothing to stop.
      */
     void answerQuestions(std::optional<std::vector<std::string>> answers);
+
+    /** Get the path of the data, or nothing if the connection does not use the gateway. */
+    std::optional<p2p::DirectPath> path() const;
 
     /**
      * Set the view-only mode.

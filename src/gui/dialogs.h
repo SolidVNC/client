@@ -14,6 +14,7 @@
 #include "solidvnc/base/session.h"
 #include "viewer/computer_list.h"
 #include "viewer/connection_file.h"
+#include "viewer/gateway.h"
 #include "viewer/server_trust.h"
 
 namespace solidvnc::gui {
@@ -64,12 +65,13 @@ public:
      * @param question  The reason for the dialog.
      * @param identity  The identity of the server.
      * @param computer  The address that the user gave.
+     * @param gateway   True if this is the address of the gateway.
      * @param parent    The window below the dialog.
      */
     IdentityDialog(viewer::TrustQuestion question, ServerIdentity identity, std::string computer,
-                   CWnd* parent)
+                   bool gateway, CWnd* parent)
         : StyledDialog(IDD_IDENTITY, parent), question_(question), identity_(std::move(identity)),
-          computer_(std::move(computer)) {}
+          computer_(std::move(computer)), gateway_(gateway) {}
 
 protected:
     BOOL OnInitDialog() override;
@@ -78,6 +80,7 @@ private:
     viewer::TrustQuestion question_;
     ServerIdentity identity_;
     std::string computer_;
+    bool gateway_;
     IconView icon_;
 };
 
@@ -88,6 +91,7 @@ struct ConnectionInformation {
     Size screen;
     SecurityInfo security;
     ServerIdentity identity;  ///< It is empty if the server has none.
+    std::optional<p2p::DirectPath> path;  ///< Only if the gateway found the computer.
 };
 
 /** Shows the computer and the safety of a connection. */
@@ -181,10 +185,34 @@ private:
     bool links_ = systemLinks_.value_or(false);       ///< The selection of the user.
 };
 
+/** The gateway for the computers with a code. */
+class GatewayPage : public CPropertyPage {
+public:
+    /**
+     * Make the page.
+     * @param settings  The gateway that the page shows and changes.
+     */
+    explicit GatewayPage(viewer::GatewaySettings& settings) : CPropertyPage(IDD_GATEWAY_PAGE), settings_(settings) {}
+
+protected:
+    void DoDataExchange(CDataExchange* exchange) override;
+
+private:
+    viewer::GatewaySettings& settings_;
+};
+
+/**
+ * Ask the user for the gateway, if there is none.
+ * @param store   Has the gateway, and keeps the new one.
+ * @param parent  The window below the new window.
+ * @return True if there is a gateway now.
+ */
+bool needGateway(viewer::SettingsStore& store, CWnd* parent);
+
 /**
  * Show the options window.
  * @param options  The settings. They change only if the user pushes OK.
- * @param store    Has the list of the last computers.
+ * @param store    Has the list of the last computers and the gateway. It keeps the changes of these.
  * @param parent   The window below the options window.
  * @return True if the user pushed OK.
  */
