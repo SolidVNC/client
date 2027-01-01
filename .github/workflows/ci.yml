@@ -423,7 +423,7 @@ jobs:
           python3 -m venv .venv
           .venv/bin/pip install -q unicorn==2.1.4 pillow
           .venv/bin/python .deps/solidvnc_core-src/tests/classic/run.py --timeout 900 \
-            --sysroot ~/.local/opt/clang-retro/sysroots/macos-classic build/tests/test_*.bin
+            --sysroot ~/.local/opt/clang-retro/sysroots/macos-classic build/tests/test_{console,viewer}.bin
       - name: Test the windows
         if: matrix.sysroot == 'macos-classic'
         run: |

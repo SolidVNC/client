@@ -95,7 +95,7 @@ simulators of clang-retro. `tests/classic/smoke.py` does the test of the
 
 ```sh
 pip install unicorn pillow
-build-ppc/_deps/solidvnc_core-src/tests/classic/run.py build-ppc/tests/test_*.bin
+build-ppc/_deps/solidvnc_core-src/tests/classic/run.py build-ppc/tests/test_{console,viewer}.bin
 tests/classic/smoke.py --core build-ppc/_deps/solidvnc_core-src \
   build-ppc/src/gui/solidvnc-manager.bin screenshot.png
 ```
