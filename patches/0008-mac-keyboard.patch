@@ -1,0 +1,66 @@
+diff --git a/port/src/backend_cocoa.cpp b/port/src/backend_cocoa.cpp
+index 738aabb..61a3246 100644
+--- a/port/src/backend_cocoa.cpp
++++ b/port/src/backend_cocoa.cpp
+@@ -394,6 +394,8 @@ void OnWheel(void* owner, int x, int y, double up, double right, unsigned mods)
+ 
+ bool OnKey(void* owner, int type, unsigned code, unsigned mods, const uint16_t* text, size_t textLength,
+            const uint16_t* plain, size_t plainLength) {
++  // AppKit gives keys only to the active program, thus one window is active.
++  if (type == kKeyDown) OnBecameActive(owner);
+   // The key window, or the program's active window when a popup is in
+   // front of it.
+   Native* n = Valid(owner);
+@@ -522,9 +524,22 @@ void OnBecameKey(void* owner) {
+   Native* n = Valid(owner);
+   if (!n || n->popup) return;
+   HWND h = n->w->hwnd;
++  // A window below a dialog is disabled: the dialog has the keyboard.
++  if (!IsWindowEnabled(h)) h = GetLastActivePopup(h);
+   if (GetActiveWindow() != h && IsWindowEnabled(h)) SetActiveWindow(h);
+ }
+ 
++void OnBecameActive(void* owner) {
++  if (!GetActiveWindow()) OnBecameKey(owner);
++  // AppKit can have no key window at this time.
++  // A message to a window can make or close windows, thus use a copy.
++  const std::set<Native*> natives = g_natives;
++  for (Native* n : natives) {
++    if (GetActiveWindow()) break;
++    if (Valid(n) && IsWindowVisible(n->w->hwnd) && !n->w->quiet) OnBecameKey(n);
++  }
++}
++
+ void OnResignedActive() { SetActiveWindow(NULL); }
+ 
+ void OnQuit() {
+diff --git a/port/src/backend_cocoa.mm b/port/src/backend_cocoa.mm
+index e3a6c2b..4041189 100644
+--- a/port/src/backend_cocoa.mm
++++ b/port/src/backend_cocoa.mm
+@@ -1052,6 +1052,10 @@ static NSString* PlainString(id s) {
+   WinportWindow* w = Ours((NSWindow*)[note object]);
+   if (w && !w->popup) OnBecameKey(w->owner);
+ }
++- (void)applicationDidBecomeActive:(NSNotification*)note {
++  WinportWindow* key = Ours([NSApp keyWindow]);
++  OnBecameActive(key ? key->owner : NULL);
++}
+ - (void)applicationDidResignActive:(NSNotification*)note {
+   OnResignedActive();
+ }
+diff --git a/port/src/cocoa.h b/port/src/cocoa.h
+index ef6c014..b56c668 100644
+--- a/port/src/cocoa.h
++++ b/port/src/cocoa.h
+@@ -100,6 +100,10 @@ enum { kKeyDown, kKeyUp, kModifiers };
+ bool OnKey(void* owner, int type, unsigned code, unsigned mods, const uint16_t* text, size_t textLength,
+            const uint16_t* plain, size_t plainLength);
+ void OnBecameKey(void* owner);
++// This program has the keyboard now. The owner is that of the key window, or
++// NULL. AppKit can tell that the program lost the keyboard after it tells
++// that the window became key again, thus OnBecameKey is not sufficient.
++void OnBecameActive(void* owner);
+ // Another program has the keyboard now.
+ void OnResignedActive();
+ // The input method has taken a key (it shows as VK_PROCESSKEY), and the
