@@ -23,8 +23,12 @@ enum class TrustQuestion {
     Missing,  ///< The server had a certificate before, but shows none now.
 };
 
-/** Get the sentences that explain a question to the user. */
-const char* trustText(TrustQuestion question);
+/**
+ * Get the sentences that explain a question to the user.
+ * @param question  The question.
+ * @param gateway   True if the question is about the gateway, and not about a computer.
+ */
+std::string trustText(TrustQuestion question, bool gateway = false);
 
 /** Keeps the certificates that the user accepted in a file. */
 class ServerTrust {

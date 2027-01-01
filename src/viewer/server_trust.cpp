@@ -17,19 +17,16 @@ std::string serverName(const Endpoint& server) {
     return name;
 }
 
-const char* trustText(TrustQuestion question) {
-    switch (question) {
-        case TrustQuestion::New:
-            return "This is the first connection to this computer. If you can, compare the catchphrase "
-                   "with the person at the other computer.";
-        case TrustQuestion::Changed:
-            return "WARNING: This computer does not have the same identity as before. A different "
-                   "computer can be between you and it. Continue only if you know the reason.";
-        case TrustQuestion::Missing:
-            return "WARNING: This computer had a certificate before, but it shows none now. A different "
-                   "computer can be between you and it. Continue only if you know the reason.";
+std::string trustText(TrustQuestion question, bool gateway) {
+    const std::string name = gateway ? "gateway" : "computer";
+    if (question == TrustQuestion::New) {
+        return "This is the first connection to this " + name + ". If you can, compare the catchphrase with the person " +
+               (gateway ? "who operates the gateway." : "at the other computer.");
     }
-    return "";
+    return "WARNING: This " + name +
+           (question == TrustQuestion::Changed ? " does not have the same identity as before."
+                                               : " had a certificate before, but it shows none now.") +
+           " A different computer can be between you and it. Continue only if you know the reason.";
 }
 
 ServerTrust::ServerTrust(std::string path) : path_(std::move(path)) { load(); }

@@ -22,24 +22,6 @@ constexpr std::chrono::seconds kConnectTime{15};
 constexpr int kStrongKey = 256;
 
 /**
- * Connect to a VNC server. Refer to makeSession() for the parameters.
- */
-std::unique_ptr<Session> makeVncSession(const Endpoint& server, const ViewerOptions& options,
-                                        SessionListener& listener, const std::atomic<bool>& stop) {
-    rfb::ClientOptions settings;
-    if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
-    settings.shared = options.shared;
-    settings.features = Feature::Recording;
-    if (options.chat) settings.features = settings.features | Feature::Chat;
-    if (options.files) settings.features = settings.features | Feature::FilesToServer | Feature::FilesToClient;
-    if (options.printing) settings.features = settings.features | Feature::Printing;
-    if (options.sound) settings.features = settings.features | Feature::Sound;
-    settings.encodings = encodingList(options.encoding);
-    return std::make_unique<rfb::ClientSession>(TcpStream::connect(server, kConnectTime, &stop), listener,
-                                                std::move(settings));
-}
-
-/**
  * Make a session for an RDP server. Refer to makeSession() for the parameters.
  */
 std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOptions& options, Size screen,
@@ -73,14 +55,29 @@ std::unique_ptr<Session> makeIcaSession(const Endpoint& server, const ViewerOpti
 
 }  // namespace
 
+std::unique_ptr<Session> makeVncSession(std::unique_ptr<Stream> stream, const ViewerOptions& options,
+                                        SessionListener& listener, int minimumBits) {
+    rfb::ClientOptions settings;
+    settings.minimumKeyBits = options.require256Bit ? kStrongKey : minimumBits;
+    settings.shared = options.shared;
+    settings.features = Feature::Recording;
+    if (options.chat) settings.features = settings.features | Feature::Chat;
+    if (options.files) settings.features = settings.features | Feature::FilesToServer | Feature::FilesToClient;
+    if (options.printing) settings.features = settings.features | Feature::Printing;
+    if (options.sound) settings.features = settings.features | Feature::Sound;
+    settings.encodings = encodingList(options.encoding);
+    return std::make_unique<rfb::ClientSession>(std::move(stream), listener, std::move(settings));
+}
+
 std::unique_ptr<Session> makeSession(const ServerAddress& server, const ViewerOptions& options, Size screen,
                                      SessionListener& listener, const std::atomic<bool>& stop) {
     switch (server.protocol) {
         case Protocol::Rdp: return makeRdpSession(server.endpoint, options, screen, listener);
         case Protocol::Ica: return makeIcaSession(server.endpoint, options, screen, listener, stop);
-        case Protocol::Vnc: break;
+        case Protocol::Vnc:
+        case Protocol::Code: break;
     }
-    return makeVncSession(server.endpoint, options, listener, stop);
+    return makeVncSession(TcpStream::connect(server.endpoint, kConnectTime, &stop), options, listener);
 }
 
 }  // namespace solidvnc::viewer

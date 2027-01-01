@@ -9,6 +9,7 @@
 #include "solidvnc/base/endpoint.h"
 #include "solidvnc/base/files.h"
 #include "solidvnc/tls/random.h"
+#include "viewer/gateway.h"
 #include "viewer/server_address.h"
 
 namespace solidvnc::gui {
@@ -16,6 +17,19 @@ namespace {
 
 /** The height of the band with the logo, in dialog units. */
 constexpr int kBandHeight = 26;
+
+/**
+ * Save the gateway, and tell the user about a failure.
+ * @param store    Keeps the gateway.
+ * @param gateway  The gateway.
+ */
+void keepGateway(viewer::SettingsStore& store, const viewer::GatewaySettings& gateway) {
+    try {
+        store.setGateway(gateway);
+    } catch (const std::exception& error) {
+        AfxMessageBox(toCString(error.what()));
+    }
+}
 
 }  // namespace
 
@@ -70,7 +84,11 @@ BOOL IdentityDialog::OnInitDialog() {
                           IDC_FINGERPRINT_LABEL});
     icon_.attach(IDC_IDENTITY_ICON, this, isNew ? Icon::Eye : Icon::Warning,
                  isNew ? palette().icon : palette().warning);
-    SetDlgItemText(IDC_IDENTITY_TEXT, toCString(viewer::trustText(question_)));
+    SetDlgItemText(IDC_IDENTITY_TEXT, toCString(viewer::trustText(question_, gateway_)));
+    if (gateway_) {
+        SetWindowText(_T("Is this the correct gateway?"));
+        SetDlgItemText(IDC_IDENTITY_COMPUTER_LABEL, _T("Gateway"));
+    }
     SetDlgItemText(IDC_IDENTITY_COMPUTER, toCString(computer_));
     removeMargins({IDC_CATCHPHRASE, IDC_FINGERPRINT});
     const bool missing = question_ == viewer::TrustQuestion::Missing;
@@ -94,6 +112,7 @@ BOOL InformationDialog::OnInitDialog() {
     CString text;
     text.Format(_T("Address: %s\nScreen: %d x %d"), static_cast<LPCTSTR>(toCString(information_.address)),
                 information_.screen.width, information_.screen.height);
+    if (information_.path) text += toCString(std::string("\nPath: ") + viewer::pathText(*information_.path));
     SetDlgItemText(IDC_COMPUTER_TEXT, text);
     text = _T("None");
     if (security.encryptionBits > 0) {
@@ -179,17 +198,50 @@ void ConnectionPage::OnClearRecent() {
     GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(FALSE);
 }
 
+void GatewayPage::DoDataExchange(CDataExchange* exchange) {
+    CPropertyPage::DoDataExchange(exchange);
+    CString address = toCString(settings_.address);
+    DDX_Text(exchange, IDC_GATEWAY_ADDRESS, address);
+    if (exchange->m_bSaveAndValidate && !address.Trim().IsEmpty()) {
+        try {
+            viewer::parseGatewayAddress(fromCString(address));
+        } catch (const std::invalid_argument& error) {
+            AfxMessageBox(toCString(error.what()));
+            exchange->Fail();
+        }
+    }
+    CString key = toCString(settings_.accessKey);
+    DDX_Text(exchange, IDC_GATEWAY_KEY, key);
+    settings_ = {fromCString(address), fromCString(key.Trim())};
+}
+
+bool needGateway(viewer::SettingsStore& store, CWnd* parent) {
+    viewer::GatewaySettings gateway = store.gateway();
+    if (!gateway.address.empty()) return true;
+    GatewayPage page(gateway);
+    CPropertySheet sheet(_T("This code needs a gateway"), parent);
+    sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
+    sheet.AddPage(&page);
+    if (sheet.DoModal() != IDOK) return false;
+    keepGateway(store, gateway);
+    return !store.gateway().address.empty();
+}
+
 bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, CWnd* parent) {
     viewer::ViewerOptions changed = options;
     DisplayPage display(changed);
     ConnectionPage connection(changed, &store);
+    viewer::GatewaySettings gateway = store.gateway();
+    GatewayPage gatewayPage(gateway);
     CPropertySheet sheet(_T("Options"), parent);
     sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
     sheet.AddPage(&display);
     sheet.AddPage(&connection);
+    sheet.AddPage(&gatewayPage);
     if (sheet.DoModal() != IDOK) return false;
     options = changed;
     connection.applyLinks();
+    keepGateway(store, gateway);
     return true;
 }
 

@@ -17,10 +17,12 @@ namespace solidvnc::test {
 /** How a SolidVncServer examines its clients. */
 struct SignInRules {
     /** Examines the data of a client, and can ask questions. Without it, the server needs no data. */
-    std::function<rfb::Decision(const rfb::SignInAttempt&)> decide;
+    std::function<rfb::Decision(const rfb::SignInAttempt&)> decide{};
     bool password = false;              ///< Accept a user name and a password.
     std::vector<TokenMethod> tokens{};  ///< The single sign-on methods.
     int connections = 1;                ///< The number of clients, one after the other.
+    /** Waits for a client, and gives null at the end. Without it, the clients use TCP. */
+    std::function<std::unique_ptr<Stream>()> accept{};
 };
 
 /**

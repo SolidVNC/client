@@ -6,10 +6,12 @@
 #include <condition_variable>
 #include <deque>
 #include <thread>
+#include <type_traits>
 #include <utility>
 
 #include "solidvnc/base/files.h"
 #include "solidvnc/files/local_files.h"
+#include "solidvnc/p2p/gateway.h"
 #include "solidvnc/record/player.h"
 #include "solidvnc/record/recording_file.h"
 #include "solidvnc/sso/open_id.h"
@@ -95,6 +97,9 @@ constexpr int kMaxChatEvents = 100;
 /** The number of damaged areas from which the picture draws its full size. */
 constexpr std::size_t kMaxDamage = 512;
 
+/** The smallest encryption key for a computer that the gateway found. This also makes an identity necessary. */
+constexpr int kCodeKeyBits = 128;
+
 }  // namespace
 
 void SharedPicture::update(const Framebuffer& picture, const std::vector<Rect>& damage) {
@@ -142,9 +147,10 @@ public:
     Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, LocalParts parts)
         : server_(target.recording ? ServerAddress{} : parseServerAddress(target.address)), playing_(target.recording), source_(target.address), options_(target.options),
           screen_(screen), downloads_(std::move(parts.downloads)), trust_(std::move(trust)), signOn_(std::move(parts.signOn)),
-          printer_(std::move(parts.printer)),
+          printer_(std::move(parts.printer)), gateway_(std::move(parts.gateway)),
           wake_(std::move(wake)), viewOnly_(target.options.viewOnly) {
         encodingList(options_.encoding);  // This call examines the name.
+        if (server_.protocol == Protocol::Code) parseGatewayAddress(gateway_.address);
     }
 
     /** Start the network thread. */
@@ -175,7 +181,7 @@ public:
         const std::scoped_lock lock(mutex_);
         stopping_ = true;
         if (session_ != nullptr) session_->stop();
-        if (browser_ != nullptr) browser_->cancel();
+        if (cancel_) cancel_();
         changed_.notify_all();
     }
 
@@ -300,6 +306,12 @@ public:
         return found ? std::optional(result) : std::nullopt;
     }
 
+    /** Refer to ViewerConnection::path(). */
+    std::optional<p2p::DirectPath> path() {
+        const std::scoped_lock lock(mutex_);
+        return session_ != nullptr && direct_ != nullptr ? std::optional(direct_->path()) : std::nullopt;
+    }
+
     /** Refer to ViewerConnection::pause(). */
     void pause(bool on) {
         usePlayer([&](record::Player& player) { player.pause(paused_ = on); });
@@ -341,7 +353,8 @@ public:
         const auto question = trust_.examine(server_.endpoint, &identity);
         if (!question) return true;
         if (!userAccepts(*question, identity)) return false;
-        trust_.accept(server_.endpoint, identity);
+        // The next computer with this one-time code can be a different one.
+        if (!hasOneTimeCode(server_)) trust_.accept(server_.endpoint, identity);
         return true;
     }
 
@@ -452,7 +465,9 @@ private:
      */
     std::shared_ptr<TokenExchange> kerberosTokens(const CredentialRequest& request) {
         const bool offered = std::ranges::find(request.tokens, TokenType::Kerberos, &TokenMethod::type) != request.tokens.end();
-        if (!offered || !options_.singleSignOn || ticketRefused_) return nullptr;
+        // Kerberos needs the name of the computer, and a code is not a name.
+        const bool named = server_.protocol != Protocol::Code;
+        if (!offered || !named || !options_.singleSignOn || ticketRefused_) return nullptr;
         setSlow(true);
         auto tokens = signOn_->kerberosTokens(server_.endpoint.host, request.binding);
         setSlow(false);
@@ -470,22 +485,68 @@ private:
     std::shared_ptr<TokenExchange> signInWithBrowser(const TokenMethod& service, const SignInBinding& binding) {
         setSlow(true);
         sso::OpenIdSignIn signIn(*signOn_->http(), service, binding);
-        const auto setBrowser = [this](sso::OpenIdSignIn* current) {
-            const std::scoped_lock lock(mutex_);
-            browser_ = current;
-            if (stopping_ && current != nullptr) current->cancel();
-        };
-        setBrowser(&signIn);
         post(event::BrowserNeeded{signIn.address(), serviceName(service.issuer)});
+        auto token = waitFor([&] { return signIn.wait(); }, [&] { signIn.cancel(); });
+        setSlow(false);
+        post(event::BrowserDone{});
+        return token;
+    }
+
+    /**
+     * Do a function that needs much time. stop() can end it.
+     * @param action  The function.
+     * @param cancel  Ends the function. It runs in a different thread.
+     * @return The result of the function.
+     */
+    template <class Action>
+    std::invoke_result_t<Action> waitFor(Action action, std::function<void()> cancel) {
+        const auto setCancel = [this](std::function<void()> function) {
+            const std::scoped_lock lock(mutex_);
+            cancel_ = std::move(function);
+            if (stopping_ && cancel_) cancel_();
+        };
+        setCancel(std::move(cancel));
         try {
-            auto token = signIn.wait();
-            setBrowser(nullptr);
-            setSlow(false);
-            post(event::BrowserDone{});
-            return token;
+            auto result = action();
+            setCancel(nullptr);
+            return result;
         } catch (...) {
-            setBrowser(nullptr);  // stop() must not use the object after this function.
+            setCancel(nullptr);  // stop() must not use the objects of the caller after this function.
             throw;
+        }
+    }
+
+    /**
+     * Connect to the computer with the code of the user.
+     *
+     * The gateway does not wait while a user reads its catchphrase. Thus the
+     * question comes after the end of the connection to a new gateway, and
+     * then the function connects again. The code stays good, because the
+     * gateway did not get it.
+     */
+    std::unique_ptr<p2p::DirectConnection> connectWithCode() {
+        const Endpoint gateway = parseGatewayAddress(gateway_.address);
+        while (true) {
+            std::optional<TrustQuestion> question;
+            ServerIdentity found;
+            p2p::GatewayOptions settings;
+            settings.gateway = gateway;
+            settings.accessKey = gateway_.accessKey;
+            settings.trust = [&](const ServerIdentity& identity) {
+                found = identity;
+                question = trust_.examine(gateway, &identity);
+                return !question;
+            };
+            p2p::GatewayClient client(std::move(settings));
+            try {
+                return waitFor([&] { return client.connect(server_.endpoint.host); }, [&] { client.shutdown(); });
+            } catch (const Error&) {
+                if (!question) throw;
+            }
+            if (!userAccepts(*question, found, gateway_.address)) {
+                throw CancelledError("The user did not accept the identity of the gateway.");
+            }
+            trust_.accept(gateway, found);
         }
     }
 
@@ -493,9 +554,10 @@ private:
      * Ask the user if the server is the correct one.
      * @param question  The reason.
      * @param identity  The identity of the server.
+     * @param gateway   The address of the gateway, if the question is about it.
      */
-    bool userAccepts(TrustQuestion question, const ServerIdentity& identity) {
-        const std::unique_lock lock = ask(event::TrustNeeded{question, identity});
+    bool userAccepts(TrustQuestion question, const ServerIdentity& identity, const std::string& gateway = {}) {
+        const std::unique_lock lock = ask(event::TrustNeeded{question, identity, gateway});
         return answered_ && accepted_;
     }
 
@@ -541,6 +603,14 @@ private:
 
     /** Connect to the server, or open the recording. */
     std::unique_ptr<Session> connect() {
+        if (!playing_ && server_.protocol == Protocol::Code) {
+            auto stream = connectWithCode();
+            {
+                const std::scoped_lock lock(mutex_);
+                direct_ = stream.get();
+            }
+            return makeVncSession(std::move(stream), options_, *this, kCodeKeyBits);
+        }
         if (!playing_) return makeSession(server_, options_, screen_, *this, stopping_);
         auto player = std::make_unique<record::Player>(record::openRecording(source_), *this);
         connected();
@@ -713,6 +783,7 @@ private:
     std::unique_ptr<SoundOutput> sound_;  ///< Only the network thread uses it.
     const std::shared_ptr<SingleSignOn> signOn_;
     const PrinterFactory printer_;
+    const GatewaySettings gateway_;
     // Only the network thread uses these.
     bool ticketUsed_ = false;     ///< The program sent a Kerberos ticket.
     bool ticketRefused_ = false;  ///< The server did not accept it.
@@ -731,10 +802,11 @@ private:
     std::vector<Event> events_;
     std::deque<Input> inputs_;
     Session* session_ = nullptr;
+    p2p::DirectConnection* direct_ = nullptr;  ///< The connection of session_, if the gateway found the computer.
     std::optional<Credentials> credentials_;
     std::optional<TokenMethod> service_;  ///< The user selected this account service.
     std::optional<std::vector<std::string>> answers_;
-    sso::OpenIdSignIn* browser_ = nullptr;  ///< The sign-in that waits for the web browser.
+    std::function<void()> cancel_;  ///< Ends the function that waitFor() does.
     bool answered_ = false;
     bool accepted_ = false;
     bool sending_ = false;
@@ -823,6 +895,8 @@ void ViewerConnection::startRecording(std::string path, bool peopleKnow) {
 void ViewerConnection::stopRecording() { worker_->send(RecordingInput{}); }
 
 std::optional<Playback> ViewerConnection::playback() const { return worker_->playback(); }
+
+std::optional<p2p::DirectPath> ViewerConnection::path() const { return worker_->path(); }
 
 void ViewerConnection::pause(bool on) { worker_->pause(on); }
 
