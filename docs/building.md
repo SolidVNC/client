@@ -63,7 +63,7 @@ Refer to [DOS](dos.md).
 ## Build with RDP
 
 To connect to Windows Remote Desktop, the programs need FreeRDP 3. Linux and
-macOS have a package for it:
+macOS have a package for it. The program then needs that package:
 
 ```sh
 sudo apt-get install freerdp3-dev  # Ubuntu 24.04 and later
@@ -71,8 +71,9 @@ brew install freerdp               # macOS, without the program with windows
 cmake -B build -G Ninja -DSOLIDVNC_RDP=ON
 ```
 
-For Windows, build FreeRDP one time for each target. The targets are `winxp`
-and `win7-x64`. The [core](https://github.com/solidvnc/core) has the script:
+For a program that contains FreeRDP, build FreeRDP one time for each target.
+The targets are `linux`, `winxp`, `win7-x64`, `macos11-arm64` and
+`macos11-x86_64`. The [core](https://github.com/solidvnc/core) has the script:
 
 ```sh
 ../core/third_party/freerdp/build.sh win7-x64 "$HOME/freerdp-win7"
@@ -81,9 +82,27 @@ cmake -B build-win7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT="$HOME/freerdp-win7"
 ```
 
-Use the commit of the core that `cmake/dependencies.cmake` gives. The program
-for macOS with windows cannot have RDP yet. Nor can the Linux packages for
-Debian 12 and Ubuntu 22.04, because those systems do not have FreeRDP 3.
+Use the commit of the core that `cmake/dependencies.cmake` gives.
+
+The program for macOS with windows needs two steps, because only a Mac can
+build FreeRDP for macOS. First, build the RDP library on a Mac:
+
+```sh
+../core/third_party/freerdp/build.sh macos11-arm64 "$HOME/freerdp-mac"
+cmake -B build-rdp -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_GUI=OFF \
+  -DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_SHARED=ON \
+  -DSOLIDVNC_FREERDP_ROOT="$HOME/freerdp-mac" \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+cmake --build build-rdp --target solidvnc_client_rdp
+```
+
+Then build the programs with clang-retro, and add the library:
+
+```sh
+cmake -B build-mac -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake -DCLANG_RETRO_TARGET=macos11-arm64 \
+  -DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_LIBRARY="$PWD/libsolidvnc-rdp.dylib"
+```
 
 ## Build without windows
 
@@ -102,6 +121,8 @@ cmake --build build
 | `SOLIDVNC_GUI` | on | Build the program with windows |
 | `SOLIDVNC_RDP` | off | Connect to Windows Remote Desktop |
 | `SOLIDVNC_FREERDP_ROOT` | empty | The directory of FreeRDP, if it is not in the system |
+| `SOLIDVNC_RDP_SHARED` | on with windows on Linux and macOS | Put RDP in a library of its own |
+| `SOLIDVNC_RDP_LIBRARY` | empty | The RDP library for macOS, from a Mac |
 | `SOLIDVNC_TESTS` | on | Build the tests |
 | `SOLIDVNC_BENCH` | off | Build the benchmarks |
 | `SOLIDVNC_SANITIZE` | empty | Compile with sanitizers, for example `address,undefined` |

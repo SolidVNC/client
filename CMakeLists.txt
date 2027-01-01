@@ -18,8 +18,13 @@ if(WIN32 AND NOT CLANG_RETRO_TARGET STREQUAL "win95")
   add_compile_definitions(UNICODE _UNICODE)
 endif()
 
-if(SOLIDVNC_RDP AND SOLIDVNC_GUI AND NOT WIN32)
-  set(CMAKE_POSITION_INDEPENDENT_CODE ON)  # Refer to cmake/rdp.cmake.
+# Refer to cmake/rdp.cmake for these two.
+include(CMakeDependentOption)
+cmake_dependent_option(SOLIDVNC_RDP_SHARED "Put RDP in a library of its own" "${SOLIDVNC_GUI}"
+  "SOLIDVNC_RDP;NOT WIN32" OFF)
+set(SOLIDVNC_RDP_LIBRARY "" CACHE FILEPATH "The RDP library for macOS, from a Mac")
+if(SOLIDVNC_RDP_SHARED)
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 string(REGEX MATCH "-msdos" solidvnc_dos "${CLANG_RETRO_TRIPLE}")

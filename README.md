@@ -24,8 +24,7 @@ TigerVNC server.
 
 **It also connects to Windows Remote Desktop.** Type `rdp://` before the name
 of a Windows computer. You need no other program on that computer.
-This works on Windows XP and later. The packages for macOS and Linux get it
-later.
+This works on macOS, Linux, and Windows XP and later.
 
 **It protects your connection.** The program encrypts the connection when the
 server can do it, and warns you when it cannot. If a computer is not the one

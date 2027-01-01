@@ -103,7 +103,7 @@ Windows do not have this function.
 | System of your computer | RDP |
 | --- | --- |
 | Windows XP and later | Yes |
-| macOS and Linux | Not yet in the packages. [Build it](building.md#build-with-rdp) on Linux. |
+| macOS and Linux | Yes |
 | Windows 95, 98, ME, NT 4 and 2000 | No, only VNC |
 
 The remote screen gets the size that is the best for your screen when you

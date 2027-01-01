@@ -29,7 +29,8 @@ class `Session` of the core, and the protocol makes no difference.
 On Linux and macOS, RDP is in the library `solidvnc-rdp`. FreeRDP and the
 Win32 layer of MFC both have functions with the same names, for example
 `CloseHandle`. In one program, each part would call the functions of the
-other part. `cmake/rdp.cmake` keeps them apart.
+other part. `cmake/rdp.cmake` keeps them apart. The library in a package
+contains FreeRDP and OpenSSL, and shows only the names of SolidVNC.
 
 ## Threads
 

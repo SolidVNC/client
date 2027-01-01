@@ -9,7 +9,7 @@ use **Report a vulnerability** on the
 | Source | Protection |
 | --- | --- |
 | The server and the network | The core examines each length and position. A screen has a maximum of 64 million pixels, and a clipboard text a maximum of 1 MB. The core has a fuzz test for this data. |
-| An RDP server | FreeRDP reads its data. The programs for Windows contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
+| An RDP server | FreeRDP reads its data. The packages contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
 | Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
 | Connection files | A file can give only a computer and options. It cannot start a program, contain a password or switch off `require-256-bit`. |
 | Links | Any web page can have a link. The program asks the user before it connects, and the usual answer is No. It uses only the computer and the port. It refuses a link that adds arguments to the command line. |

@@ -45,8 +45,8 @@ solidvnc_add_notice("EFF large word list"
 License: Creative Commons Attribution 4.0 International,\n\
 https://creativecommons.org/licenses/by/4.0/\n\
 SolidVNC changed only the format of the list.")
-if(SOLIDVNC_RDP AND SOLIDVNC_FREERDP_ROOT)
-  # Only a build for Windows contains these. Other systems supply them.
+if(SOLIDVNC_RDP AND (SOLIDVNC_FREERDP_ROOT OR SOLIDVNC_RDP_LIBRARY))
+  # The programs contain these. For other builds, the system supplies them.
   solidvnc_add_notice("FreeRDP (changed by SolidVNC)"
     "Copyright the FreeRDP contributors, https://www.freerdp.com\n\
 License: Apache-2.0. The text is in the notice of Mbed TLS.")
