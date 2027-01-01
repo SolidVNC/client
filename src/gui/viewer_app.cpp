@@ -13,6 +13,7 @@
 #include "solidvnc/base/files.h"
 #include "solidvnc/base/tcp_stream.h"
 #include "solidvnc/tls/random.h"
+#include "viewer/gateway.h"
 #include "viewer/server_link.h"
 
 namespace solidvnc::gui {
@@ -127,10 +128,13 @@ void ViewerApp::connectTo(const std::string& computer) {
 bool ViewerApp::connect(const viewer::SavedConnection& target) {
     if (!tls::randomReady() && RandomDialog(nullptr).DoModal() != IDOK) return false;
     try {
-        ViewerFrame frame(target);
+        const auto server = target.recording ? viewer::ServerAddress{} : viewer::parseServerAddress(target.address);
+        if (server.protocol == viewer::Protocol::Code && !needGateway(*store_, nullptr)) return false;
+        ViewerFrame frame(target, store_->gateway());
         const SessionResult result = frame.run();
         if (result.reason == EndReason::Stopped) {
-            store_->addRecent(target.label());
+            // A one-time code is not good for a second connection.
+            if (!viewer::hasOneTimeCode(server)) store_->addRecent(target.label());
             return true;
         }
         AfxMessageBox(toCString(result.message));

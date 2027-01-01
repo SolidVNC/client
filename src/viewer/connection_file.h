@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "viewer/gateway.h"
 #include "viewer/options.h"
 
 namespace solidvnc::viewer {
@@ -100,6 +101,15 @@ public:
      */
     void setDefaults(const ViewerOptions& options);
 
+    /** Get the gateway that finds the computers with a code. */
+    const GatewaySettings& gateway() const noexcept { return gateway_; }
+
+    /**
+     * Change and save the gateway.
+     * @param gateway  The gateway. An empty address is correct.
+     */
+    void setGateway(const GatewaySettings& gateway);
+
     /** Get the last addresses, or the names of saved computers. The first one is the newest. */
     const std::vector<std::string>& recent() const noexcept { return recent_; }
 
@@ -118,6 +128,7 @@ private:
 
     std::string directory_;
     ViewerOptions defaults_;
+    GatewaySettings gateway_;
     std::vector<std::string> recent_;
 };
 

@@ -18,6 +18,7 @@ use **Report a vulnerability** on the
 | A question during the sign-in | The window tells that the text comes from the server, and warns about passwords of other services. It replaces control characters. |
 | The address of an account service | It must start with `https://`, and its name must have only usual characters. If not, the program does not offer the service. The window shows the name before the web browser opens. |
 | A recording | The core examines its data as it does for a server, and has a fuzz test for it. |
+| The gateway | It does not see the screen or a password, because the connection to the other computer has its own encryption. The program refuses a computer with a code if it shows no identity. Thus an incorrect gateway cannot connect you to a different computer without a question or a warning. |
 | Connection files | A file can give only a computer and options. It cannot open a recording, start a program, contain a password or switch off `require-256-bit`. |
 | Links | Any web page can have a link. The program asks the user before it connects, and the usual answer is No. It uses only the computer and the port. It refuses a link that adds arguments to the command line. |
 | The directory of a connection file | On Windows XP and later, the programs do not load libraries from the current directory. |
@@ -26,6 +27,10 @@ use **Report a vulnerability** on the
 
 - On the first connection to a computer with a certificate, the user must
   accept its catchphrase.
+- The client examines the identity of a gateway in the same way. The gateway
+  gets no access key and no code before the user accepts it.
+- The client asks each time about a computer with a one-time code, and does
+  not keep its fingerprint.
 - The client keeps the SHA-256 fingerprint. It warns when the certificate
   changes, and when a computer shows no certificate anymore.
 - The client does not examine the certificate against a list of companies.
@@ -39,6 +44,10 @@ use **Report a vulnerability** on the
 - A SolidVNC server gets the name of the usual printer while `printing` is on.
 - The file of a print job is in the settings directory until the printer has it.
 - The client never saves a password, a ticket or a token.
+- The access key of the gateway is in the settings directory and is not
+  encrypted. The client sends it only to the gateway of the settings.
+- The gateway, and the person at the other computer, learn the network address
+  of the user.
 - The settings directory permits access only to its user on macOS and Linux.
   On Windows, the user profile has the same function. Windows 95 has no
   protection of files.

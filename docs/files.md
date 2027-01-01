@@ -13,8 +13,14 @@ You can write the computer in one of these forms:
 | `rdp://HOST::PORT` | `rdp://office-pc::3390` | Windows Remote Desktop, the port that you give |
 | `ica://HOST` | `ica://office-pc` | Citrix, port 1494 |
 | `ica://HOST::PORT` | `ica://office-pc::1495` | Citrix, the port that you give |
+| A one-time code | `123-456-789` | The SolidVNC server with this code, through your [gateway](#the-gateway) |
+| A permanent code | `abcd-efgh-2345-67ab` | The SolidVNC server with this code, through your gateway |
 
 `vnc://` before an address is also correct, but it is not necessary.
+
+Write the hyphens of a permanent code, because a computer can have a name with
+16 letters. You can write spaces in place of the hyphens. If a computer has a
+name that looks like a code, write `vnc://` before the name.
 
 [Windows Remote Desktop](windows.md#windows-remote-desktop) has more
 information about `rdp://`, and [Citrix](windows.md#citrix) has more
@@ -49,6 +55,25 @@ password.
 
 The system starts `solidvnc --link LINK`. No other arguments are permitted
 with `--link`.
+
+## The gateway
+
+A gateway connects you to a computer that is behind a router. Type the address
+and the access key of your gateway on the page **Gateway** of the options. The
+usual port is 5990. For a different port, write `HOST::PORT`.
+
+The program keeps these in `gateway.txt`:
+
+```
+address = gateway.example.com
+access-key = the key from the person who operates the gateway
+```
+
+- All computers with a code use this gateway. A connection file or a saved
+  computer cannot select a different one.
+- A link cannot contain a code.
+- The program does not keep a one-time code in the list of last computers,
+  because the code is good for only one connection.
 
 ## Options
 
@@ -151,6 +176,7 @@ directory.
 | --- | --- |
 | `settings.txt` | The default options |
 | `recent.txt` | The last 10 computers |
+| `gateway.txt` | The [gateway](#the-gateway) and its access key. Keep this file secret |
 | `known-servers.txt` | The certificates that you accepted |
 | `computers.txt` | The saved computers |
 | `manager.txt` | The view that you selected in the connection manager |
@@ -171,6 +197,11 @@ solidvnc-cli --type ls --key enter --wait 500 --screenshot screen.png office-pc:
 The user name comes from the environment variable `VNC_USERNAME`, and the
 password from `VNC_PASSWORD`. If a variable is missing, the program asks for
 its value. `--help` shows all steps.
+
+To connect with a code, use the gateway of the settings, or give a different
+one with `--gateway ADDRESS`. The environment variable `SOLIDVNC_GATEWAY_KEY`
+has priority over the access key of the settings. The key of the settings goes
+only to the gateway of the settings.
 
 If a SolidVNC server accepts an account service, the program asks you if you
 want to use it. Then it shows the address of a web page. Open the address on

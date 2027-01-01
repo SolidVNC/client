@@ -21,9 +21,10 @@ public:
      * @param acceptNew  True to accept a new server without a question.
      * @param saveFiles  The directory for files from the other computer. With
      *     an empty text, the program refuses them.
+     * @param gateway    Finds a computer with a code.
      */
     ConsoleViewer(const SavedConnection& target, ServerTrust trust, std::chrono::milliseconds timeout,
-                  bool acceptNew, const std::string& saveFiles);
+                  bool acceptNew, const std::string& saveFiles, GatewaySettings gateway = {});
 
     /** Get the connection. */
     ViewerConnection& connection() noexcept { return connection_; }

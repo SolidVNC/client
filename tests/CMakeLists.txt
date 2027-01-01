@@ -6,6 +6,7 @@ add_library(solidvnc_client_test_support STATIC
   ${core_support}/encoders.cpp ${core_support}/fake_server.cpp ${core_support}/screens.cpp
   support/local_server.cpp support/solidvnc_server.cpp)
 target_include_directories(solidvnc_client_test_support PUBLIC support ${core_support}
+  ${solidvnc_core_SOURCE_DIR}/src/p2p
   PRIVATE ${solidvnc_core_SOURCE_DIR}/src/rfb)
 target_link_libraries(solidvnc_client_test_support PUBLIC solidvnc_viewer PRIVATE solidvnc_zlib solidvnc_zstd)
 if(WIN32)
@@ -38,6 +39,7 @@ solidvnc_test(viewer
   viewer/test_computer_list.cpp
   viewer/test_connection.cpp
   viewer/test_files.cpp
+  viewer/test_gateway.cpp
   viewer/test_keyboard.cpp
   viewer/test_link.cpp
   viewer/test_picture.cpp

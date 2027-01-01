@@ -10,7 +10,8 @@ ctest --test-dir build --output-on-failure
 `test_viewer` tests `src/viewer`. `test_console` tests `src/cli`.
 `tests/support/local_server.cpp` is a small VNC server for these tests.
 `solidvnc_server.cpp` in the same directory uses the server of the core, for
-the functions that only SolidVNC computers have.
+the functions that only SolidVNC computers have. `gateway_computer.h` connects
+this server to the small gateway from the tests of the core.
 
 ## Test the windows with TigerVNC
 
@@ -41,14 +42,14 @@ sudo apt-get install freerdp3-shadow-x11
 tests/gui/run.sh build/src/gui/solidvnc screenshots rdp
 ```
 
-The parts `chat`, `files`, `sound`, `printing`, `recording` and `questions`
-need the SolidVNC server of the unit tests. The part `sound` also needs the
+The parts `chat`, `files`, `sound`, `printing`, `recording`, `questions` and
+`gateway` need the SolidVNC server of the unit tests. The part `sound` also needs the
 package `libasound2t64`, but no sound device. The part `printing` also needs the
 packages `cups-daemon` and `cups-client`, but no printer. It starts its own
 print server:
 
 ```sh
-TEST_SERVER=build/tests/test_server tests/gui/run.sh build/src/gui/solidvnc screenshots chat files sound printing recording questions
+TEST_SERVER=build/tests/test_server tests/gui/run.sh build/src/gui/solidvnc screenshots chat files sound printing recording questions gateway
 ```
 
 The part `no-manager` is also not in the default list. It uses full screen
