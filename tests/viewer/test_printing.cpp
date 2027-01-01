@@ -95,6 +95,15 @@ struct Office {
         writeFile(files.file("document"), "%PDF-1.4 the document");
         viewer.accept();
     }
+
+    /** Wait until the first transfer is complete, and get the list. The list can be later than event::Printed. */
+    std::vector<FileTransfer> completeTransfers() {
+        while (true) {
+            auto list = viewer.connection.transfers();
+            if (!list.empty() && list[0].step == TransferStep::Done) return list;
+            viewer.next<event::TransfersChanged>();
+        }
+    }
 };
 
 /**
@@ -150,7 +159,7 @@ TEST_CASE("The server gets the properties of the printer, and prints on it") {
     CHECK(document.job == job);
     CHECK_FALSE(readFile(document.path));  // The queue deleted it.
     CHECK(listDirectory(office.downloads.path).empty());
-    const auto transfers = office.viewer.connection.transfers();
+    const auto transfers = office.completeTransfers();
     REQUIRE(transfers.size() == 1);
     CHECK(transferStatus(transfers[0]) == "Received");
 }
@@ -173,7 +182,7 @@ TEST_CASE("Printing operates without the permission for files, and the user can 
         office.server.print(office.files.file("document"), pdfJob("a"));
         CHECK(office.viewer.next<event::Printed>().error == "");
         office.viewer.connection.sendFiles({office.files.path});
-        CHECK(office.viewer.connection.transfers().size() == 1);
+        CHECK(office.completeTransfers().size() == 1);
     }
     SUBCASE("Without printing") {
         options.files = true;
