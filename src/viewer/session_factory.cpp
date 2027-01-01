@@ -40,8 +40,10 @@ std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOpti
     static_cast<void>(stop);
     return std::make_unique<rdp::ClientSession>(server, listener, settings);
 #else
-    // FreeRDP is not available for old computers. They also need less data.
+    // FreeRDP is not available for telephones and old computers. The old ones also need less data.
+#if !defined(__ANDROID__) && !defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
     settings.colorBits = 16;
+#endif
     return std::make_unique<rdp::NativeSession>(TcpStream::connect(server, kConnectTime, &stop), server.host,
                                                 listener, settings);
 #endif
