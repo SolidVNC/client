@@ -26,7 +26,12 @@ layer that gives the Windows functions with X11 or Cocoa.
 `makeSession()` makes the session for it. After that, all code uses the base
 class `Session` of the core, and the protocol makes no difference.
 
-On Linux and macOS, RDP is in the library `solidvnc-rdp`. FreeRDP and the
+The core has two RDP clients. `SOLIDVNC_RDP` selects `rdp::ClientSession`, which
+uses FreeRDP. Without it, for example for DOS and Windows 95, the program uses
+`rdp::NativeSession`. That is our own code, which has fewer functions now. It
+asks for 16-bit color, because old computers are slow.
+
+On Linux and macOS, FreeRDP is in the library `solidvnc-rdp`. FreeRDP and the
 Win32 layer of MFC both have functions with the same names, for example
 `CloseHandle`. In one program, each part would call the functions of the
 other part. `cmake/rdp.cmake` keeps them apart. The library in a package

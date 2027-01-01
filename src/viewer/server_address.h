@@ -11,7 +11,7 @@ namespace solidvnc::viewer {
 /** How the program speaks to the remote computer. */
 enum class Protocol {
     Vnc,
-    Rdp,  ///< Windows Remote Desktop. Refer to hasRdp().
+    Rdp,  ///< Windows Remote Desktop.
     Ica,  ///< Citrix servers.
     Code,  ///< A SolidVNC server that the gateway finds.
 };
@@ -37,9 +37,6 @@ ServerAddress parseServerAddress(std::string_view text);
  * @param address  The address.
  */
 std::string formatServerAddress(const ServerAddress& address);
-
-/** Tell if this program can connect to RDP servers. It is an option of the build. */
-bool hasRdp() noexcept;
 
 /** Get examples of addresses for a person. They are only for the protocols of this program. */
 std::string addressExamples();

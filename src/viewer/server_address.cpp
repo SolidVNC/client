@@ -79,17 +79,8 @@ std::string formatServerAddress(const ServerAddress& address) {
     return text;
 }
 
-bool hasRdp() noexcept {
-#ifdef SOLIDVNC_RDP
-    return true;
-#else
-    return false;
-#endif
-}
-
 std::string addressExamples() {
-    return hasRdp() ? "Examples: office-pc:1, rdp://windows-pc, ica://citrix-pc, or the code 123-456-789"
-                    : "Examples: office-pc, office-pc:1, ica://citrix-pc, or the code 123-456-789";
+    return "Examples: office-pc:1, rdp://windows-pc, ica://citrix-pc, or the code 123-456-789";
 }
 
 }  // namespace solidvnc::viewer
