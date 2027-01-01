@@ -23,6 +23,9 @@ if(SOLIDVNC_RDP AND SOLIDVNC_GUI AND NOT WIN32)
 endif()
 
 string(REGEX MATCH "-msdos" solidvnc_dos "${CLANG_RETRO_TRIPLE}")
+if(solidvnc_dos AND SOLIDVNC_RDP)
+  message(FATAL_ERROR "FreeRDP is not available for DOS. Set SOLIDVNC_RDP to OFF.")
+endif()
 
 include(cmake/dependencies.cmake)
 
