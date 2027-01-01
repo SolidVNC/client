@@ -60,8 +60,9 @@ names.
 | `shared` | `yes`, `no` | `yes` | Let other viewers stay connected |
 | `full-screen` | `yes`, `no` | `no` | Start in full screen |
 | `clipboard` | `yes`, `no` | `yes` | Share the clipboard text |
-| `sound` | `yes`, `no` | `yes` | Play the sound of a Windows Remote Desktop server on your computer |
+| `sound` | `yes`, `no` | `yes` | Play the sound of the other computer on your computer. VNC servers other than SolidVNC have no sound |
 | `chat` | `yes`, `no` | `yes` | Permit messages to and from the person at a SolidVNC server |
+| `files` | `yes`, `no` | `yes` | Send files to a SolidVNC server, and receive files that you accept |
 | `require-256-bit` | `yes`, `no` | `no` | Refuse a server without a certificate and 256-bit encryption |
 | `scaling` | `fit`, `actual`, `resize` | `fit` | Refer to the list below |
 | `preview` | `yes`, `no` | `yes` | Keep a small picture of the screen of a saved computer |
@@ -74,7 +75,7 @@ they can. Other servers use a different encoding.
 - `actual` shows each remote pixel as one local pixel.
 - `resize` asks the server to change the size of the remote screen.
 
-Only encrypted connections to SolidVNC servers have `chat`.
+Only encrypted connections to SolidVNC servers have `chat` and `files`.
 
 `shared` and `encoding` have no function for Windows Remote Desktop and
 Citrix. `clipboard` and `resize` have no function for Citrix, and

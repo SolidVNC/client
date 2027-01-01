@@ -4,12 +4,14 @@
 #include <utility>
 
 #include "screens.h"
+#include "solidvnc/files/local_files.h"
 
 namespace solidvnc::test {
 
-SolidVncServer::SolidVncServer(Size size, Feature features)
+SolidVncServer::SolidVncServer(Size size, Feature features, std::string directory)
     : screen_(size, "test computer"), features_(features), credentials_(tls::Credentials::generate("test")),
-      listener_({"127.0.0.1", 0}), thread_([this] {
+      listener_({"127.0.0.1", 0}), files_(std::make_unique<LocalFiles>(std::move(directory)), *this),
+      thread_([this] {
           auto stream = listener_.accept();
           if (stream) {
               rfb::ServerOptions options;
@@ -20,9 +22,11 @@ SolidVncServer::SolidVncServer(Size size, Feature features)
                   const std::scoped_lock lock(mutex_);
                   session_ = std::make_unique<rfb::ServerSession>(std::move(stream), screen_, credentials_, *this,
                                                                   options);
+                  joinFiles(files_, session_->files(), "the client", true);
                   changed_.notify_all();
               }
               session_->run();
+              leaveFiles();
           }
           const std::scoped_lock lock(mutex_);
           ended_ = true;
@@ -50,6 +54,16 @@ rfb::ServerSession* SolidVncServer::session() {
 bool SolidVncServer::sendChat(const std::string& text, const std::string& sender) {
     rfb::ServerSession* const target = session();
     return target != nullptr && target->sendChat(text, sender);
+}
+
+void SolidVncServer::sendFiles(const std::string& path) {
+    if (session() == nullptr) return;
+    for (const FileToSend& file : filesToSend(path)) files_.send(filePeer(), file);
+}
+
+bool SolidVncServer::sendSound(const SoundFormat& format, std::span<const std::int16_t> samples) {
+    rfb::ServerSession* const target = session();
+    return target != nullptr && target->sendSound(format, samples);
 }
 
 void SolidVncServer::permit(Feature features) {

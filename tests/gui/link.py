@@ -91,8 +91,8 @@ def select_program(desktop, application, output):
     for letter in ["Tab"] * 4 + ["space"]:
         desktop.key(letter)
     time.sleep(2)
-    # Go to the names of the pages, select the second page, and go to its sixth check box.
-    for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * 8 + ["space"]:
+    # Go to the names of the pages, select the second page, and go to its seventh check box.
+    for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * 9 + ["space"]:
         desktop.key(letter)
     time.sleep(1)
     desktop.screenshot().save(output)

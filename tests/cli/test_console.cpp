@@ -7,8 +7,13 @@
 
 #include "cli/actions.h"
 #include "cli/console.h"
+#include "cli/console_viewer.h"
 #include "cli/png.h"
 #include "screens.h"
+#include "solidvnc/base/disk_file.h"
+#include "solidvnc/base/files.h"
+#include "solidvnc_server.h"
+#include "temporary_directory.h"
 #include "viewer/unicode.h"
 
 using namespace solidvnc;
@@ -94,4 +99,31 @@ TEST_CASE("The command line refuses wrong steps before it connects") {
         ConsoleCommandLine line(ViewerOptions{});
         CHECK_THROWS_AS(line.parse({"pc", wrong}), OptionError);
     }
+}
+
+TEST_CASE("The program sends and saves files") {
+    const test::TemporaryDirectory settings("settings");
+    const test::TemporaryDirectory files("files");
+    const test::TemporaryDirectory serverDirectory("server");
+    const test::TemporaryDirectory downloads("downloads");
+    writeFile(files.file("a.txt"), "first");
+    writeFile(files.file("b.txt"), "second");
+    test::SolidVncServer server({64, 48}, Feature::FilesToServer | Feature::FilesToClient, serverDirectory.path);
+    ConsoleViewer viewer({server.address(), {}}, ServerTrust(settings.file("known.txt")), std::chrono::seconds(20),
+                         true, downloads.path);
+    viewer.waitForPicture();
+    viewer.sendFiles(files.path);
+    CHECK(readFile(joinPath(serverDirectory.file("files"), "a.txt")) == "first");
+    CHECK(readFile(joinPath(serverDirectory.file("files"), "b.txt")) == "second");
+    // The second step must not use the result of the first one.
+    viewer.sendFiles(files.file("a.txt"));
+    CHECK(readFile(serverDirectory.file("a.txt")) == "first");
+    CHECK_THROWS(viewer.sendFiles(files.file("none.txt")));
+
+    server.sendFiles(files.file("b.txt"));
+    while (diskEntry(downloads.file("b.txt"), true).type != DiskEntryType::File) {
+        viewer.wait(std::chrono::milliseconds(50));
+    }
+    CHECK(readFile(downloads.file("b.txt")) == "second");
+    viewer.close();
 }

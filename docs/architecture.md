@@ -52,6 +52,22 @@ and `ChatLog` contains their text. The interface gets a maximum of 100 waiting
 messages, and `ChatLog` has a maximum of 30,000 bytes. Thus a server cannot
 fill the memory.
 
+## Files
+
+The `FileExchange` of the core does the transfers. `ViewerConnection` starts
+it when the connection permits files, and sends `TransfersChanged` after each
+change of the list.
+
+`filesToSend()` can need a long time for a large folder. Thus it has its own
+thread.
+
+`FilesWindow` compares the new list with the lines on the screen, and draws
+only the lines that changed. It shows a maximum of 100 waiting files, because
+a folder can have many thousands.
+
+`SideWindow` is the base class of `ChatWindow` and `FilesWindow`. It opens a
+window with or without the keyboard.
+
 ## Threads
 
 `ViewerConnection` has two threads. One thread reads from the server. The

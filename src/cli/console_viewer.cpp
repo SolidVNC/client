@@ -3,20 +3,24 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
 #include "cli/console.h"
 #include "solidvnc/base/files.h"
+#include "solidvnc/files/local_files.h"
+#include "viewer/transfer_list.h"
 #include "viewer/unicode.h"
 
 namespace solidvnc::viewer {
 
-ConsoleViewer::ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout,
-                             bool acceptNew)
-    : timeout_(timeout), acceptNew_(acceptNew), connection_(target, ServerTrust(knownServersPath()), [this] {
+ConsoleViewer::ConsoleViewer(const SavedConnection& target, ServerTrust trust,
+                             std::chrono::milliseconds timeout, bool acceptNew, const std::string& saveFiles)
+    : timeout_(timeout), acceptNew_(acceptNew), saveFiles_(!saveFiles.empty()),
+      connection_(target, std::move(trust), [this] {
           const std::scoped_lock lock(mutex_);
           woken_ = true;
           changed_.notify_all();
-      }) {}
+      }, ViewerConnection::kUsualScreen, saveFiles) {}
 
 bool ConsoleViewer::process(Clock::time_point end) {
     {
@@ -53,6 +57,30 @@ void ConsoleViewer::sendChat(const std::string& text) {
         if (!process(end)) throw UnsupportedError("The other computer does not permit chat.");
     }
     connection_.sendChat(text);
+}
+
+void ConsoleViewer::sendFiles(const std::string& path) {
+    const auto end = Clock::now() + timeout_;
+    while (!canSend_) {
+        if (!process(end)) throw UnsupportedError("The other computer does not accept files.");
+    }
+    std::vector<FileToSend> files = filesToSend(path);
+    if (files.empty()) throw Error(EndReason::InternalError, "There is no file to send in " + path);
+
+    const std::ptrdiff_t count = std::ssize(files);
+    const TransferNumber last = transfers_.empty() ? 0 : transfers_.back().number;
+    const auto countSent = [&](auto condition) {
+        return std::ranges::count_if(transfers_, [&](const FileTransfer& item) {
+            return item.outgoing && item.number > last && condition(item);
+        });
+    };
+    connection_.sendFiles(std::move(files));
+    while (countSent([](const FileTransfer& item) { return !isPending(item); }) < count) {
+        process(Clock::time_point::max());
+    }
+    if (countSent([](const FileTransfer& item) { return item.step == TransferStep::Done; }) < count) {
+        throw Error(EndReason::InternalError, "The other computer did not get all files.");
+    }
 }
 
 void ConsoleViewer::wait(std::optional<std::chrono::milliseconds> time) {
@@ -137,6 +165,25 @@ void ConsoleViewer::handle(const event::ChatReceived& event) {
 
 void ConsoleViewer::handle(const event::ChatSent& event) {
     if (!event.sent) std::fputs("The other computer did not get the message.\n", stderr);
+}
+
+void ConsoleViewer::handle(const event::FilesChanged& event) { canSend_ = event.canSend; }
+
+void ConsoleViewer::handle(const event::TransfersChanged&) {
+    const std::vector<FileTransfer> before = std::exchange(transfers_, connection_.transfers());
+    for (const FileTransfer& item : transfers_) {
+        const auto old = std::ranges::find(before, item.number, &FileTransfer::number);
+        if (old != before.end() && old->step == item.step) continue;
+        const std::string name = printable(item.name);
+        if (item.step == TransferStep::Question && saveFiles_) {
+            connection_.acceptFile(item.number);
+        } else if (item.step == TransferStep::Question) {
+            std::fprintf(stderr, "Refused the file %s. To accept files, use --save-files.\n", name.c_str());
+            connection_.stopFile(item.number);
+        } else if (!isPending(item)) {
+            std::printf("File: %s: %s\n", name.c_str(), transferStatus(item).c_str());
+        }
+    }
 }
 
 void ConsoleViewer::handle(const event::Bell&) { std::puts("Bell"); }

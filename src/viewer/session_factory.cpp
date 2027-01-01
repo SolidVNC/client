@@ -29,7 +29,9 @@ std::unique_ptr<Session> makeVncSession(const Endpoint& server, const ViewerOpti
     rfb::ClientOptions settings;
     if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
     settings.shared = options.shared;
-    if (options.chat) settings.features = Feature::Chat;
+    if (options.chat) settings.features = settings.features | Feature::Chat;
+    if (options.files) settings.features = settings.features | Feature::FilesToServer | Feature::FilesToClient;
+    if (options.sound) settings.features = settings.features | Feature::Sound;
     settings.encodings = encodingList(options.encoding);
     return std::make_unique<rfb::ClientSession>(TcpStream::connect(server, kConnectTime, &stop), listener,
                                                 std::move(settings));

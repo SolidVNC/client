@@ -13,11 +13,12 @@
 #          certificate manager.
 #          The default is all of these. Three more parts are not for all
 #          programs: rdp needs a program with RDP and the FreeRDP shadow
-#          server, no-manager needs the program for Linux, and chat needs the
-#          program CHAT_SERVER.
+#          server, no-manager needs the program for Linux. The parts chat,
+#          files and sound need the program TEST_SERVER. The last two of them also
+#          need the program for Linux.
 #
 # Environment:
-#   CHAT_SERVER   The path of build/tests/chat_server, for the part chat.
+#   TEST_SERVER   The path of build/tests/test_server, for the parts chat, files and sound.
 #   WINDOWED=yes  Use a small window and not full screen. Wine holds the mouse
 #                 in a window with full screen, and stops in an endless loop
 #                 when the program is for Windows 95.
@@ -25,7 +26,7 @@ set -u
 program=$(realpath "$1")
 mkdir -p "$2"
 shots=$(realpath "$2")
-[ -z "${CHAT_SERVER:-}" ] || export CHAT_SERVER=$(realpath "$CHAT_SERVER")
+[ -z "${TEST_SERVER:-}" ] || export TEST_SERVER=$(realpath "$TEST_SERVER")
 shift 2
 size=1024x768
 local_size=$size
@@ -529,14 +530,22 @@ test_rdp() {
   check "the menu closes the RDP connection" eventually ended
 }
 
-test_chat() {
-  "$CHAT_SERVER" >address.txt &
+# Connect to the SolidVNC server, and accept it.
+#
+# Parameters:
+#   $1...  The parameters of the server.
+connect_solidvnc() {
+  "$TEST_SERVER" "$@" >address.txt &
   eventually received address.txt ::
   start "$(cat address.txt)"
   eventually window '^Is this the correct computer'
   settle
   user key alt+o
   eventually window '^test computer - SolidVNC \(F8'
+}
+
+test_chat() {
+  connect_solidvnc chat
   check "a message opens the chat window" eventually window '^Chat - test computer$'
   settle
   check "the viewer keeps the keyboard" viewer_has_focus
@@ -559,6 +568,84 @@ test_chat() {
   settle
   user key Escape
   settle
+  menu c
+  check "the menu closes the connection" eventually ended
+}
+
+test_files() {
+  mkdir server holiday
+  echo 'a photo' >holiday/photo.jpg
+  echo 'a letter' >holiday/letter.txt
+  echo 'from here' >report.txt
+  # The program saves the files in the directory Downloads.
+  export HOME=$work
+  connect_solidvnc files server holiday
+  check "an offered file opens the files window" eventually window '^Files - test computer$'
+  settle
+  check "the viewer keeps the keyboard" viewer_has_focus
+  check "the program saves no file without an answer" not has_file 'Downloads/holiday*'
+  menu l
+  settle
+  user key alt+l
+  check "the program saves the files" eventually cmp -s holiday/photo.jpg Downloads/holiday/photo.jpg
+  check "the program saves all files" eventually cmp -s holiday/letter.txt Downloads/holiday/letter.txt
+  user key alt+f
+  eventually window '^Open$'
+  settle
+  user key alt+n
+  user type "$work/report.txt"
+  user key Return
+  check "the server gets the file" eventually cmp -s report.txt server/report.txt
+  shot files
+  # A large file stays active for some time.
+  truncate -s 20G film.mkv
+  user key alt+f
+  eventually window '^Open$'
+  settle
+  user key alt+n
+  user type "$work/film.mkv"
+  user key Return
+  settle
+  shot files-active
+  user key Escape
+  check "the files window closes" eventually no_window '^Files - '
+  settle
+  menu c
+  check "the viewer asks before it stops a file" eventually window '^SolidVNC$'
+  shot files-question
+  user key Return
+  settle
+  check "the connection continues" window '^test computer - SolidVNC'
+  menu c
+  settle
+  user key alt+y
+  check "the answer Yes closes the connection" eventually ended
+}
+
+# Tell if a file has a tone of 1000 Hz. The codec changes the samples, thus
+# count the waves. The file does not have the last ones before the program ends.
+#
+# Parameters:
+#   $1  The file with 16-bit stereo samples.
+has_tone() {
+  python3 - "$1" <<'EOF'
+import array, sys
+samples = array.array("h", open(sys.argv[1], "rb").read())[::2]
+starts = [i for i in range(1, len(samples)) if samples[i - 1] < 0 <= samples[i]]
+waves = sum(1 for a, b in zip(starts, starts[1:]) if abs(b - a - 48) <= 1)
+sys.exit(not (waves > 500 and max(samples) > 8000))
+EOF
+}
+
+# The sound device of this part is a file.
+test_sound() {
+  cat >asound.conf <<EOF
+pcm.!default { type file format raw file "$work/sound.raw" slave.pcm { type null } }
+ctl.!default { type null }
+EOF
+  export ALSA_CONFIG_PATH=$work/asound.conf
+  connect_solidvnc sound
+  check "the sound of the server comes to the device" eventually has_tone sound.raw
   menu c
   check "the menu closes the connection" eventually ended
 }

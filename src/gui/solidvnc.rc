@@ -23,6 +23,7 @@ BEGIN
     MENUITEM "&Send F8", ID_VIEWER_SEND_F8
     MENUITEM SEPARATOR
     MENUITEM "C&hat...", ID_VIEWER_CHAT
+    MENUITEM "Fi&les...", ID_VIEWER_FILES
     MENUITEM "Connection &information...", ID_VIEWER_INFO
     MENUITEM "&Close connection", ID_VIEWER_CLOSE
   END
@@ -135,6 +136,22 @@ BEGIN
   DEFPUSHBUTTON "&Send", IDOK, 164, 152, 54, 14
 END
 
+IDD_FILES DIALOGEX 0, 0, 330, 196
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+CAPTION "Files"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  LTEXT "Files", IDC_FILES_HEADING, 12, 8, 120, 20
+  PUSHBUTTON "Send &files...", IDC_FILES_SEND, 150, 9, 80, 14
+  PUSHBUTTON "Send a f&older...", IDC_FILES_SEND_FOLDER, 238, 9, 80, 14
+  CONTROL "", IDC_FILES_LIST, "SysListView32", 0x8009 | WS_BORDER | WS_TABSTOP, 12, 32, 306, 120
+  LTEXT "", IDC_FILES_SUMMARY, 12, 158, 306, 10
+  PUSHBUTTON "&Accept", IDC_FILES_ACCEPT, 12, 174, 70, 14
+  PUSHBUTTON "Accept a&ll", IDC_FILES_ACCEPT_ALL, 88, 174, 70, 14
+  PUSHBUTTON "S&top", IDC_FILES_STOP, 172, 174, 70, 14
+  PUSHBUTTON "&Clear the list", IDC_FILES_CLEAR, 248, 174, 70, 14
+END
+
 IDD_DISPLAY_PAGE DIALOGEX 0, 0, 220, 110
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Display"
@@ -147,7 +164,7 @@ BEGIN
   AUTOCHECKBOX "&Start in full screen", IDC_FULL_SCREEN, 7, 74, 200, 10, WS_GROUP | WS_TABSTOP
 END
 
-IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 150
+IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 163
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Connection"
 FONT 8, "MS Shell Dlg"
@@ -155,14 +172,15 @@ BEGIN
   AUTOCHECKBOX "&View only (send no keys and no mouse)", IDC_VIEW_ONLY, 7, 6, 206, 10
   AUTOCHECKBOX "&Let other viewers stay connected", IDC_SHARED, 7, 19, 206, 10
   AUTOCHECKBOX "&Share the clipboard text", IDC_CLIPBOARD, 7, 32, 206, 10
-  AUTOCHECKBOX "&Play the sound of a Windows Remote Desktop server", IDC_SOUND, 7, 45, 206, 10
+  AUTOCHECKBOX "&Play the sound of the other computer", IDC_SOUND, 7, 45, 206, 10
   AUTOCHECKBOX "C&hat with the person at a SolidVNC server", IDC_CHAT, 7, 58, 206, 10
-  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 71, 206, 10
-  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 84, 206, 10
-  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 97, 206, 10
-  LTEXT "&Encoding:", -1, 7, 116, 40, 10
-  COMBOBOX IDC_ENCODING, 50, 114, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 133, 130, 14
+  AUTOCHECKBOX "Send and receive &files with a SolidVNC server", IDC_FILES, 7, 71, 206, 10
+  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 84, 206, 10
+  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 97, 206, 10
+  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 110, 206, 10
+  LTEXT "&Encoding:", -1, 7, 129, 40, 10
+  COMBOBOX IDC_ENCODING, 50, 127, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 146, 130, 14
 END
 
 IDD_COMPUTER_PAGE DIALOGEX 0, 0, 220, 124

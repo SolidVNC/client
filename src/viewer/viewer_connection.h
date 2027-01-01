@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "solidvnc/base/session.h"
+#include "solidvnc/files/file_exchange.h"
 #include "viewer/connection_file.h"
 #include "viewer/server_trust.h"
 
@@ -76,6 +77,10 @@ struct ChatSent {
     std::string text;
     bool sent;
 };
+/** The other computer permitted or stopped the files. At the start, it permits none. */
+struct FilesChanged { bool canSend; };
+/** The list of the file transfers changed. Refer to ViewerConnection::transfers(). */
+struct TransfersChanged {};
 struct Bell {};
 /** The last event. */
 struct Ended { SessionResult result; };
@@ -84,7 +89,8 @@ struct Ended { SessionResult result; };
 using Event = std::variant<event::Connected, event::SecurityKnown, event::IdentityKnown,
                            event::TrustNeeded, event::CredentialsNeeded, event::NameChanged,
                            event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
-                           event::ChatChanged, event::ChatReceived, event::ChatSent, event::Bell, event::Ended>;
+                           event::ChatChanged, event::ChatReceived, event::ChatSent, event::FilesChanged,
+                           event::TransfersChanged, event::Bell, event::Ended>;
 
 /**
  * A connection to a remote computer, for one viewer.
@@ -107,10 +113,12 @@ public:
      * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function. There are no calls after the destructor.
      * @param screen  The size to ask for, if the server makes a new screen for each user.
+     * @param downloads  The directory for the received files, or an empty text
+     *                for the usual one of the user.
      * @throws std::invalid_argument  The address or a setting is not correct.
      */
     ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake,
-                     Size screen = kUsualScreen);
+                     Size screen = kUsualScreen, std::string downloads = {});
 
     /** The size to ask for if there is no local screen, for example in the command-line viewer. */
     static constexpr Size kUsualScreen{1024, 768};
@@ -179,6 +187,39 @@ public:
      * @param text  The UTF-8 text, with up to kMaxChat bytes.
      */
     void sendChat(std::string text);
+
+    /**
+     * Send files and folders. The TransfersChanged event shows that they are in the list.
+     * @param paths  The UTF-8 paths.
+     */
+    void sendFiles(std::vector<std::string> paths);
+
+    /**
+     * Send files that are known already.
+     * @param files  The files. Refer to filesToSend().
+     */
+    void sendFiles(std::vector<FileToSend> files);
+
+    /** Get the file transfers, with the oldest one first. */
+    std::vector<FileTransfer> transfers() const;
+
+    /**
+     * Accept a file that the other computer offers.
+     * @param transfer  The number of the transfer.
+     */
+    void acceptFile(TransferNumber transfer);
+
+    /** Accept all files of this connection, now and later. */
+    void acceptAllFiles();
+
+    /**
+     * Stop a transfer, or refuse an offered file.
+     * @param transfer  The number of the transfer.
+     */
+    void stopFile(TransferNumber transfer);
+
+    /** Remove the transfers that ended from the list. */
+    void clearTransfers();
 
     /**
      * Ask the server for a different screen size.

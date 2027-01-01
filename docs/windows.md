@@ -107,6 +107,40 @@ chat in the view-only mode. The messages go away when the connection ends.
 To refuse the chat, clear **Chat with the person at a SolidVNC server** in
 the options.
 
+## Files
+
+![The files window](images/files.png)
+
+You can send files and folders, and receive them. The other computer must
+have a SolidVNC server that permits it, and the connection must be encrypted.
+
+To send files, drop them on the remote screen. As an alternative:
+
+1. Push **F8** and select **Files**.
+2. Select **Send files** or **Send a folder**.
+
+The files window opens without your action when the other computer offers a
+file. Your keys continue to go to the remote screen. Select a file and then
+**Accept** or **Refuse**. **Accept all** also accepts all later files of this
+connection.
+
+| System | Directory for the received files |
+| --- | --- |
+| Windows Vista and later, macOS | **Downloads** |
+| Windows 95 to XP | **My Documents** |
+| Linux | The download directory of the desktop, usually `Downloads` |
+| DOS | `DOWNLOAD`, in the directory of the program |
+
+A received file never replaces a file that you have. It gets a number in its
+name if that is necessary.
+
+If a transfer stops before its end, send the same file again. It continues
+from the last position. The program asks you before it closes a connection
+with active transfers.
+
+To refuse all files, clear **Send and receive files with a SolidVNC server**
+in the options.
+
 ## Windows Remote Desktop
 
 To connect to a Windows computer with its own remote desktop function (RDP),
@@ -170,6 +204,7 @@ All keys go to the remote computer, but F8 opens the menu:
 | Send Ctrl+Alt+Del | Send this key combination |
 | Send F8 | Send the F8 key |
 | Chat | Open the [chat](#chat). The entry is gray if the other computer does not permit it. |
+| Files | Open the [files](#files). The entry is gray if the other computer does not permit it. |
 | Connection information | Show the next window |
 | Close connection | Stop |
 

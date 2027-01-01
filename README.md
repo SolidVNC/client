@@ -20,6 +20,12 @@ and then connects.
 **You can write to the person at the other computer.** When that computer has
 a SolidVNC server, open the chat from the menu.
 
+**You can send files and folders.** Drop them on the remote screen of a
+SolidVNC server. If a transfer stops, send the file again, and it continues.
+Files from the other computer come only when you accept them.
+
+<p align="center"><img src="docs/images/files.png" alt="The files window, with the files that went to and came from the other computer" width="500"></p>
+
 **It works with the VNC servers that you have.** We test each change with a
 TigerVNC server.
 

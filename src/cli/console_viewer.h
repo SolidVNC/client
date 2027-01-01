@@ -16,10 +16,14 @@ public:
     /**
      * Start to connect.
      * @param target   The computer and the settings.
+     * @param trust    The known servers.
      * @param timeout  The maximum time to wait for the server.
      * @param acceptNew  True to accept a new server without a question.
+     * @param saveFiles  The directory for files from the other computer. With
+     *     an empty text, the program refuses them.
      */
-    ConsoleViewer(const SavedConnection& target, std::chrono::milliseconds timeout, bool acceptNew);
+    ConsoleViewer(const SavedConnection& target, ServerTrust trust, std::chrono::milliseconds timeout,
+                  bool acceptNew, const std::string& saveFiles);
 
     /** Get the connection. */
     ViewerConnection& connection() noexcept { return connection_; }
@@ -47,6 +51,13 @@ public:
      */
     void sendChat(const std::string& text);
 
+    /**
+     * Send a file or a folder. The function waits until the other computer has it.
+     * @param path  The UTF-8 path.
+     * @throws Error  The connection ended, or the other computer did not get all files.
+     */
+    void sendFiles(const std::string& path);
+
     /** Send the last input and end the connection. */
     void close();
 
@@ -73,6 +84,8 @@ private:
     void handle(const event::ChatChanged& event);
     void handle(const event::ChatReceived& event);
     void handle(const event::ChatSent& event);
+    void handle(const event::FilesChanged& event);
+    void handle(const event::TransfersChanged&);
     void handle(const event::Bell&);
     void handle(const event::Ended& event);
 
@@ -82,8 +95,11 @@ private:
 
     std::chrono::milliseconds timeout_;
     bool acceptNew_;
+    bool saveFiles_;  ///< Accept all files from the other computer.
     bool hasPicture_ = false;
-    bool chat_ = false;  ///< The other computer permits chat.
+    bool chat_ = false;     ///< The other computer permits chat.
+    bool canSend_ = false;  ///< The other computer accepts files.
+    std::vector<FileTransfer> transfers_;
     std::optional<SessionResult> result_;
     ViewerConnection connection_;  ///< The last member, because its threads use the others.
 };

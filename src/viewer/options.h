@@ -25,6 +25,7 @@ struct ViewerOptions {
     bool clipboard = true;
     bool sound = true;
     bool chat = true;
+    bool files = true;
     bool require256Bit = false;
     bool preview = true;
     ScaleMode scaling = ScaleMode::Fit;

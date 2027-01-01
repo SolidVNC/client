@@ -8,8 +8,10 @@ add_library(solidvnc_gui STATIC
   computer_dialog.cpp
   cursor.cpp
   dialogs.cpp
+  files_window.cpp
   process.cpp
   remote_view.cpp
+  side_window.cpp
   style.cpp
   viewer_app.cpp
   viewer_frame.cpp)

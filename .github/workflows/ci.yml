@@ -107,15 +107,16 @@ jobs:
             clang llvm libx11-dev tigervnc-standalone-server tigervnc-tools
             tigervnc-common xvfb xterm openbox xdotool xclip x11-utils
             hsetroot imagemagick openssl fonts-liberation freerdp3-dev freerdp3-shadow-x11
+            libasound2t64
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
             -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
-          cmake --build build --target solidvnc solidvnc-manager solidvnc-cli chat_server
+          cmake --build build --target solidvnc solidvnc-manager solidvnc-cli test_server
       - name: Test the windows
-        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat no-manager
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat files sound no-manager
         env:
-          CHAT_SERVER: build/tests/chat_server
+          TEST_SERVER: build/tests/test_server
       # The programs must find their library for RDP after the installation.
       - name: Test the installed program
         run: |
