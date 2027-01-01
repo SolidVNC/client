@@ -19,7 +19,7 @@ namespace solidvnc::viewer {
  * @param server    The server.
  * @param options   The settings of the connection.
  * @param screen    The size to ask for, if the server makes a new screen for
- *     each user. RDP servers do this, and VNC servers do not.
+ *     each user. RDP and Citrix servers do this, and VNC servers do not.
  * @param listener  Receives the events. It must exist longer than the session.
  * @param stop      Set it to true to stop the connection attempt.
  * @throws Error  The program cannot connect, or it does not have the protocol.

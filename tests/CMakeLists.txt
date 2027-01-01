@@ -37,6 +37,6 @@ solidvnc_test(viewer
   viewer/test_shape.cpp
   viewer/test_sound.cpp
   viewer/test_thumbnail.cpp)
-target_link_libraries(test_viewer PRIVATE solidvnc_dos)
+target_link_libraries(test_viewer PRIVATE solidvnc::ica solidvnc_dos)
 solidvnc_test(console cli/test_console.cpp)
 target_link_libraries(test_console PRIVATE solidvnc_zlib)

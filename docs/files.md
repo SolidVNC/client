@@ -11,19 +11,22 @@ You can write the computer in one of these forms:
 | `HOST::PORT` | `office-pc::6000` | The port that you give |
 | `rdp://HOST` | `rdp://office-pc` | Windows Remote Desktop, port 3389 |
 | `rdp://HOST::PORT` | `rdp://office-pc::3390` | Windows Remote Desktop, the port that you give |
+| `ica://HOST` | `ica://office-pc` | Citrix, port 1494 |
+| `ica://HOST::PORT` | `ica://office-pc::1495` | Citrix, the port that you give |
 
 `vnc://` before an address is also correct, but it is not necessary.
 
 [Windows Remote Desktop](windows.md#windows-remote-desktop) has more
-information about `rdp://`.
+information about `rdp://`, and [Citrix](windows.md#citrix) has more
+information about `ica://`.
 
 You can also give the name of a saved computer, or the path of a connection
 file. If a name has spaces, put it between quotation marks.
 
 ## Links
 
-The installer makes SolidVNC the program for links that start with `vnc://`
-and `rdp://`, for example on a web page:
+The installer makes SolidVNC the program for links that start with `vnc://`,
+`rdp://` and `ica://`, for example on a web page:
 
 | Link | Connects to |
 | --- | --- |
@@ -31,6 +34,7 @@ and `rdp://`, for example on a web page:
 | `vnc://office-pc:5901` | Port 5901 |
 | `rdp://office-pc` | Port 3389 |
 | `rdp://full%20address=s:office-pc:3390` | Port 3390. Microsoft uses this form. |
+| `ica://office-pc` | Port 1494 |
 
 In a link, the number is always a port, and not a display. The program asks
 you before it connects. It ignores all other data in the link, for example a
@@ -38,8 +42,8 @@ password.
 
 | System | The program for the links |
 | --- | --- |
-| Windows | SolidVNC, if no other program had them. To change it, open **Default apps** in the Windows settings. Windows 95 to 2000 have only `vnc://`. |
-| Linux | `xdg-mime default solidvnc-link.desktop x-scheme-handler/vnc` selects SolidVNC. The packages have only `vnc://`. |
+| Windows | SolidVNC, if no other program had them. To change it, open **Default apps** in the Windows settings. Windows 95 to 2000 do not have `rdp://`. |
+| Linux | `xdg-mime default solidvnc-link.desktop x-scheme-handler/vnc` selects SolidVNC for `vnc://`. |
 | macOS | macOS opens `vnc://` with its own Screen Sharing. To change it, put the two programs in **Applications**. Then open the options, and select **Open vnc:// links with SolidVNC** on the page **Connection**. Clear it to use Screen Sharing again. |
 
 The system starts `solidvnc --link LINK`. No other arguments are permitted
@@ -69,8 +73,11 @@ they can. Other servers use a different encoding.
 - `actual` shows each remote pixel as one local pixel.
 - `resize` asks the server to change the size of the remote screen.
 
-`shared` and `encoding` have no function for Windows Remote Desktop.
-`resize` needs Windows 8.1 or later on the remote computer.
+`shared` and `encoding` have no function for Windows Remote Desktop and
+Citrix. `clipboard` and `resize` have no function for Citrix, and
+`require-256-bit` refuses all Citrix servers.
+With Windows Remote Desktop, `resize` needs Windows 8.1 or later on the
+remote computer.
 
 On the command line, write `--` before the name:
 

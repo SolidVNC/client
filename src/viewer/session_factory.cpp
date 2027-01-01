@@ -6,6 +6,7 @@
 
 #include "solidvnc/base/error.h"
 #include "solidvnc/base/tcp_stream.h"
+#include "solidvnc/ica/client_session.h"
 #include "solidvnc/rfb/client_session.h"
 #ifdef SOLIDVNC_RDP
 #include "solidvnc/rdp/client_session.h"
@@ -46,15 +47,34 @@ std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOpti
     return std::make_unique<rdp::ClientSession>(server, listener, settings);
 #else
     static_cast<void>(server), static_cast<void>(options), static_cast<void>(screen), static_cast<void>(listener);
-    throw UnsupportedError("This program can connect only to VNC servers. Use an address without rdp://.");
+    throw UnsupportedError("This program cannot connect to Windows Remote Desktop. Use an address without rdp://.");
 #endif
+}
+
+/**
+ * Connect to a Citrix server. Refer to makeSession() for the parameters.
+ */
+std::unique_ptr<Session> makeIcaSession(const Endpoint& server, const ViewerOptions& options, Size screen,
+                                        SessionListener& listener, const std::atomic<bool>& stop) {
+    // The core knows no safe encryption of Citrix, thus no server can be satisfactory.
+    if (options.require256Bit) {
+        throw EncryptionError("A Citrix connection has no 256-bit encryption, and the settings make it necessary.");
+    }
+    ica::ClientOptions settings;
+    settings.screen = screen;
+    return std::make_unique<ica::ClientSession>(TcpStream::connect(server, kConnectTime, &stop), listener,
+                                                std::move(settings));
 }
 
 }  // namespace
 
 std::unique_ptr<Session> makeSession(const ServerAddress& server, const ViewerOptions& options, Size screen,
                                      SessionListener& listener, const std::atomic<bool>& stop) {
-    if (server.protocol == Protocol::Rdp) return makeRdpSession(server.endpoint, options, screen, listener);
+    switch (server.protocol) {
+        case Protocol::Rdp: return makeRdpSession(server.endpoint, options, screen, listener);
+        case Protocol::Ica: return makeIcaSession(server.endpoint, options, screen, listener, stop);
+        case Protocol::Vnc: break;
+    }
     return makeVncSession(server.endpoint, options, listener, stop);
 }
 

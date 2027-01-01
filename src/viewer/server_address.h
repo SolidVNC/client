@@ -9,7 +9,11 @@
 namespace solidvnc::viewer {
 
 /** How the program speaks to the remote computer. */
-enum class Protocol { Vnc, Rdp };
+enum class Protocol {
+    Vnc,
+    Rdp,  ///< Windows Remote Desktop. Refer to hasRdp().
+    Ica,  ///< Citrix servers.
+};
 
 /** The address of a remote computer and its protocol. */
 struct ServerAddress {

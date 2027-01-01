@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <stdexcept>
 
+#include "solidvnc/ica/framing.h"
 #include "viewer/text_lines.h"
 #include "viewer/unicode.h"
 
@@ -20,8 +21,9 @@ struct ProtocolInfo {
 };
 
 /** The first one is the protocol of an address without a prefix. */
-constexpr std::array<ProtocolInfo, 2> kProtocols{
-    {{Protocol::Vnc, "vnc://", 5900}, {Protocol::Rdp, "rdp://", 3389}}};
+constexpr std::array<ProtocolInfo, 3> kProtocols{{{Protocol::Vnc, "vnc://", 5900},
+                                                  {Protocol::Rdp, "rdp://", 3389},
+                                                  {Protocol::Ica, "ica://", ica::kPort}}};
 
 }  // namespace
 
@@ -35,7 +37,7 @@ ServerAddress parseServerAddress(std::string_view text) {
     for (const ProtocolInfo& info : kProtocols) {
         if (prefix == info.prefix) return {info.protocol, parseEndpoint(text.substr(end + 3), info.port)};
     }
-    throw std::invalid_argument("An address can start only with vnc:// or rdp://.");
+    throw std::invalid_argument("An address can start only with vnc://, rdp:// or ica://.");
 }
 
 std::string formatServerAddress(const ServerAddress& address) {
@@ -58,8 +60,8 @@ bool hasRdp() noexcept {
 }
 
 std::string addressExamples() {
-    return hasRdp() ? "Examples: office-pc, office-pc:1, or rdp://office-pc for Windows Remote Desktop"
-                    : "Examples: office-pc, office-pc:1, 192.0.2.20::5900";
+    return hasRdp() ? "Examples: office-pc:1, rdp://office-pc for Windows, or ica://office-pc for Citrix"
+                    : "Examples: office-pc, office-pc:1, or ica://office-pc for Citrix";
 }
 
 }  // namespace solidvnc::viewer
