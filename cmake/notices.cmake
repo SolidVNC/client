@@ -32,10 +32,11 @@ function(solidvnc_read_end result file)
   set(${result} "${text}" PARENT_SCOPE)
 endfunction()
 
-# The core gets these three, thus this directory does not have their variables.
+# The core gets these, thus this directory does not have their variables.
 FetchContent_GetProperties(zlib)
 FetchContent_GetProperties(mbedtls)
 FetchContent_GetProperties(zstd)
+FetchContent_GetProperties(opus)
 
 file(READ "${zlib_SOURCE_DIR}/LICENSE" text)
 solidvnc_add_notice("zlib" "${text}")
@@ -43,6 +44,8 @@ file(READ "${mbedtls_SOURCE_DIR}/LICENSE" text)
 solidvnc_add_notice("Mbed TLS (used with Apache-2.0, and changed by SolidVNC)" "${text}")
 file(READ "${zstd_SOURCE_DIR}/LICENSE" text)
 solidvnc_add_notice("zstd" "${text}")
+file(READ "${opus_SOURCE_DIR}/COPYING" text)
+solidvnc_add_notice("Opus" "${text}")
 solidvnc_add_notice("EFF large word list"
   "Copyright the Electronic Frontier Foundation, https://www.eff.org/dice\n\
 License: Creative Commons Attribution 4.0 International,\n\
