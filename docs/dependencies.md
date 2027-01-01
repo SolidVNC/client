@@ -41,5 +41,6 @@ CMake applies the files in `patches` to MFC:
 | `0002-dialogs.patch` | Lets the Tab key leave a combo box. Gives the keyboard to the default button of a message box, and not to the first one. Makes the buttons of a message box larger on a high-resolution screen. |
 | `0003-dos.patch` | Makes MFC compile with the present DOS sysroot. Reads the keys up and down from the keyboard interrupt. Adds the mouse wheel. Makes windows, fonts and pictures faster on a slow computer. |
 | `0004-program-path.patch` | Lets a program on Linux find its resources when the shell finds the program in `PATH`. |
+| `0005-window-size.patch` | Ignores a late report from X11 about an old size of a window. Without this, a program with full screen and no window manager changes its size again and again. |
 
 Remove a patch when MFC contains the change.

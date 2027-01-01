@@ -39,6 +39,9 @@ sudo apt-get install freerdp3-shadow-x11
 tests/gui/run.sh build/src/gui/solidvnc screenshots rdp
 ```
 
+The part `no-manager` is also not in the default list. It uses full screen
+without a window manager, which is possible only with the program for Linux.
+
 The part `manager` starts `solidvnc-manager` from the same directory.
 
 To do only some parts, write their names at the end of the command.

@@ -113,7 +113,7 @@ jobs:
             -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
       - name: Test the windows
-        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp no-manager
       # The programs must find their library for RDP after the installation.
       - name: Test the installed program
         run: |
