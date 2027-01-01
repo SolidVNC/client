@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "solidvnc_server.h"
 
+#include <chrono>
 #include <utility>
+#include <vector>
 
 #include "screens.h"
 #include "solidvnc/files/local_files.h"
@@ -68,6 +70,28 @@ bool SolidVncServer::sendSound(const SoundFormat& format, std::span<const std::i
 
 void SolidVncServer::permit(Feature features) {
     if (rfb::ServerSession* const target = session()) target->permit(features);
+}
+
+void SolidVncServer::fill(Pixel color) {
+    const Size size = screen_.layout().size;
+    const std::vector<Pixel> pixels(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height), color);
+    const Rect all[] = {{0, 0, size.width, size.height}};
+    screen_.update(pixels.data(), size.width, all);
+}
+
+void SolidVncServer::announceRecording(bool on) {
+    if (rfb::ServerSession* const target = session()) target->announceRecording(on);
+}
+
+bool SolidVncServer::waitForRecording(bool on) {
+    std::unique_lock lock(mutex_);
+    return changed_.wait_for(lock, std::chrono::seconds(20), [&] { return clientRecords_ == on; });
+}
+
+void SolidVncServer::onRecordingChanged(bool on) {
+    const std::scoped_lock lock(mutex_);
+    clientRecords_ = on;
+    changed_.notify_all();
 }
 
 void SolidVncServer::wait() {

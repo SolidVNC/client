@@ -21,7 +21,8 @@ information about `rdp://`, and [Citrix](windows.md#citrix) has more
 information about `ica://`.
 
 You can also give the name of a saved computer, or the path of a connection
-file. If a name has spaces, put it between quotation marks.
+file or a [recording](windows.md#recordings), for example `office.svr`. If a
+name has spaces, put it between quotation marks.
 
 ## Links
 

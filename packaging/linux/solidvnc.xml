@@ -5,4 +5,9 @@
     <icon name="solidvnc"/>
     <glob pattern="*.solidvnc"/>
   </mime-type>
+  <mime-type type="application/x-solidvnc-recording">
+    <comment>SolidVNC recording</comment>
+    <icon name="solidvnc"/>
+    <glob pattern="*.svr"/>
+  </mime-type>
 </mime-info>

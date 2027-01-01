@@ -68,6 +68,20 @@ a folder can have many thousands.
 `SideWindow` is the base class of `ChatWindow` and `FilesWindow`. It opens a
 window with or without the keyboard.
 
+## Recordings
+
+The core writes and reads the files. `SessionRecording` keeps a copy of the
+remote screen, and gives it to the `Recorder` of the core. The sender thread
+starts and stops a recording, because this can need time for the disk.
+
+Before the start, `ViewerConnection` tells the server. The server permits the
+recording or refuses it. If it cannot tell the persons, the event
+`RecordingChanged` has the step `TellPeople`, and the window asks the user.
+
+The `Player` of the core is also a `Session`. Thus the window shows a
+recording as it shows a connection, and only adds `PlayerBar`. `WindowBar` is
+the base class of this bar and of `NoticeBar`, the sign for a recording.
+
 ## Threads
 
 `ViewerConnection` has two threads. One thread reads from the server. The

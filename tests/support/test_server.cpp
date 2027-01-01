@@ -7,6 +7,7 @@
 //   chat             Send a chat message first.
 //   files DIR PATH   Save the files in DIR, and send the file or folder PATH first.
 //   sound            Play a tone of 1000 Hz for one second.
+//   recording        Change the color of the screen each 0.1 seconds.
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -51,6 +52,17 @@ void playSound(test::SolidVncServer& server) {
     }
 }
 
+/**
+ * Change the color of the screen for 60 seconds.
+ * @param server  The server.
+ */
+void changeColors(test::SolidVncServer& server) {
+    for (std::uint32_t step = 0; step < 600; ++step) {
+        server.fill(0x204080 + step % 16 * 0x080400);
+        std::this_thread::sleep_for(milliseconds(100));
+    }
+}
+
 }  // namespace
 
 /**
@@ -62,16 +74,19 @@ void playSound(test::SolidVncServer& server) {
 int main(int count, char** values) {
     const std::string part = count > 1 ? values[1] : "";
     const bool files = part == "files" && count == 4;
-    if (!files && part != "chat" && part != "sound") {
-        std::fputs("Usage: test_server chat | files DIR PATH | sound\n", stderr);
+    const bool recording = part == "recording";
+    if (!files && !recording && part != "chat" && part != "sound") {
+        std::fputs("Usage: test_server chat | files DIR PATH | sound | recording\n", stderr);
         return 2;
     }
-    const Feature features = Feature::Chat | Feature::FilesToServer | Feature::FilesToClient | Feature::Sound;
+    const Feature features = Feature::Chat | Feature::FilesToServer | Feature::FilesToClient | Feature::Sound |
+                             Feature::Recording;
     test::SolidVncServer server({640, 400}, features, files ? values[2] : ".");
     std::puts(server.address().c_str());
     std::fflush(stdout);
     if (files) server.sendFiles(values[3]);
     else if (part == "sound") playSound(server);
+    else if (recording) changeColors(server);
     else eventually([&] { return server.sendChat("Welcome"); });
     server.wait();
     return 0;

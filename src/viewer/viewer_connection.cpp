@@ -10,7 +10,10 @@
 
 #include "solidvnc/base/files.h"
 #include "solidvnc/files/local_files.h"
+#include "solidvnc/record/player.h"
+#include "solidvnc/record/recording_file.h"
 #include "viewer/session_factory.h"
+#include "viewer/session_recording.h"
 #include "viewer/sound_output.h"
 
 namespace solidvnc::viewer {
@@ -34,7 +37,12 @@ struct ChatInput {
 struct SizeInput {
     Size size;
 };
-using Input = std::variant<KeyInput, PointerInput, ClipboardInput, ChatInput, SizeInput>;
+/** Starts a recording, or ends it if the path is empty. */
+struct RecordingInput {
+    std::string path;
+    bool peopleKnow;
+};
+using Input = std::variant<KeyInput, PointerInput, ClipboardInput, ChatInput, SizeInput, RecordingInput>;
 
 /**
  * Send one input to the session.
@@ -52,6 +60,7 @@ bool sendInput(Session& session, const Input& input) {
         bool operator()(const ClipboardInput& clipboard) { return session.sendClipboard(clipboard.text); }
         bool operator()(const ChatInput& chat) { return session.sendChat(chat.text); }
         bool operator()(const SizeInput& change) { return session.requestDesktopSize(change.size); }
+        bool operator()(const RecordingInput&) { return false; }  // The worker does this.
     };
     return std::visit(Sender{session}, input);
 }
@@ -65,7 +74,8 @@ bool onlyLastCounts(const Event& item) {
            std::holds_alternative<event::CursorChanged>(item) ||
            std::holds_alternative<event::ClipboardChanged>(item) ||
            std::holds_alternative<event::ChatChanged>(item) || std::holds_alternative<event::FilesChanged>(item) ||
-           std::holds_alternative<event::TransfersChanged>(item) || std::holds_alternative<event::Bell>(item);
+           std::holds_alternative<event::TransfersChanged>(item) ||
+           std::holds_alternative<event::OtherRecording>(item) || std::holds_alternative<event::Bell>(item);
 }
 
 /** The maximum number of chat messages that wait for the interface. */
@@ -119,7 +129,7 @@ public:
      * @param downloads  The directory for the received files, or an empty text.
      */
     Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, std::string downloads)
-        : server_(parseServerAddress(target.address)), source_(target.address), options_(target.options),
+        : server_(target.recording ? ServerAddress{} : parseServerAddress(target.address)), playing_(target.recording), source_(target.address), options_(target.options),
           screen_(screen), downloads_(std::move(downloads)), trust_(std::move(trust)), wake_(std::move(wake)),
           viewOnly_(target.options.viewOnly) {
         encodingList(options_.encoding);  // This call examines the name.
@@ -237,6 +247,38 @@ public:
         if (files_ != nullptr) action(*files_);
     }
 
+    /**
+     * Use the player.
+     * @param action  The function. Its parameter is the record::Player.
+     * @return False if there is none.
+     */
+    template <class Action>
+    bool usePlayer(Action action) {
+        const std::scoped_lock lock(mutex_);
+        if (!playing_ || session_ == nullptr) return false;
+        action(static_cast<record::Player&>(*session_));
+        return true;
+    }
+
+    /** Refer to ViewerConnection::playback(). */
+    std::optional<Playback> playback() {
+        Playback result;
+        const bool found = usePlayer([&](const record::Player& player) {
+            result = {player.position(), player.duration(), speed_, paused_};
+        });
+        return found ? std::optional(result) : std::nullopt;
+    }
+
+    /** Refer to ViewerConnection::pause(). */
+    void pause(bool on) {
+        usePlayer([&](record::Player& player) { player.pause(paused_ = on); });
+    }
+
+    /** Refer to ViewerConnection::setSpeed(). */
+    void setSpeed(double speed) {
+        usePlayer([&](record::Player& player) { player.setSpeed(speed_ = speed); });
+    }
+
     /** Accept all files of this connection. */
     void acceptAllFiles() {
         useFiles([this](FileExchange& files) { files.acceptAll(peer_); });
@@ -280,7 +322,10 @@ public:
         return result;
     }
 
-    void onNameChanged(const std::string& name) override { post(event::NameChanged{name}); }
+    void onNameChanged(const std::string& name) override {
+        recording_.setName(name);
+        post(event::NameChanged{name});
+    }
 
     void onLayoutChanged(Size size, const std::vector<Monitor>&) override {
         post(event::SizeChanged{size});
@@ -288,10 +333,14 @@ public:
 
     void onUpdate(const Framebuffer& picture, const std::vector<Rect>& damage) override {
         picture_.update(picture, damage);
+        recording_.update(picture, damage);
         wake();
     }
 
-    void onCursor(const CursorImage& cursor) override { post(event::CursorChanged{cursor}); }
+    void onCursor(const CursorImage& cursor) override {
+        recording_.setCursor(cursor);
+        post(event::CursorChanged{cursor});
+    }
     void onClipboard(const std::string& text) override { post(event::ClipboardChanged{text}); }
 
     void onFeaturesChanged() override {
@@ -299,17 +348,25 @@ public:
         // Only this thread changes session_, thus it can read it without the mutex.
         post(event::FilesChanged{has(session_->features(), Feature::FilesToServer)});
         post(event::ChatChanged{has(session_->features(), Feature::Chat)});
+        if (told_ && !has(session_->features(), Feature::Recording) && recording_.active()) {
+            send(RecordingInput{});
+            post(event::RecordingChanged{event::RecordingStep::NotPermitted, {}});
+        }
     }
 
     void onChat(const std::string& text, const std::string& sender) override {
+        recording_.addChat(text, sender);
         post(event::ChatReceived{text, sender});
     }
 
     void onBell() override { post(event::Bell{}); }
 
     void onSound(const SoundFormat& format, std::span<const std::int16_t> samples) override {
-        sound_->play(format, samples);
+        recording_.addSound(format, samples);
+        if (sound_) sound_->play(format, samples);
     }
+
+    void onRecordingChanged(bool on) override { post(event::OtherRecording{on}); }
 
     void onTransfersChanged() override { post(event::TransfersChanged{}); }
 
@@ -353,8 +410,7 @@ private:
         if (options_.sound && server_.protocol != Protocol::Ica) sound_ = makeSoundOutput();
         options_.sound = sound_ != nullptr;
         try {
-            const std::unique_ptr<Session> session =
-                makeSession(server_, options_, screen_, *this, stopping_);
+            const std::unique_ptr<Session> session = connect();
             result = operate(*session);
         } catch (const Error& error) {
             result = {error.reason(), error.what()};
@@ -368,6 +424,14 @@ private:
             if (stopping_) result = {EndReason::Stopped, ""};
         }
         post(event::Ended{std::move(result)});
+    }
+
+    /** Connect to the server, or open the recording. */
+    std::unique_ptr<Session> connect() {
+        if (!playing_) return makeSession(server_, options_, screen_, *this, stopping_);
+        auto player = std::make_unique<record::Player>(record::openRecording(source_), *this);
+        connected();
+        return player;
     }
 
     /**
@@ -396,7 +460,47 @@ private:
             changed_.notify_all();
         }
         sender.join();
+        recording_.stop();
         return result;
+    }
+
+    /**
+     * Start or end a recording.
+     * @param session  The session.
+     * @param input    The input.
+     */
+    void record(Session& session, const RecordingInput& input) {
+        using event::RecordingStep;
+        if (input.path.empty()) {
+            const bool stopped = recording_.stop();
+            session.announceRecording(false);
+            if (stopped) post(event::RecordingChanged{RecordingStep::Ended, {}});
+            return;
+        }
+        if (recording_.active()) return;
+        const RecordingNotice notice = session.announceRecording(true);
+        if (notice == RecordingNotice::NotPermitted) {
+            post(event::RecordingChanged{RecordingStep::NotPermitted, {}});
+            return;
+        }
+        told_ = notice == RecordingNotice::Told;
+        if (!told_ && !input.peopleKnow) {
+            session.announceRecording(false);
+            post(event::RecordingChanged{RecordingStep::TellPeople, {}});
+            return;
+        }
+        try {
+            picture_.read([&](const Framebuffer& picture) {
+                recording_.start(input.path, picture, [this](const std::string& message) {
+                    post(event::RecordingChanged{RecordingStep::Failed, message});
+                    send(RecordingInput{});
+                });
+            });
+            post(event::RecordingChanged{RecordingStep::Started, {}});
+        } catch (const std::exception& error) {
+            session.announceRecording(false);
+            post(event::RecordingChanged{RecordingStep::Failed, error.what()});
+        }
     }
 
     /**
@@ -413,8 +517,12 @@ private:
             inputs_.pop_front();
             sending_ = true;
             lock.unlock();
+            if (const auto* recording = std::get_if<RecordingInput>(&input)) record(session, *recording);
             const bool sent = sendInput(session, input);
-            if (const auto* chat = std::get_if<ChatInput>(&input)) post(event::ChatSent{chat->text, sent});
+            if (const auto* chat = std::get_if<ChatInput>(&input)) {
+                if (sent) recording_.addChat(chat->text, "Viewer");
+                post(event::ChatSent{chat->text, sent});
+            }
             lock.lock();
             sending_ = false;
             changed_.notify_all();
@@ -456,12 +564,15 @@ private:
     }
 
     ServerAddress server_;
+    const bool playing_;  ///< The session is a record::Player, and source_ is its path.
     std::string source_;  ///< The address as the user wrote it. A part of a file continues only for the same one.
     ViewerOptions options_;
     Size screen_;
     std::string downloads_;
     ServerTrust trust_;
     SharedPicture picture_;
+    SessionRecording recording_;
+    std::atomic<bool> told_{false};  ///< The other computer shows that this computer records.
     std::unique_ptr<SoundOutput> sound_;  ///< Only the network thread uses it.
     std::thread thread_;
 
@@ -483,6 +594,8 @@ private:
     bool sending_ = false;
     bool connecting_ = true;
     bool viewOnly_;
+    double speed_ = 1;
+    bool paused_ = false;
     PeerNumber peer_ = 0;                  ///< The number of the connection at files_.
     std::unique_ptr<FileExchange> files_;  ///< The last member, because its threads use the others.
 };
@@ -547,6 +660,22 @@ void ViewerConnection::stopFile(TransferNumber transfer) {
 
 void ViewerConnection::clearTransfers() {
     worker_->useFiles([](FileExchange& files) { files.clear(); });
+}
+
+void ViewerConnection::startRecording(std::string path, bool peopleKnow) {
+    worker_->send(RecordingInput{std::move(path), peopleKnow});
+}
+
+void ViewerConnection::stopRecording() { worker_->send(RecordingInput{}); }
+
+std::optional<Playback> ViewerConnection::playback() const { return worker_->playback(); }
+
+void ViewerConnection::pause(bool on) { worker_->pause(on); }
+
+void ViewerConnection::setSpeed(double speed) { worker_->setSpeed(speed); }
+
+void ViewerConnection::seek(std::uint32_t time) {
+    worker_->usePlayer([time](record::Player& player) { player.seek(time); });
 }
 
 void ViewerConnection::requestSize(Size size) { worker_->send(SizeInput{size}); }

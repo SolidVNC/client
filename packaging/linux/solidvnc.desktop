@@ -8,4 +8,4 @@ Icon=solidvnc
 Terminal=false
 Categories=Network;RemoteAccess;
 Keywords=vnc;remote;desktop;
-MimeType=application/x-solidvnc;
+MimeType=application/x-solidvnc;application/x-solidvnc-recording;

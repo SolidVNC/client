@@ -14,7 +14,8 @@ add_library(solidvnc_gui STATIC
   side_window.cpp
   style.cpp
   viewer_app.cpp
-  viewer_frame.cpp)
+  viewer_frame.cpp
+  window_bars.cpp)
 target_link_libraries(solidvnc_gui PUBLIC solidvnc_viewer solidvnc_mfc)
 if(APPLE)
   target_sources(solidvnc_gui PRIVATE system_links_mac.cpp)

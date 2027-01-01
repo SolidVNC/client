@@ -64,6 +64,7 @@ void CommandLine::readTarget(const std::string& argument) {
     }
     if (!isConnectionFile(argument)) {
         connection_.address = argument;
+        connection_.recording = isRecording(argument);
         return;
     }
     connection_ = openConnectionFile(argument, connection_.options);

@@ -14,9 +14,13 @@ Windows 11. It selects the correct programs for your computer.
 2. Push **Install**.
 3. Push **Finish**. The connection manager opens.
 
-The Start menu has **SolidVNC** and **SolidVNC Quick Launcher**. A double
-click on a [connection file](files.md#connection-files) connects, and also a
-[link](files.md#links) that starts with `vnc://`, `rdp://` or `ica://`.
+The Start menu has **SolidVNC** and **SolidVNC Quick Launcher**. These also
+open SolidVNC:
+
+- A double click on a [connection file](files.md#connection-files) connects.
+- A double click on a [recording](windows.md#recordings) plays it.
+- A [link](files.md#links) that starts with `vnc://`, `rdp://` or `ica://`
+  connects after a question.
 
 To install without questions, for example on many computers, use `/S`. To
 select a directory, use `/D=` as the last parameter:

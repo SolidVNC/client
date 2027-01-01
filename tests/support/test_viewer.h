@@ -26,7 +26,15 @@ public:
      */
     explicit TestViewer(const std::string& address, const viewer::ViewerOptions& options = {},
                         std::string downloads = ".")
-        : connection({address, options}, viewer::ServerTrust(kTrustFile), [this] {
+        : TestViewer(viewer::SavedConnection{address, options}, std::move(downloads)) {}
+
+    /**
+     * Start to connect.
+     * @param target     The server or the recording.
+     * @param downloads  The directory for the received files.
+     */
+    explicit TestViewer(const viewer::SavedConnection& target, std::string downloads = ".")
+        : connection(target, viewer::ServerTrust(kTrustFile), [this] {
               const std::scoped_lock lock(mutex_);
               woken_ = true;
               changed_.notify_all();

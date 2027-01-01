@@ -81,6 +81,21 @@ struct ChatSent {
 struct FilesChanged { bool canSend; };
 /** The list of the file transfers changed. Refer to ViewerConnection::transfers(). */
 struct TransfersChanged {};
+/** The steps of a recording by the user of this viewer. */
+enum class RecordingStep {
+    Started,
+    Ended,
+    Failed,        ///< There is no recording, or it ended too early.
+    NotPermitted,  ///< The other computer does not permit it. The recording did not start, or it ended.
+    TellPeople     ///< The program cannot tell the people at the other computer. The user must do this first.
+};
+/** The result of ViewerConnection::startRecording(), or the end of the recording. */
+struct RecordingChanged {
+    RecordingStep step;
+    std::string message;  ///< For the user, only for RecordingStep::Failed.
+};
+/** The other computer started or ended a recording of the session. Show this to the user all of the time. */
+struct OtherRecording { bool on; };
 struct Bell {};
 /** The last event. */
 struct Ended { SessionResult result; };
@@ -90,7 +105,15 @@ using Event = std::variant<event::Connected, event::SecurityKnown, event::Identi
                            event::TrustNeeded, event::CredentialsNeeded, event::NameChanged,
                            event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
                            event::ChatChanged, event::ChatReceived, event::ChatSent, event::FilesChanged,
-                           event::TransfersChanged, event::Bell, event::Ended>;
+                           event::TransfersChanged, event::RecordingChanged, event::OtherRecording, event::Bell, event::Ended>;
+
+/** The condition of a recording that the viewer plays. */
+struct Playback {
+    std::uint32_t position = 0;  ///< In milliseconds.
+    std::uint32_t duration = 0;  ///< In milliseconds.
+    double speed = 1;
+    bool paused = false;
+};
 
 /**
  * A connection to a remote computer, for one viewer.
@@ -101,6 +124,8 @@ using Event = std::variant<event::Connected, event::SecurityKnown, event::Identi
  *
  * When there is something new, the object calls the wake function. The
  * interface then calls takeEvents() and SharedPicture::takeDamage().
+ *
+ * It can also play a recording, in the same way as a connection.
  */
 class ViewerConnection {
 public:
@@ -220,6 +245,37 @@ public:
 
     /** Remove the transfers that ended from the list. */
     void clearTransfers();
+
+    /**
+     * Record the session. The RecordingChanged event gives the result.
+     * @param path       The UTF-8 path of the new file.
+     * @param peopleKnow  True if the user told the people at the other computer.
+     */
+    void startRecording(std::string path, bool peopleKnow);
+
+    /** End the recording. */
+    void stopRecording();
+
+    /** Get the condition of the recording that the viewer plays, or nothing for a connection. */
+    std::optional<Playback> playback() const;
+
+    /**
+     * Make or end a pause of the recording that the viewer plays.
+     * @param on  True to start the pause.
+     */
+    void pause(bool on);
+
+    /**
+     * Change the speed of the recording that the viewer plays.
+     * @param speed  1 is the usual speed.
+     */
+    void setSpeed(double speed);
+
+    /**
+     * Go to a different time of the recording that the viewer plays.
+     * @param time  The time in milliseconds. A time after the end is the end.
+     */
+    void seek(std::uint32_t time);
 
     /**
      * Ask the server for a different screen size.
