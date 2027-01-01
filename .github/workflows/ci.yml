@@ -355,6 +355,13 @@ jobs:
             build/svnccli.exe
             build/src/gui/*.exe
           retention-days: 7
+      - name: Make the archive
+        run: packaging/dos/build.sh build ~/.local/opt/clang-retro "packages/SolidVNC-$(packaging/version.sh)-DOS.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-dos
+          path: packages
+          retention-days: 7
 
   # The packages for Linux. Debian 12 has an old C library, thus the programs
   # also start on other systems that are not new.
@@ -567,3 +574,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --generate-notes packages/*
+
+  # Replace the files of the release "latest" after a merge. Refer to
+  # https://github.com/SolidVNC/.github/blob/main/docs/latest-builds.md.
+  latest:
+    if: ${{ !cancelled() && needs.result.result == 'success' && github.ref == 'refs/heads/main' }}
+    needs: result
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: echo "version=$(packaging/version.sh)" >>"$GITHUB_OUTPUT"
+      - uses: SolidVNC/.github/publish-latest@main
+        with:
+          version: ${{ steps.version.outputs.version }}
