@@ -15,7 +15,8 @@ Windows 11. It selects the correct programs for your computer.
 3. Push **Finish**. The connection manager opens.
 
 The Start menu has **SolidVNC** and **SolidVNC Quick Launcher**. A double
-click on a [connection file](files.md#connection-files) connects.
+click on a [connection file](files.md#connection-files) connects, and also a
+[link](files.md#links) that starts with `vnc://` or `rdp://`.
 
 To install without questions, for example on many computers, use `/S`. To
 select a directory, use `/D=` as the last parameter:

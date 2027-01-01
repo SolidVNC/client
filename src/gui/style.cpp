@@ -219,6 +219,10 @@ void FlatButton::DrawItem(DRAWITEMSTRUCT* item) {
 
 LRESULT FlatButton::WindowProc(UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
+        case BM_SETSTYLE:
+            // A dialog can make the button with the focus an ordinary button. Keep our appearance.
+            wParam = BS_OWNERDRAW;
+            break;
         case WM_GETDLGCODE: {
             // Without this, the Return key pushes the default button of the dialog.
             const auto* key = reinterpret_cast<const MSG*>(lParam);

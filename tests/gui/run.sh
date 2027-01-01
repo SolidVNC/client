@@ -9,9 +9,10 @@
 #          with .exe starts with Wine. The connection manager must be in the
 #          same directory.
 #   $2     The directory for the screenshots.
-#   $3...  Optional. The parts of the test: launcher viewer sizes certificate
-#          manager.
-#          The default is all of them.
+#   $3...  Optional. The parts of the test: launcher link viewer sizes
+#          certificate manager.
+#          The default is all of these. One more part, rdp, is only for a
+#          program with RDP. It needs the FreeRDP shadow server.
 #
 # Environment:
 #   WINDOWED=yes  Use a small window and not full screen. Wine holds the mouse
@@ -43,7 +44,7 @@ fi
 # operate at the same time, because each part has its own screens. But Wine
 # can use only one screen at a time.
 if [ $# -ne 1 ]; then
-  [ $# -gt 0 ] || set -- launcher viewer sizes certificate manager
+  [ $# -gt 0 ] || set -- launcher link viewer sizes certificate manager
   logs=$(mktemp -d)
   for part in "$@"; do
     "$0" "$program" "$shots" "$part" >"$logs/$part" 2>&1 &
@@ -134,10 +135,13 @@ shot() {
 }
 
 # Compare the local screen with the remote screen. The mouse pointer is not a part of them.
+#
+# Parameters:
+#   $1  Optional. The permitted difference of a color. The default is 0.
 same_picture() {
   DISPLAY=$local_display import -window root local.png
   DISPLAY=$remote_display import -window root remote.png
-  [ "$(compare -metric AE local.png remote.png null: 2>&1)" = 0 ]
+  [ "$(compare -fuzz "${1:-0}" -metric AE local.png remote.png null: 2>&1)" = 0 ]
 }
 
 # Tell if the remote program got a text.
@@ -270,6 +274,28 @@ test_launcher() {
   check "a link to a last computer connects" eventually window '^Sign in$'
   user key Escape
   user key Return
+}
+
+# Operate a link as the system does.
+test_link() {
+  start --link "vnc://localhost:$port/"
+  check "a link gives a question" eventually window '^SolidVNC$|^solidvnc$'
+  shot link
+  user key Return
+  check "the usual answer is No" eventually ended
+  start --link "vnc://localhost:$port/" --view-only
+  eventually window '^SolidVNC$|^solidvnc$'
+  settle
+  user key Return
+  check "a link with more arguments does not connect" eventually ended
+  start --link "vnc://localhost:$port/"
+  eventually window '^SolidVNC$|^solidvnc$'
+  settle
+  user key alt+y
+  check "the answer Yes connects" eventually window '^Sign in$'
+  user key Escape
+  eventually window '^SolidVNC$'
+  user key Escape
 }
 
 test_viewer() {
@@ -421,6 +447,54 @@ test_manager() {
   settle
   shot launcher-saved
   user key Escape
+}
+
+test_rdp() {
+  # The server compares the password with this NT hash of "test1234".
+  echo "sam:::3b1b47e42e0463276e3ded6cef349f93:::" >sam
+  DISPLAY=$remote_display xev -geometry 400x200+300+250 >xev.txt 2>&1 &
+  DISPLAY=$remote_display HOME=$work freerdp-shadow-cli3 "/port:$((port + 1))" /bind-address:127.0.0.1 \
+    /sec:nla /sam-file:sam >shadow.txt 2>&1 &
+  settle
+  start
+  eventually window '^SolidVNC$'
+  settle
+  shot launcher-rdp
+  user key Escape
+  eventually ended
+
+  start --full-screen=$full_screen "rdp://localhost::$((port + 1))"
+  check "a new RDP server gives a question" eventually window '^Is this the correct computer'
+  shot new-server-rdp
+  user key alt+o
+  eventually window '^Sign in$'
+  settle
+  user type sam
+  user key Tab
+  user type test1234
+  shot sign-in-rdp
+  user key Return
+  check "the viewer opens" eventually window 'F8 opens the menu'
+  settle
+  # RDP has no exact encoding for all pictures.
+  [ $full_screen = no ] || check "the picture is almost the same" eventually same_picture 25%
+  user mousemove 500 400
+  user click 1
+  check "the RDP server gets a click" eventually received xev.txt '^ButtonPress'
+  # Text goes as characters, and the shadow server of Ubuntu 24.04 ignores them.
+  # The core tests these with xrdp. The keys here go as positions.
+  user key --delay 60 ctrl+c Left F5
+  check "the RDP server gets Ctrl+C" eventually received xev.txt 'state 0x4, .*, c\)'
+  for symbol in Left F5; do
+    check "the RDP server gets the key $symbol" eventually received xev.txt "keysym 0x[0-9a-f]+, $symbol\)"
+  done
+  menu i
+  check "the information window opens" eventually window '^Connection information$'
+  shot information-rdp
+  user key Return
+  settle
+  menu c
+  check "the menu closes the RDP connection" eventually ended
 }
 
 # Make a certificate, and start a server that uses it.

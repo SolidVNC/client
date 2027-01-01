@@ -25,10 +25,19 @@ tests/gui/run.sh build/src/gui/solidvnc screenshots
 | Part | Contents |
 | --- | --- |
 | `launcher` | Type an address and a password, use the list of computers, and save a computer |
+| `link` | A `vnc://` link, its question, and a link with more arguments |
 | `viewer` | Picture, keyboard, mouse, clipboard, menu and full screen |
 | `sizes` | The three scaling modes |
 | `certificate` | An encrypted connection, a new certificate and a changed one |
 | `manager` | Add, find, change and delete saved computers, and connect to them |
+
+One more part, `rdp`, tests an RDP connection. It is not in the default list,
+because it needs a program with RDP and the server of FreeRDP:
+
+```sh
+sudo apt-get install freerdp3-shadow-x11
+tests/gui/run.sh build/src/gui/solidvnc screenshots rdp
+```
 
 The part `manager` starts `solidvnc-manager` from the same directory.
 
@@ -77,11 +86,27 @@ python tests/gui/smoke.py solidvnc-manager.exe screenshot-manager.png
 Do not use the computer during this test. On macOS, the terminal must have
 permission to record the screen and to control the computer.
 
+## Test RDP with Windows
+
+`tests/gui/windows_rdp.ps1` connects to the RDP server of the computer that it
+operates on. It adds a user and starts the server, thus use it only on a
+computer that you do not need. The computer must have Windows Server.
+
+```powershell
+tests/gui/windows_rdp.ps1 solidvnc-cli.exe screenshot.png
+```
+
+Wine 9 cannot do the sign-in of RDP (Network Level Authentication). It does
+not know the newer structure for the user name that Windows 2000 and later
+know, and the program stops. With Wine, use a server that has only TLS.
+
 ## Test the packages
 
 `tests/packaging` has one script for each system. A script installs the
 package, operates the programs and removes the package. Use the scripts only
-on a computer that you do not need, because they change the system.
+on a computer that you do not need, because they change the system. On
+Windows and macOS, `tests/gui/link.py` also opens a `vnc://` link. On macOS, it first selects
+SolidVNC for these links in the options window.
 
 ```sh
 sh tests/packaging/linux.sh solidvnc_0.1.0_amd64.deb

@@ -2,5 +2,7 @@ build*/
 .deps/
 .ccache/
 .mfc/
+.core/
+.freerdp/
 screenshots/
 __pycache__/

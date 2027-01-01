@@ -1,5 +1,5 @@
 diff --git a/port/src/user_dialog.cpp b/port/src/user_dialog.cpp
-index c0b6528..a52ffa6 100644
+index c0b6528..d0bfe46 100644
 --- a/port/src/user_dialog.cpp
 +++ b/port/src/user_dialog.cpp
 @@ -18,6 +18,7 @@
@@ -10,7 +10,18 @@ index c0b6528..a52ffa6 100644
  #include <map>
  #include <string>
  #include <vector>
-@@ -767,10 +768,13 @@ INT_PTR CALLBACK BoxProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+@@ -288,8 +289,9 @@ void FocusControl(HWND dlg, HWND c) {
+   if (!c) return;
+   // An edit control taking the focus from the keyboard has its text selected.
+   if (DlgCode(c, NULL) & DLGC_HASSETSEL) SendMessageW(c, EM_SETSEL, 0, -1);
++  // A hidden dialog gives the focus to this control when it appears.
++  if (DlgInfo* d = InfoOf(dlg, false)) d->focus = c;
+   SetFocus(c);
+-  (void)dlg;
+ }
+ 
+ // The push button to press for Enter.
+@@ -767,10 +769,13 @@ INT_PTR CALLBACK BoxProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
        DrawTextW(dc, p->text.c_str(), -1, &tr, DT_CALCRECT | DT_WORDBREAK | DT_EXPANDTABS | DT_NOPREFIX);
        TEXTMETRICW tm;
        GetTextMetricsW(dc, &tm);
@@ -26,7 +37,16 @@ index c0b6528..a52ffa6 100644
        int textX = margin + (iconSize ? iconSize + margin : 0);
        int contentW = textX + (tr.right - tr.left) + margin;
        int buttonsW = (int)ids.size() * bw + ((int)ids.size() - 1) * gap + 2 * margin;
-@@ -1015,6 +1019,9 @@ HWND WINAPI GetNextDlgTabItem(HWND dlg, HWND ctl, BOOL previous) {
+@@ -848,7 +853,7 @@ INT_PTR CALLBACK BoxProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+       SetWindowPos(h, (p->type & (MB_TOPMOST | MB_SYSTEMMODAL)) ? HWND_TOPMOST : NULL, x, y, ww, wh,
+                    SWP_NOACTIVATE | ((p->type & (MB_TOPMOST | MB_SYSTEMMODAL)) ? 0 : SWP_NOZORDER));
+       SendMessageW(h, DM_REPOSITION, 0, 0);
+-      if (focus) SetFocus(focus);
++      if (focus) FocusControl(h, focus);
+       return FALSE;
+     }
+     case WM_COMMAND:
+@@ -1015,6 +1020,9 @@ HWND WINAPI GetNextDlgTabItem(HWND dlg, HWND ctl, BOOL previous) {
    Controls(dlg, &all);
    if (all.empty()) return NULL;
    int n = (int)all.size(), at = -1;

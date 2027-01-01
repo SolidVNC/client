@@ -7,11 +7,13 @@
 #include <thread>
 
 #include "gui/dialogs.h"
+#include "gui/system_links.h"
 #include "gui/text.h"
 #include "gui/viewer_frame.h"
 #include "solidvnc/base/files.h"
 #include "solidvnc/base/tcp_stream.h"
 #include "solidvnc/tls/random.h"
+#include "viewer/server_link.h"
 
 namespace solidvnc::gui {
 namespace {
@@ -60,14 +62,41 @@ BOOL ViewerApp::InitInstance() {
     store_ = std::make_unique<viewer::SettingsStore>(settingsDirectory());
     computers_ = std::make_unique<viewer::ComputerList>(viewer::savedComputersPath());
     reloadComputers(*computers_);
+    const std::vector<std::string> arguments = programArguments();
+    try {
+        std::optional<std::string> link = viewer::linkFromArguments(arguments);
+        if (arguments.empty()) {
+            GetSystemMetrics(SM_CXSCREEN);  // This starts the connection to the window system.
+            link = receiveLink([] {
+                MSG message;
+                PeekMessage(&message, nullptr, 0, 0, PM_NOREMOVE);
+            });
+        }
+        if (link) {
+            openLink(*link);
+            return FALSE;
+        }
+    } catch (const std::invalid_argument& error) {
+        AfxMessageBox(toCString(error.what()));
+        return FALSE;
+    }
     viewer::CommandLine commandLine(store_->defaults(), computers_.get());
-    if (readCommandLine(commandLine)) runWindows(commandLine.connection());
+    if (readCommandLine(commandLine, arguments)) runWindows(commandLine.connection());
     return FALSE;  // The work is complete, thus do not start the message loop.
 }
 
-bool ViewerApp::readCommandLine(viewer::CommandLine& commandLine) const {
+void ViewerApp::openLink(const std::string& link) {
+    const std::string address = viewer::formatServerAddress(viewer::parseLink(link));
+    const CString question = toCString("A link wants to connect to this computer:\n\n" + address +
+                                       "\n\nDo you want to connect? Push No if you did not expect this.");
+    if (AfxMessageBox(question, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) != IDYES) return;
+    runWindows({address, store_->defaults()});
+}
+
+bool ViewerApp::readCommandLine(viewer::CommandLine& commandLine,
+                                const std::vector<std::string>& arguments) const {
     try {
-        commandLine.parse(programArguments());
+        commandLine.parse(arguments);
     } catch (const viewer::OptionError& error) {
         AfxMessageBox(toCString(error.what()));
         return false;

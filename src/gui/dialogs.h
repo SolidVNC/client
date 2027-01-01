@@ -6,9 +6,11 @@
 #include <afxdlgs.h>
 
 #include <array>
+#include <optional>
 
 #include "gui/resource.h"
 #include "gui/style.h"
+#include "gui/system_links.h"
 #include "solidvnc/base/session.h"
 #include "viewer/computer_list.h"
 #include "viewer/connection_file.h"
@@ -173,6 +175,9 @@ public:
     ConnectionPage(viewer::ViewerOptions& options, viewer::SettingsStore* store)
         : OptionsPage(IDD_CONNECTION_PAGE, options), store_(store) {}
 
+    /** Select the program for links, if the user changed it. Call this after the user pushed OK. */
+    void applyLinks() const;
+
 protected:
     BOOL OnInitDialog() override;
     void DoDataExchange(CDataExchange* exchange) override;
@@ -181,6 +186,8 @@ protected:
 
 private:
     viewer::SettingsStore* store_;
+    std::optional<bool> systemLinks_ = opensLinks();  ///< The system has the same setting.
+    bool links_ = systemLinks_.value_or(false);       ///< The selection of the user.
 };
 
 /**

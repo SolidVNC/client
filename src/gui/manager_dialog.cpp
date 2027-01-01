@@ -6,10 +6,12 @@
 
 #include "gui/computer_dialog.h"
 #include "gui/dialogs.h"
+#include "gui/process.h"
 #include "gui/text.h"
 #include "gui/viewer_app.h"
 #include "solidvnc/base/endpoint.h"
 #include "solidvnc/base/files.h"
+#include "viewer/server_address.h"
 #include "viewer/text_lines.h"
 
 namespace solidvnc::gui {
@@ -41,15 +43,6 @@ constexpr int kNoPicture = 0;
 std::string countText(std::size_t count) {
     return std::to_string(count) + (count == 1 ? " computer" : " computers");
 }
-
-#ifndef __MSDOS__
-/** Get the path of this program. */
-std::string programPath() {
-    TCHAR path[1024] = {};
-    GetModuleFileName(nullptr, path, static_cast<DWORD>(std::size(path) - 1));
-    return fromCString(path);
-}
-#endif
 
 }  // namespace
 
@@ -425,7 +418,7 @@ void ManagerDialog::OnOK() {
         return;
     }
     try {
-        parseEndpoint(text);
+        viewer::parseServerAddress(text);
         if (text.front() == '-') throw std::invalid_argument("An address cannot start with a hyphen.");
         connect(text);
     } catch (const std::invalid_argument& error) {
@@ -450,20 +443,10 @@ void ManagerDialog::connect(const std::string& computer) {
 }
 #else
 void ManagerDialog::connect(const std::string& computer) {
-    const std::string program = programPath();
-    CString line = toCString(viewer::quoteArgument(program) + " " + viewer::quoteArgument(computer));
-    STARTUPINFO start{};
-    start.cb = sizeof start;
-    PROCESS_INFORMATION process{};
-    const BOOL good = CreateProcess(toCString(program), line.GetBuffer(), nullptr, nullptr, FALSE, 0, nullptr,
-                                    nullptr, &start, &process);
-    line.ReleaseBuffer();
-    if (!good) {
+    if (!startProgram({computer})) {
         AfxMessageBox(_T("The program cannot open the viewer window."));
         return;
     }
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
     rememberOpened(computer);
 }
 #endif

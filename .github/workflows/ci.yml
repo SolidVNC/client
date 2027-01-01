@@ -68,7 +68,7 @@ jobs:
       matrix:
         include:
           - { name: gcc, cc: gcc, cxx: g++, options: -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_BENCH=ON }
-          - { name: clang-asan, cc: clang, cxx: clang++, options: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_SANITIZE=address,undefined' }
+          - { name: clang-asan, cc: clang, cxx: clang++, packages: freerdp3-dev, options: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_RDP=ON -DSOLIDVNC_SANITIZE=address,undefined' }
           - { name: clang-tsan, cc: clang, cxx: clang++, options: -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_SANITIZE=thread }
     name: unit tests (${{ matrix.name }})
     env:
@@ -80,6 +80,7 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           name: unit-${{ matrix.name }}
+          packages: ${{ matrix.packages }}
       - name: Build
         run: |
           cmake -B build -G Ninja -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF ${{ matrix.options }}
@@ -89,7 +90,7 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure -R "^($TESTS)\$"
 
-  # The windows on Linux, with a TigerVNC server.
+  # The windows on Linux, with a TigerVNC server and a FreeRDP server.
   linux:
     needs: changes
     if: needs.changes.outputs.gui == 'true'
@@ -105,14 +106,19 @@ jobs:
           packages: >-
             clang llvm libx11-dev tigervnc-standalone-server tigervnc-tools
             tigervnc-common xvfb xterm openbox xdotool xclip x11-utils
-            hsetroot imagemagick openssl fonts-liberation
+            hsetroot imagemagick openssl fonts-liberation freerdp3-dev freerdp3-shadow-x11
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
-            -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+            -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
       - name: Test the windows
-        run: tests/gui/run.sh build/src/gui/solidvnc screenshots
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp
+      # The programs must find their library for RDP after the installation.
+      - name: Test the installed program
+        run: |
+          DESTDIR=$PWD/installed cmake --install build --prefix /usr
+          installed/usr/bin/solidvnc-cli --version
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -130,8 +136,8 @@ jobs:
       matrix:
         include:
           - { target: win95, sysroot: win9x-msvcrt }
-          - { target: winxp, sysroot: win2k-xp }
-          - { target: win7-x64, sysroot: win-vista-x64 }
+          - { target: winxp, sysroot: win2k-xp, rdp: true }
+          - { target: win7-x64, sysroot: win-vista-x64, rdp: true }
           - { target: macos11-arm64, sysroot: macos11 }
           - { target: macos11-x86_64, sysroot: macos11 }
     name: clang-retro (${{ matrix.target }})
@@ -155,11 +161,16 @@ jobs:
       - name: Install clang-retro
         if: steps.toolchain.outputs.cache-hit != 'true'
         run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- ${{ matrix.sysroot }}
+      - uses: ./.github/actions/freerdp
+        if: matrix.rdp
+        with:
+          target: ${{ matrix.target }}
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
             -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
-            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc \
+            ${{ matrix.rdp && '-DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp' || '' }}
           cmake --build build
       # MFC has functions with Unicode names that the program does not use.
       - name: Examine the imports for Windows 95
@@ -190,8 +201,8 @@ jobs:
       matrix:
         include:
           - { target: win95, os: windows-latest }
-          - { target: winxp, os: windows-latest }
-          - { target: win7-x64, os: windows-latest }
+          - { target: winxp, os: windows-latest, rdp: true }
+          - { target: win7-x64, os: windows-latest, rdp: true }
           - { target: macos11-arm64, os: macos-latest }
           - { target: macos11-x86_64, os: macos-latest }
     name: run ${{ matrix.target }}
@@ -221,6 +232,10 @@ jobs:
           [ "$RUNNER_OS" != Windows ] || suffix=.exe
           python tests/gui/smoke.py "programs/solidvnc$suffix" screenshot.png
           python tests/gui/smoke.py "programs/solidvnc-manager$suffix" screenshot-manager.png
+      - name: Connect to the RDP server of Windows
+        if: matrix.rdp
+        shell: pwsh
+        run: tests/gui/windows_rdp.ps1 programs/solidvnc-cli.exe screenshot-rdp.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -437,9 +452,16 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           name: native-${{ matrix.os }}
+      - name: Install FreeRDP
+        if: runner.os == 'macOS'
+        run: brew install --quiet freerdp
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: 1
       - name: Build
+        shell: bash
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF \
+            -DSOLIDVNC_RDP=${{ runner.os == 'macOS' }}
           cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure

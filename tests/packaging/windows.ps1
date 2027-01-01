@@ -27,8 +27,10 @@ Check 'the menu has the two programs' ((Get-ChildItem $menu -Filter *.lnk).Count
 & "$directory\solidvnc-cli.exe" --version
 python tests/gui/smoke.py "$directory\solidvnc.exe" screenshot.png
 python tests/gui/smoke.py "$directory\solidvnc-manager.exe" screenshot-manager.png
+python tests/gui/link.py screenshot-link.png
 
 # The uninstaller starts a copy of itself. This option makes it wait.
 Start-Process "$directory\uninstall.exe" "/S _?=$directory" -Wait
 Check 'the programs go away' (-not (Test-Path "$directory\solidvnc*.exe"))
 Check 'the menu goes away' (-not (Test-Path $menu))
+Check 'the links go away' (-not (Test-Path 'HKLM:\Software\Classes\vnc'))

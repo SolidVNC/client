@@ -48,7 +48,7 @@ The first build also compiles the MFC library.
 | System | Target | Sysroot |
 | --- | --- | --- |
 | Windows 95, 98 and ME | `win95` | `win9x-msvcrt` |
-| Windows 2000 and XP | `winxp` | `win2k-xp` |
+| Windows 2000 (without RDP) and XP | `winxp` | `win2k-xp` |
 | 64-bit Windows 7 to 11 | `win7-x64` | `win-vista-x64` |
 | macOS 11 and later, Apple processors | `macos11-arm64` | `macos11` |
 | macOS 11 and later, Intel processors | `macos11-x86_64` | `macos11` |
@@ -59,6 +59,31 @@ all other systems uses them.
 
 On DOS, the programs are `solidvnc.exe`, `svncmgr.exe` and `svnccli.exe`.
 Refer to [DOS](dos.md).
+
+## Build with RDP
+
+To connect to Windows Remote Desktop, the programs need FreeRDP 3. Linux and
+macOS have a package for it:
+
+```sh
+sudo apt-get install freerdp3-dev  # Ubuntu 24.04 and later
+brew install freerdp               # macOS, without the program with windows
+cmake -B build -G Ninja -DSOLIDVNC_RDP=ON
+```
+
+For Windows, build FreeRDP one time for each target. The targets are `winxp`
+and `win7-x64`. The [core](https://github.com/solidvnc/core) has the script:
+
+```sh
+../core/third_party/freerdp/build.sh win7-x64 "$HOME/freerdp-win7"
+cmake -B build-win7 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake -DCLANG_RETRO_TARGET=win7-x64 \
+  -DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT="$HOME/freerdp-win7"
+```
+
+Use the commit of the core that `cmake/dependencies.cmake` gives. The program
+for macOS with windows cannot have RDP yet. Nor can the Linux packages for
+Debian 12 and Ubuntu 22.04, because those systems do not have FreeRDP 3.
 
 ## Build without windows
 
@@ -75,6 +100,8 @@ cmake --build build
 | Option | Default | Function |
 | --- | --- | --- |
 | `SOLIDVNC_GUI` | on | Build the program with windows |
+| `SOLIDVNC_RDP` | off | Connect to Windows Remote Desktop |
+| `SOLIDVNC_FREERDP_ROOT` | empty | The directory of FreeRDP, if it is not in the system |
 | `SOLIDVNC_TESTS` | on | Build the tests |
 | `SOLIDVNC_BENCH` | off | Build the benchmarks |
 | `SOLIDVNC_SANITIZE` | empty | Compile with sanitizers, for example `address,undefined` |

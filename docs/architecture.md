@@ -20,6 +20,17 @@ MFC comes from [clang-retro/mfc](https://github.com/clang-retro/mfc). On
 Windows it uses the Windows functions. On Linux and macOS it uses a small
 layer that gives the Windows functions with X11 or Cocoa.
 
+## Protocols
+
+`parseServerAddress()` finds the protocol from the start of the address.
+`makeSession()` makes the session for it. After that, all code uses the base
+class `Session` of the core, and the protocol makes no difference.
+
+On Linux and macOS, RDP is in the library `solidvnc-rdp`. FreeRDP and the
+Win32 layer of MFC both have functions with the same names, for example
+`CloseHandle`. In one program, each part would call the functions of the
+other part. `cmake/rdp.cmake` keeps them apart.
+
 ## Threads
 
 `ViewerConnection` has two threads. One thread reads from the server. The
@@ -102,6 +113,13 @@ To use the appearance in a new window that is not a dialog:
 1. Use `Styled<CFrameWnd>` as the base class, and set `WS_CLIPCHILDREN`.
 2. In `OnCreate`, call `fonts_.create(messageFont())`.
 3. Set `band_`. Put your own controls after `bandLogoWidth()`.
+
+## Links
+
+Windows and Linux put a link in the command line, after `--link`.
+`parseLink()` reads it. macOS sends an event, and `receiveLink()` waits for
+it at the start of the program. For each subsequent link, the program starts
+itself again.
 
 ## Keyboard
 

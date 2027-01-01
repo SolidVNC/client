@@ -27,6 +27,7 @@ VIAddVersionKey ProductVersion "${VERSION}"
 
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SolidVNC"
 !define FILE_TYPE "SolidVNC.Connection"
+!define LINK_TYPE "SolidVNC.Link"
 
 ; The signing tool signs the uninstaller while NSIS makes it.
 !ifdef SIGN
@@ -65,6 +66,38 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; Write the command for a link.
+;   key  The key below Software\Classes.
+!macro writeLinkType key
+  WriteRegStr HKLM "Software\Classes\${key}" "" "${LINK_TYPE}"
+  WriteRegStr HKLM "Software\Classes\${key}" "URL Protocol" ""
+  WriteRegStr HKLM "Software\Classes\${key}\DefaultIcon" "" "$INSTDIR\solidvnc.exe,0"
+  WriteRegStr HKLM "Software\Classes\${key}\shell\open\command" "" '"$INSTDIR\solidvnc.exe" --link "%1"'
+!macroend
+
+; Open the links of one protocol. If a different program does this now, do not
+; change that. On Windows Vista and later, the user can select SolidVNC in the
+; settings.
+;   protocol  The start of the links, for example vnc.
+!macro installLink protocol
+  WriteRegStr HKLM "Software\Classes\${LINK_TYPE}\Capabilities\URLAssociations" "${protocol}" "${LINK_TYPE}"
+  ReadRegStr $0 HKLM "Software\Classes\${protocol}" ""
+  ReadRegStr $1 HKLM "Software\Classes\${protocol}\shell\open\command" ""
+  ${If} $0 == "${LINK_TYPE}"
+  ${OrIf} $1 == ""
+    !insertmacro writeLinkType "${protocol}"
+  ${EndIf}
+!macroend
+
+; Remove the links of one protocol, if they start SolidVNC.
+;   protocol  The start of the links, for example vnc.
+!macro uninstallLink protocol
+  ReadRegStr $0 HKLM "Software\Classes\${protocol}" ""
+  ${If} $0 == "${LINK_TYPE}"
+    DeleteRegKey HKLM "Software\Classes\${protocol}"
+  ${EndIf}
+!macroend
+
 Section "SolidVNC" main
   SetShellVarContext all
   SetOutPath "$INSTDIR"
@@ -86,6 +119,17 @@ Section "SolidVNC" main
   WriteRegStr HKLM "Software\Classes\${FILE_TYPE}\DefaultIcon" "" "$INSTDIR\solidvnc.exe,0"
   WriteRegStr HKLM "Software\Classes\${FILE_TYPE}\shell\open\command" "" '"$INSTDIR\solidvnc.exe" "%1"'
 
+  ; A link connects, after a question.
+  !insertmacro writeLinkType "${LINK_TYPE}"
+  WriteRegStr HKLM "Software\Classes\${LINK_TYPE}\Capabilities" "ApplicationName" "SolidVNC"
+  WriteRegStr HKLM "Software\Classes\${LINK_TYPE}\Capabilities" "ApplicationDescription" \
+    "See and control a different computer"
+  WriteRegStr HKLM "Software\RegisteredApplications" "SolidVNC" "Software\Classes\${LINK_TYPE}\Capabilities"
+  !insertmacro installLink "vnc"
+  ${If} $build != "win95"
+    !insertmacro installLink "rdp"
+  ${EndIf}
+
   WriteRegStr HKLM "Software\SolidVNC" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName" "SolidVNC"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
@@ -100,8 +144,8 @@ Section "SolidVNC" main
 SectionEnd
 
 Function .onInit
-  ${If} ${IsWin2000}
-  ${OrIf} ${AtLeastWinXP}
+  ; The library for RDP in the build "winxp" does not start on Windows 2000.
+  ${If} ${AtLeastWinXP}
     StrCpy $build "winxp"
   ${Else}
     StrCpy $build "win95"
@@ -145,6 +189,10 @@ Section "Uninstall"
   RMDir "$SMPROGRAMS\SolidVNC"
   DeleteRegKey HKLM "Software\Classes\.solidvnc"
   DeleteRegKey HKLM "Software\Classes\${FILE_TYPE}"
+  !insertmacro uninstallLink "vnc"
+  !insertmacro uninstallLink "rdp"
+  DeleteRegValue HKLM "Software\RegisteredApplications" "SolidVNC"
+  DeleteRegKey HKLM "Software\Classes\${LINK_TYPE}"
   DeleteRegKey HKLM "Software\SolidVNC"
   DeleteRegKey HKLM "${UNINSTALL_KEY}"
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'

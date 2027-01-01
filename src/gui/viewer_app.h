@@ -55,11 +55,18 @@ protected:
 
 private:
     /**
+     * Ask the user about a link, and then connect.
+     * @param link  The link. It can come from any web page.
+     */
+    void openLink(const std::string& link);
+
+    /**
      * Read the command line.
      * @param commandLine  Receives the result.
+     * @param arguments    The arguments of the program.
      * @return False if the program must stop.
      */
-    bool readCommandLine(viewer::CommandLine& commandLine) const;
+    bool readCommandLine(viewer::CommandLine& commandLine, const std::vector<std::string>& arguments) const;
 
     std::unique_ptr<viewer::SettingsStore> store_;
     std::unique_ptr<viewer::ComputerList> computers_;

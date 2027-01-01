@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+name: Get FreeRDP for Windows
+description: Build FreeRDP with the script of the core, or get it from the cache. The result is in .freerdp.
+inputs:
+  target:
+    description: The clang-retro target.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Find the commit of the core
+      id: core
+      shell: bash
+      run: sed -n '/core.git/{n;s/.*GIT_TAG /commit=/p}' cmake/dependencies.cmake | tee -a "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v7
+      with:
+        repository: SolidVNC/core
+        ref: ${{ steps.core.outputs.commit }}
+        path: .core
+    # FreeRDP needs some minutes, thus the cache keeps the result.
+    - uses: actions/cache@v6
+      id: cache
+      with:
+        path: .freerdp
+        key: freerdp-${{ inputs.target }}-${{ hashFiles('.core/third_party/freerdp/**') }}
+    - name: Build FreeRDP
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: .core/third_party/freerdp/build.sh ${{ inputs.target }} .freerdp

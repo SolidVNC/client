@@ -9,6 +9,7 @@
 #include "solidvnc/base/endpoint.h"
 #include "solidvnc/base/files.h"
 #include "solidvnc/tls/random.h"
+#include "viewer/server_address.h"
 
 namespace solidvnc::gui {
 namespace {
@@ -192,7 +193,15 @@ BOOL ConnectionPage::OnInitDialog() {
     CPropertyPage::OnInitDialog();
     GetDlgItem(IDC_CLEAR_RECENT)->ShowWindow(store_ != nullptr ? SW_SHOW : SW_HIDE);
     GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(store_ != nullptr && !store_->recent().empty());
+    // This setting is for all computers, thus the page for one computer does not have it.
+    GetDlgItem(IDC_OPEN_LINKS)->ShowWindow(store_ != nullptr && systemLinks_ ? SW_SHOW : SW_HIDE);
     return TRUE;
+}
+
+void ConnectionPage::applyLinks() const {
+    if (!systemLinks_ || links_ == *systemLinks_ || setOpensLinks(links_)) return;
+    AfxMessageBox(_T("macOS did not change the program for links. Put SolidVNC Quick Launcher in Applications, ")
+                  _T("and try again."));
 }
 
 void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
@@ -202,6 +211,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
     exchangeCheck(exchange, IDC_CLIPBOARD, options_.clipboard);
     exchangeCheck(exchange, IDC_REQUIRE_256_BIT, options_.require256Bit);
     exchangeCheck(exchange, IDC_PREVIEW, options_.preview);
+    exchangeCheck(exchange, IDC_OPEN_LINKS, links_);
     CString encoding = toCString(options_.encoding);
     DDX_CBStringExact(exchange, IDC_ENCODING, encoding);
     options_.encoding = fromCString(encoding);
@@ -226,6 +236,7 @@ bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, C
     sheet.AddPage(&connection);
     if (sheet.DoModal() != IDOK) return false;
     options = changed;
+    connection.applyLinks();
     return true;
 }
 
@@ -274,6 +285,7 @@ BOOL LauncherDialog::OnInitDialog() {
         recent_[i].GetWindowRect(recentAreas_[i]);
         ScreenToClient(recentAreas_[i]);
     }
+    SetDlgItemText(IDC_ADDRESS_EXAMPLES, toCString(viewer::addressExamples()));
     fillAddresses();
     std::string address = computers_.find(connection_.name) == nullptr ? connection_.address : connection_.name;
     if (address.empty() && !store_.recent().empty()) address = store_.recent().front();
@@ -320,7 +332,7 @@ void LauncherDialog::OnOK() {
     try {
         if (text.IsEmpty()) throw std::invalid_argument("Type the name or the address of a computer.");
         connection_ = computerFor(fromCString(text));
-        parseEndpoint(connection_.address);
+        viewer::parseServerAddress(connection_.address);
     } catch (const std::invalid_argument& error) {
         AfxMessageBox(toCString(error.what()));
         GetDlgItem(IDC_ADDRESS)->SetFocus();

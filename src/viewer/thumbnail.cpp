@@ -9,6 +9,7 @@
 #include "solidvnc/base/endpoint.h"
 #include "solidvnc/base/files.h"
 #include "viewer/scaler.h"
+#include "viewer/server_address.h"
 #include "viewer/server_trust.h"
 
 namespace solidvnc::viewer {
@@ -118,7 +119,7 @@ std::string ThumbnailStore::path(std::string_view address) const {
     // An address can have characters that a file name cannot have. Thus use a
     // number that comes from it (FNV-1a).
     std::uint64_t number = 0xCBF29CE484222325;
-    for (const char c : serverName(parseEndpoint(address))) {
+    for (const char c : serverName(parseServerAddress(address).endpoint)) {
         number = (number ^ static_cast<std::uint8_t>(c)) * 0x100000001B3;
     }
     char name[24];

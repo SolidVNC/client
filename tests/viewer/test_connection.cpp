@@ -15,6 +15,7 @@
 #include "screens.h"
 #include "solidvnc/rfb/encodings.h"
 #include "viewer/keyboard.h"
+#include "viewer/server_address.h"
 #include "viewer/viewer_connection.h"
 
 using namespace solidvnc;
@@ -274,3 +275,19 @@ TEST_CASE("ViewerConnection stops while a computer does not answer") {
     CHECK(std::chrono::steady_clock::now() - start < std::chrono::seconds(5));
 }
 #endif
+
+TEST_CASE("An RDP address uses RDP, or tells that the program does not have it") {
+    LocalServer server;
+    TestViewer viewer("rdp://" + server.address());
+    if (!hasRdp()) {
+        CHECK(viewer.next<event::Ended>().result.reason == EndReason::Unsupported);
+        return;
+    }
+    server.accept();
+    // An RDP client speaks first. Its first message is a TPKT with version 3.
+    const auto start = server.receive(2);
+    REQUIRE(start.size() == 2);
+    CHECK(start[0] == 3);
+    CHECK(start[1] == 0);
+    // The server gives no answer, thus the end must not wait for it.
+}

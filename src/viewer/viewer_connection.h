@@ -95,9 +95,14 @@ public:
      * @param target  The computer and the settings.
      * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function. There are no calls after the destructor.
+     * @param screen  The size to ask for, if the server makes a new screen for each user.
      * @throws std::invalid_argument  The address or a setting is not correct.
      */
-    ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake);
+    ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake,
+                     Size screen = kUsualScreen);
+
+    /** The size to ask for if there is no local screen, for example in the command-line viewer. */
+    static constexpr Size kUsualScreen{1024, 768};
 
     /** End the connection. */
     ~ViewerConnection();
