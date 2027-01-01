@@ -55,7 +55,9 @@ std::string transferStatus(const FileTransfer& transfer) {
                                                              static_cast<double>(transfer.size);
             return std::to_string(static_cast<int>(part * 100)) + "% of " + sizeText(transfer.size);
         }
-        case TransferStep::Done: return transfer.outgoing ? "Sent" : "Saved";
+        case TransferStep::Done:
+            if (transfer.print) return "Received";
+            return transfer.outgoing ? "Sent" : "Saved";
         default: return stopText(transfer.reason);
     }
 }

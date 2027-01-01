@@ -21,7 +21,7 @@ ConsoleViewer::ConsoleViewer(const SavedConnection& target, ServerTrust trust,
           const std::scoped_lock lock(mutex_);
           woken_ = true;
           changed_.notify_all();
-      }, ViewerConnection::kUsualScreen, saveFiles) {}
+      }, ViewerConnection::kUsualScreen, {.downloads = saveFiles}) {}
 
 bool ConsoleViewer::process(Clock::time_point end) {
     {
@@ -216,6 +216,7 @@ void ConsoleViewer::handle(const event::TransfersChanged&) {
     for (const FileTransfer& item : transfers_) {
         const auto old = std::ranges::find(before, item.number, &FileTransfer::number);
         if (old != before.end() && old->step == item.step) continue;
+        if (item.print && item.step == TransferStep::Done) continue;  // The event Printed tells the result.
         const std::string name = printable(item.name);
         if (item.step == TransferStep::Question && saveFiles_) {
             connection_.acceptFile(item.number);
@@ -226,6 +227,11 @@ void ConsoleViewer::handle(const event::TransfersChanged&) {
             std::printf("File: %s: %s\n", name.c_str(), transferStatus(item).c_str());
         }
     }
+}
+
+void ConsoleViewer::handle(const event::Printed& event) {
+    if (event.error.empty()) std::printf("Printed: %s\n", event.title.c_str());
+    else std::fprintf(stderr, "Not printed: %s: %s\n", event.title.c_str(), event.error.c_str());
 }
 
 void ConsoleViewer::handle(const event::OtherRecording& event) {

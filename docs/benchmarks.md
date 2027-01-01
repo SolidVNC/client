@@ -3,10 +3,11 @@
 ```sh
 cmake -B build-bench -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DSOLIDVNC_BENCH=ON -DSOLIDVNC_GUI=OFF
-cmake --build build-bench --target bench_scaler bench_computers bench_heap
+cmake --build build-bench --target bench_scaler bench_computers bench_heap bench_pages
 build-bench/bench/bench_scaler
 build-bench/bench/bench_computers
 build-bench/bench/bench_heap
+build-bench/bench/bench_pages
 ```
 
 ## Scaling
@@ -54,6 +55,25 @@ With 10,000 computers, a search needs 3.13 ms and a change needs 7.80 ms.
 The program uses one file. It is faster to read, and a user can copy it to a
 different computer in one step. A search examines each computer. An index is
 not necessary.
+
+## Page images to PDF
+
+On Linux and macOS, the client changes page images to PDF before it prints
+them. The benchmark uses synthetic A4 pages with 300 dots in 25.4 mm and
+colors. Each has 26 MB of pixels.
+
+| Page | Page images | PDF, zlib level 1 | Time | PDF, zlib level 6 | Time |
+| --- | --- | --- | --- | --- | --- |
+| White | Less than 1 KB | 114 KB | 17 ms | 26 KB | 46 ms |
+| Text | 22 KB | 775 KB | 28 ms | 441 KB | 132 ms |
+| A photo with noise | 23,890 KB | 18,584 KB | 454 ms | 20,451 KB | 911 ms |
+
+Computer: Xeon, one thread, Clang.
+
+### Decision
+
+The program uses level 1. The file stays on this computer for a short time,
+thus its size is not important.
 
 ## Memory on DOS
 

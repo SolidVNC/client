@@ -64,6 +64,7 @@ names.
 | `sound` | `yes`, `no` | `yes` | Play the sound of the other computer on your computer. VNC servers other than SolidVNC have no sound |
 | `chat` | `yes`, `no` | `yes` | Permit messages to and from the person at a SolidVNC server |
 | `files` | `yes`, `no` | `yes` | Send files to a SolidVNC server, and receive files that you accept |
+| `printing` | `yes`, `no` | `yes` | Let a SolidVNC server [print](windows.md#printing) on the usual printer of your computer |
 | `single-sign-on` | `yes`, `no` | `yes` | Use the [account of your computer](windows.md#sign-in) if a SolidVNC server accepts it |
 | `require-256-bit` | `yes`, `no` | `no` | Refuse a server without a certificate and 256-bit encryption |
 | `scaling` | `fit`, `actual`, `resize` | `fit` | Refer to the list below |

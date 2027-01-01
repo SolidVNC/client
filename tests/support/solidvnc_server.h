@@ -63,6 +63,16 @@ public:
     void sendFiles(const std::string& path);
 
     /**
+     * Print a file at the client, when the client has a printer.
+     * @param path  The UTF-8 path.
+     * @param job   The settings.
+     */
+    void print(const std::string& path, PrintJob job);
+
+    /** Wait until the client tells about its printer. The name is empty if this did not occur in 20 seconds. */
+    Printer waitForPrinter();
+
+    /**
      * Play sound at the client.
      * @param format   The format.
      * @param samples  The samples.
@@ -95,6 +105,7 @@ public:
 private:
     void onTransfersChanged() override {}
     void onRecordingChanged(bool on) override;
+    void onPrinterChanged(const Printer& printer) override;
     rfb::Decision onSignIn(const rfb::SignInAttempt& attempt) override {
         return rules_.decide ? rules_.decide(attempt) : rfb::Decision::accept();
     }
@@ -122,6 +133,7 @@ private:
     std::unique_ptr<rfb::ServerSession> session_;
     bool ended_ = false;
     bool clientRecords_ = false;
+    Printer printer_;
     FileExchange files_;
     std::thread thread_;  ///< The last member, because the thread uses the others.
 };

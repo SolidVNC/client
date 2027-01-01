@@ -12,6 +12,7 @@
 #include "solidvnc/base/session.h"
 #include "solidvnc/files/file_exchange.h"
 #include "viewer/connection_file.h"
+#include "viewer/printer_output.h"
 #include "viewer/server_trust.h"
 #include "viewer/single_sign_on.h"
 
@@ -96,6 +97,11 @@ struct ChatSent {
 struct FilesChanged { bool canSend; };
 /** The list of the file transfers changed. Refer to ViewerConnection::transfers(). */
 struct TransfersChanged {};
+/** A print job of the server is at the printer of this computer, or had a failure. */
+struct Printed {
+    std::string title;  ///< The name of the document. It has no control characters.
+    std::string error;  ///< For the user. It is empty after a success.
+};
 /** The steps of a recording by the user of this viewer. */
 enum class RecordingStep {
     Started,
@@ -121,7 +127,8 @@ using Event = std::variant<event::Connected, event::SecurityKnown, event::Identi
                            event::BrowserDone, event::QuestionsNeeded, event::NameChanged,
                            event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
                            event::ChatChanged, event::ChatReceived, event::ChatSent, event::FilesChanged,
-                           event::TransfersChanged, event::RecordingChanged, event::OtherRecording, event::Bell, event::Ended>;
+                           event::TransfersChanged, event::Printed, event::RecordingChanged, event::OtherRecording,
+                           event::Bell, event::Ended>;
 
 /** The condition of a recording that the viewer plays. */
 struct Playback {
@@ -129,6 +136,13 @@ struct Playback {
     std::uint32_t duration = 0;  ///< In milliseconds.
     double speed = 1;
     bool paused = false;
+};
+
+/** The parts of this computer that a connection uses. A test can replace them. */
+struct LocalParts {
+    std::string downloads = {};  ///< The directory for the received files. If it is empty, this is the usual one.
+    std::shared_ptr<SingleSignOn> signOn = std::make_shared<SingleSignOn>();
+    PrinterFactory printer = makePrinterOutput;
 };
 
 /**
@@ -154,19 +168,16 @@ public:
      * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function. There are no calls after the destructor.
      * @param screen  The size to ask for, if the server makes a new screen for each user.
-     * @param downloads  The directory for the received files, or an empty text
-     *                for the usual one of the user.
-     * @param signOn  Makes the tokens for a sign-in without a password.
+     * @param parts   The parts of this computer.
      * @throws std::invalid_argument  The address or a setting is not correct.
      */
     ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake,
-                     Size screen = kUsualScreen, std::string downloads = {},
-                     std::shared_ptr<SingleSignOn> signOn = std::make_shared<SingleSignOn>());
+                     Size screen = kUsualScreen, LocalParts parts = {});
 
     /** The size to ask for if there is no local screen, for example in the command-line viewer. */
     static constexpr Size kUsualScreen{1024, 768};
 
-    /** End the connection. */
+    /** End the connection, and wait until the printer has the print jobs. */
     ~ViewerConnection();
     ViewerConnection(const ViewerConnection&) = delete;
     ViewerConnection& operator=(const ViewerConnection&) = delete;

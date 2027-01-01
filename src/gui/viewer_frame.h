@@ -82,6 +82,7 @@ private:
     void handle(const viewer::event::ChatReceived& event);
     void handle(const viewer::event::ChatSent& event);
     void handle(const viewer::event::FilesChanged& event);
+    void handle(const viewer::event::Printed& event);
     void handle(const viewer::event::TransfersChanged&);
     void handle(const viewer::event::RecordingChanged& event);
     void handle(const viewer::event::OtherRecording& event);
@@ -137,6 +138,7 @@ private:
     PlayerBar player_;
     std::string recordingPath_;    ///< The file of the last recording.
     bool recording_ = false;       ///< This viewer records.
+    bool printError_ = false;      ///< A message about a print job is on the screen.
     bool otherRecording_ = false;  ///< The other computer records.
     SecurityInfo security_;
     ServerIdentity identity_;

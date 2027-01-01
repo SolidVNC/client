@@ -104,7 +104,7 @@ TEST_CASE("The viewer uses the account of this computer") {
     SolidVncServer server({64, 48}, Feature::None, ".", {.decide = acceptToken, .password = true, .tokens = {kKerberos}});
     const auto signOn = std::make_shared<TestSignOn>();
     signOn->hasTicket = true;
-    TestViewer viewer(SavedConnection{.address = server.address(), .options = {}}, ".", signOn);
+    TestViewer viewer(SavedConnection{.address = server.address(), .options = {}}, {".", signOn, TestViewer::noPrinter});
     viewer.accept();
     viewer.next<event::Connected>();
     CHECK(signOn->ticketHost == "127.0.0.1");
@@ -128,7 +128,7 @@ TEST_CASE("The viewer asks for a password if it cannot use the account of this c
     }
     SolidVncServer server({64, 48}, Feature::None, ".", rules);
     target.address = server.address();
-    TestViewer viewer(target, ".", signOn);
+    TestViewer viewer(target, {".", signOn, TestViewer::noPrinter});
     viewer.accept();
     const CredentialRequest request = viewer.next<event::CredentialsNeeded>().request;
     CHECK(request.acceptsPassword);
@@ -139,7 +139,7 @@ TEST_CASE("The viewer asks for a password if it cannot use the account of this c
 
 TEST_CASE("The user can sign in on the web page of an account service") {
     SolidVncServer server({64, 48}, Feature::None, ".", {.decide = acceptToken, .tokens = {kKerberos, kService}});
-    TestViewer viewer(SavedConnection{.address = server.address(), .options = {}}, ".", std::make_shared<TestSignOn>());
+    TestViewer viewer(SavedConnection{.address = server.address(), .options = {}}, {".", std::make_shared<TestSignOn>(), TestViewer::noPrinter});
     viewer.accept();
     const CredentialRequest request = viewer.next<event::CredentialsNeeded>().request;
     CHECK_FALSE(request.acceptsPassword);
@@ -172,7 +172,7 @@ TEST_CASE("The viewer tells if it has no possible method") {
     SUBCASE("No web requests") { signOn->hasHttp = false; }
     SUBCASE("The service has no clear name") { tokens[1].issuer = "https://id.test@other.test"; }
     SolidVncServer server({64, 48}, Feature::None, ".", {.decide = acceptToken, .tokens = tokens});
-    TestViewer viewer(SavedConnection{.address = server.address(), .options = {}}, ".", signOn);
+    TestViewer viewer(SavedConnection{.address = server.address(), .options = {}}, {".", signOn, TestViewer::noPrinter});
     viewer.accept();
     const SessionResult result = viewer.next<event::Ended>().result;
     CHECK(result.reason == EndReason::AuthenticationFailed);

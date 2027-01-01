@@ -160,6 +160,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
     exchangeCheck(exchange, IDC_SOUND, options_.sound);
     exchangeCheck(exchange, IDC_CHAT, options_.chat);
     exchangeCheck(exchange, IDC_FILES, options_.files);
+    exchangeCheck(exchange, IDC_PRINTING, options_.printing);
     exchangeCheck(exchange, IDC_SINGLE_SIGN_ON, options_.singleSignOn);
     exchangeCheck(exchange, IDC_REQUIRE_256_BIT, options_.require256Bit);
     exchangeCheck(exchange, IDC_PREVIEW, options_.preview);

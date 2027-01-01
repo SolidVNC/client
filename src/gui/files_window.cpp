@@ -95,7 +95,7 @@ void FilesWindow::updateList() {
         if (row >= shown_.size() || item.number < shown_[row].number) {
             shown_.insert(shown_.begin() + line, item);
             list_.InsertItem(line, toCString(viewer::printable(item.name)));
-            list_.SetItemText(line, kDirection, item.outgoing ? _T("Send") : _T("Receive"));
+            list_.SetItemText(line, kDirection, item.print ? _T("Print") : item.outgoing ? _T("Send") : _T("Receive"));
         } else if (shown_[row] == item) {
             ++row;
             continue;

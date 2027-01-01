@@ -121,6 +121,7 @@ SessionResult ViewerFrame::run() {
     view_.setConnection(nullptr);
     files_.setConnection(nullptr);
     player_.setConnection(nullptr);
+    ShowWindow(SW_HIDE);  // The connection can wait for the printer.
     connection_.reset();
     DestroyWindow();
     // There is no result if the user closed the window.
@@ -280,6 +281,14 @@ void ViewerFrame::handle(const viewer::event::ChatSent& event) {
 void ViewerFrame::handle(const viewer::event::FilesChanged& event) { files_.setAvailable(event.canSend); }
 
 void ViewerFrame::handle(const viewer::event::TransfersChanged&) { files_.showChanges(name_); }
+
+void ViewerFrame::handle(const viewer::event::Printed& event) {
+    // A server can send many jobs. Do not show a second message at the same time.
+    if (event.error.empty() || printError_) return;
+    printError_ = true;
+    AfxMessageBox(toCString("SolidVNC could not print \"" + event.title + "\".\n\n" + event.error));
+    printError_ = false;
+}
 
 void ViewerFrame::handle(const viewer::event::RecordingChanged& event) {
     using Step = viewer::event::RecordingStep;

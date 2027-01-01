@@ -14,11 +14,12 @@
 #          The default is all of these. Three more parts are not for all
 #          programs: rdp needs a program with RDP and the FreeRDP shadow
 #          server, no-manager needs the program for Linux. The parts chat,
-#          files, sound, recording and questions need the program TEST_SERVER. The parts files
-#          and sound also need the program for Linux.
+#          files, sound, printing, recording and questions need the program
+#          TEST_SERVER. The parts files, sound and printing also need the
+#          program for Linux.
 #
 # Environment:
-#   TEST_SERVER   The path of build/tests/test_server, for the parts chat, files, sound, recording and questions.
+#   TEST_SERVER   The path of build/tests/test_server, for the parts that need it.
 #   WINDOWED=yes  Use a small window and not full screen. Wine holds the mouse
 #                 in a window with full screen, and stops in an endless loop
 #                 when the program is for Windows 95.
@@ -679,6 +680,74 @@ EOF
   export ALSA_CONFIG_PATH=$work/asound.conf
   connect_solidvnc sound
   check "the sound of the server comes to the device" eventually has_tone sound.raw
+  menu c
+  check "the menu closes the connection" eventually ended
+}
+
+# Start a print server that only this part uses. It keeps the documents of its
+# printer "office" in print/spool.
+start_print_server() {
+  # The print server of a system can use only its usual directories, but a copy of the program can use all.
+  cp /usr/sbin/cupsd print-server
+  mkdir -p print/{etc,spool,tmp,cache,state}
+  local account
+  account=$(id -un)
+  # CUPS does not accept root as the user for its jobs.
+  if [ "$account" = root ]; then
+    account=lp
+    chmod a+rx "$work"
+    chown -R lp print
+  fi
+  cat >print/etc/cups-files.conf <<EOF
+User $account
+Group $(id -gn "$account")
+SystemGroup $(id -gn)
+ServerRoot $work/print/etc
+RequestRoot $work/print/spool
+TempDir $work/print/tmp
+CacheDir $work/print/cache
+StateDir $work/print/state
+AccessLog $work/print/access.txt
+ErrorLog $work/print/errors.txt
+PageLog $work/print/pages.txt
+EOF
+  cat >print/etc/cupsd.conf <<EOF
+Listen $work/print/socket
+Browsing Off
+DefaultAuthType None
+<Location />
+  Order allow,deny
+  Allow all
+</Location>
+<Policy default>
+  <Limit All>
+    Order deny,allow
+  </Limit>
+</Policy>
+EOF
+  ./print-server -f -c "$work/print/etc/cupsd.conf" -s "$work/print/etc/cups-files.conf" >print/output.txt 2>&1 &
+  export CUPS_SERVER=$work/print/socket
+  eventually lpadmin -p office -E -v file:///dev/null -m raw 2>/dev/null
+  lpadmin -d office
+}
+
+# Tell if the printer has a document with a page that has the size A4.
+has_page() { cat print/spool/d* | grep -aq 'MediaBox \[0 0 595.44 841.68\]'; }
+
+test_printing() {
+  start_print_server
+  connect_solidvnc print
+  check "the document of the server comes to the printer" eventually has_page
+  menu c
+  check "the menu closes the connection" eventually ended
+  check "the files of the print jobs go away" not test -e "$work/config/print"
+  cupsreject office
+  connect_solidvnc print
+  check "a message tells about a failure of the printer" eventually window '^SolidVNC$'
+  shot print-failure
+  user key Return
+  settle
+  check "the connection continues" window '^test computer - SolidVNC'
   menu c
   check "the menu closes the connection" eventually ended
 }

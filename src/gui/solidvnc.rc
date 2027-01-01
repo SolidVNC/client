@@ -207,7 +207,7 @@ BEGIN
   AUTOCHECKBOX "&Start in full screen", IDC_FULL_SCREEN, 7, 74, 200, 10, WS_GROUP | WS_TABSTOP
 END
 
-IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 176
+IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 189
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Connection"
 FONT 8, "MS Shell Dlg"
@@ -218,13 +218,14 @@ BEGIN
   AUTOCHECKBOX "&Play the sound of the other computer", IDC_SOUND, 7, 45, 206, 10
   AUTOCHECKBOX "C&hat with the person at a SolidVNC server", IDC_CHAT, 7, 58, 206, 10
   AUTOCHECKBOX "Send and receive &files with a SolidVNC server", IDC_FILES, 7, 71, 206, 10
-  AUTOCHECKBOX "Si&gn in with the account of this computer", IDC_SINGLE_SIGN_ON, 7, 84, 206, 10
-  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 97, 206, 10
-  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 110, 206, 10
-  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 123, 206, 10
-  LTEXT "&Encoding:", -1, 7, 142, 40, 10
-  COMBOBOX IDC_ENCODING, 50, 140, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 159, 130, 14
+  AUTOCHECKBOX "Print the &documents of a SolidVNC server here", IDC_PRINTING, 7, 84, 206, 10
+  AUTOCHECKBOX "Si&gn in with the account of this computer", IDC_SINGLE_SIGN_ON, 7, 97, 206, 10
+  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 110, 206, 10
+  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 123, 206, 10
+  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 136, 206, 10
+  LTEXT "&Encoding:", -1, 7, 155, 40, 10
+  COMBOBOX IDC_ENCODING, 50, 153, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 172, 130, 14
 END
 
 IDD_COMPUTER_PAGE DIALOGEX 0, 0, 220, 124

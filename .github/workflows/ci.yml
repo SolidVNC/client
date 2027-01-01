@@ -85,7 +85,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF ${{ matrix.options }}
           targets=$(sed 's/[^|]*/test_&/g; s/|/ /g' <<<"$TESTS")
-          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers bench_heap solidvnc-cli"
+          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers bench_heap bench_pages solidvnc-cli"
           cmake --build build --target $targets
       - name: Test
         run: ctest --test-dir build --output-on-failure -R "^($TESTS)\$"
@@ -107,14 +107,14 @@ jobs:
             clang llvm libx11-dev tigervnc-standalone-server tigervnc-tools
             tigervnc-common xvfb xterm openbox xdotool xclip x11-utils
             hsetroot imagemagick openssl fonts-liberation freerdp3-dev freerdp3-shadow-x11
-            libasound2t64
+            libasound2t64 cups-daemon cups-client
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
             -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build --target solidvnc solidvnc-manager solidvnc-cli test_server
       - name: Test the windows
-        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat files sound recording questions no-manager
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat files sound printing recording questions no-manager
         env:
           TEST_SERVER: build/tests/test_server
       # The programs must find their library for RDP after the installation.
