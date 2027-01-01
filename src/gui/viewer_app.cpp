@@ -62,17 +62,16 @@ BOOL ViewerApp::InitInstance() {
     store_ = std::make_unique<viewer::SettingsStore>(settingsDirectory());
     computers_ = std::make_unique<viewer::ComputerList>(viewer::savedComputersPath());
     reloadComputers(*computers_);
-    const std::vector<std::string> arguments = programArguments();
+    std::vector<std::string> arguments = programArguments();
     try {
-        std::optional<std::string> link = viewer::linkFromArguments(arguments);
         if (arguments.empty()) {
             GetSystemMetrics(SM_CXSCREEN);  // This starts the connection to the window system.
-            link = receiveLink([] {
+            arguments = receiveArguments([] {
                 MSG message;
                 PeekMessage(&message, nullptr, 0, 0, PM_NOREMOVE);
             });
         }
-        if (link) {
+        if (const auto link = viewer::linkFromArguments(arguments)) {
             openLink(*link);
             return FALSE;
         }

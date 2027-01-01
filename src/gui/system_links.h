@@ -4,22 +4,25 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace solidvnc::gui {
 
 /**
- * Get the link that made macOS start the program. Other systems put it in the
- * command line, thus there the function gives nothing.
+ * Get the link or the file that made macOS start the program. Other systems
+ * put it in the command line, thus there the function gives nothing.
  *
- * macOS does not put a link in the command line. It sends an event after the
+ * macOS does not put it in the command line. It sends an event after the
  * start, and also when the program already operates. In the second condition,
- * this function makes sure that the program starts again for each link.
+ * this function makes sure that the program starts again for each link or file.
  * Call it after the connection to the window system starts.
  *
  * @param takeEvents  Gets the waiting events of the window system. It does not wait.
- * @return The link, or nothing if the user started the program.
+ * @return The arguments that other systems give to the program: "--link" and
+ *     the link, or the path of the file. The list is empty if the user started
+ *     the program.
  */
-std::optional<std::string> receiveLink(const std::function<void()>& takeEvents);
+std::vector<std::string> receiveArguments(const std::function<void()>& takeEvents);
 
 /**
  * Tell if macOS opens vnc:// links with SolidVNC.

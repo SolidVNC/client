@@ -43,6 +43,15 @@ join() {
   chmod 755 "$2/$1"
 }
 
+# Describe a type of file in the JSON format, for the file Info.plist.
+# $1  The identifier.
+# $2  The name that the user sees.
+# $3  The end of the file names, without the dot.
+file_type() {
+  printf '{"UTTypeIdentifier": "%s", "UTTypeDescription": "%s", "UTTypeConformsTo": ["public.data"],
+    "UTTypeTagSpecification": {"public.filename-extension": ["%s"]}}' "$1" "$2" "$3"
+}
+
 # Make one application.
 # $1  The name that the user sees.
 # $2  The identifier.
@@ -60,10 +69,17 @@ make_application() {
   done
   sed -e "s/@NAME@/$name/; s/@IDENTIFIER@/$identifier/; s/@PROGRAM@/$program/; s/@VERSION@/$version/" \
     "$source/packaging/macos/Info.plist.in" >"$contents/Info.plist"
-  # Only the quick launcher opens links.
+  # Only the quick launcher opens links and files.
   if [ "$program" = solidvnc ]; then
     plutil -insert CFBundleURLTypes -json \
       '[{"CFBundleURLName": "SolidVNC link", "CFBundleTypeRole": "Viewer", "CFBundleURLSchemes": ["vnc"]}]' \
+      "$contents/Info.plist"
+    plutil -insert UTExportedTypeDeclarations -json "[
+      $(file_type io.github.solidvnc.connection 'SolidVNC connection' solidvnc),
+      $(file_type io.github.solidvnc.recording 'SolidVNC recording' svr)]" "$contents/Info.plist"
+    plutil -insert CFBundleDocumentTypes -json \
+      '[{"CFBundleTypeName": "SolidVNC file", "CFBundleTypeRole": "Viewer", "LSHandlerRank": "Owner",
+         "LSItemContentTypes": ["io.github.solidvnc.connection", "io.github.solidvnc.recording"]}]' \
       "$contents/Info.plist"
   fi
   cp "$source/packaging/macos/solidvnc.icns" "$source/LICENSE" "$source/COPYRIGHT.md" \

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
-"""Open a vnc:// link as a user does, on Windows or macOS.
+"""Open a vnc:// link as a user does, on Windows or macOS. On macOS, also open files.
 
 The system must start the installed program. The program asks a question, and
 after the answer it must connect to the server of this script.
@@ -11,10 +11,12 @@ Usage: python link.py SCREENSHOT.png [APPLICATION]
 """
 import base64
 import io
+import json
 import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 from types import SimpleNamespace
 
@@ -140,6 +142,44 @@ def open_link(port):
         subprocess.run(["open", link], check=True)
 
 
+def file_program(path):
+    """Get the path of the application that macOS selects for a file.
+
+    Parameters:
+        path  The path of a file.
+    """
+    script = ('ObjC.import("AppKit"); $.NSWorkspace.sharedWorkspace.URLForApplicationToOpenURL('
+              f'$.NSURL.fileURLWithPath({json.dumps(path)})).path.js')
+    result = subprocess.run(["osascript", "-l", "JavaScript", "-e", script],
+                            capture_output=True, text=True, check=False)
+    return result.stdout.strip()
+
+
+def test_files(check, application):
+    """Open connection files as the Finder does. The program must connect.
+
+    Parameters:
+        check        Reports one result.
+        application  The .app directory.
+    """
+    with tempfile.TemporaryDirectory() as directory:
+        recording = os.path.join(directory, "an office.svr")
+        with open(recording, "wb"):
+            pass
+        check("macOS selects SolidVNC for recordings",
+              eventually(lambda: file_program(recording).endswith(os.path.basename(application)), 60))
+        servers = [Server(), Server()]
+        # The second file goes to the program that already operates.
+        for number, server in enumerate(servers, 1):
+            server.start()
+            path = os.path.join(directory, f"computer {number}.solidvnc")
+            with open(path, "w", encoding="utf-8") as file:
+                file.write(f"address = 127.0.0.1::{server.port}\n")
+            subprocess.run(["open", path], check=False)
+            check(f"connection file {number} connects", eventually(lambda: server.updates, 60))
+        check("each file has its own program", len(programs()) == 2)
+
+
 def main(output, application=None):
     """Do the test. Return the exit code.
 
@@ -177,6 +217,9 @@ def main(output, application=None):
         # macOS gives the next link to the program that already operates.
         open_link(server.port)
         check("the next link has its own program", eventually(lambda: len(programs()) == 2))
+        if application:
+            stop_programs()
+            test_files(check, application)
     finally:
         if failures and application:
             describe(desktop, options)
