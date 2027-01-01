@@ -28,11 +28,13 @@ add_text COPYRIGH.TXT <"$source/COPYRIGHT.md"
 sed -E '/<img /d; s,\]\(([a-z-]+\.md),](https://github.com/SolidVNC/client/blob/main/docs/\1,g' \
   "$source/docs/dos.md" | add_text README.TXT
 
-# The programs also contain lwIP, picolibc and DOS/32A.
-mapfile -t licenses < <(find "$toolchain" -path '*/share/licenses/*' -type f | sort)
-printf 'License text: %s\n' "${licenses[@]}"
-for part in lwip picolibc dos32a; do
-  grep -qi "$part" <<<"${licenses[*]}" || { echo "There is no license text for $part." >&2; exit 1; }
+# The programs also contain these parts of clang-retro. It has more license
+# texts, for the parts of other systems.
+licenses=()
+for name in lwIP-license.txt COPYING.picolibc DOS32A-license.txt LLVM-LICENSE.TXT dos-sdk-LICENSE; do
+  file=$(find "$toolchain" -path "*/share/licenses/$name" -type f -print -quit)
+  [ -n "$file" ] || { echo "clang-retro has no license text $name." >&2; exit 1; }
+  licenses+=("$file")
 done
 line=$(printf '=%.0s' {1..72})
 {
