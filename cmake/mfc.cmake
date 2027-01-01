@@ -41,7 +41,7 @@ else()
   if(solidvnc_classic_mac)
     list(APPEND mfc_arguments "TARGET=${CLANG_RETRO_TRIPLE}" "MACSDK=${CLANG_RETRO_SYSROOT}")
   elseif(solidvnc_old_mac)
-    list(APPEND mfc_arguments "TARGET=${CLANG_RETRO_TRIPLE}" "LIBCXX=${CLANG_RETRO_SYSROOT}"
+    list(APPEND mfc_arguments "TARGET=${CLANG_RETRO_TRIPLE}" "LIBCXX=${SOLIDVNC_MAC_CXX}"
       "SDK=${CLANG_RETRO_SYSROOT}/MacOSX10.4.sdk" "CCTOOLS=${SOLIDVNC_CCTOOLS}/bin/powerpc-apple-darwin8-")
   elseif(APPLE)
     set(mfc_processor "${CMAKE_OSX_ARCHITECTURES}")
