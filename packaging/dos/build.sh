@@ -24,7 +24,9 @@ add_text() { sed 's/\r*$/\r/' >"$work/SOLIDVNC/$1"; }
 cp "$build/svnccli.exe" "$build/src/gui/solidvnc.exe" "$build/src/gui/svncmgr.exe" "$work/SOLIDVNC"
 add_text LICENSE.TXT <"$source/LICENSE"
 add_text COPYRIGH.TXT <"$source/COPYRIGHT.md"
-add_text README.TXT <"$source/docs/dos.md"
+# The archive does not have the picture and the other pages.
+sed -E '/<img /d; s,\]\(([a-z-]+\.md),](https://github.com/SolidVNC/client/blob/main/docs/\1,g' \
+  "$source/docs/dos.md" | add_text README.TXT
 
 # The programs also contain lwIP, picolibc and DOS/32A.
 mapfile -t licenses < <(find "$toolchain" -path '*/share/licenses/*' -type f | sort)
