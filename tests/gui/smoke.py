@@ -333,8 +333,10 @@ def main(program, output):
         try:
             # A Mac translates an Intel program at its first start. This is slow.
             visible = eventually(lambda: shows_band(desktop.screenshot()), 60)
-            check("the start window is on the screen", visible)
+            # macOS does not always put a program from a terminal above the other windows.
             desktop.prepare(process, title)
+            check("the start window is on the screen",
+                  visible or eventually(lambda: shows_band(desktop.screenshot())))
             time.sleep(1)
             desktop.screenshot().save(os.path.splitext(output)[0] + "-start.png")
             desktop.key("Return")
