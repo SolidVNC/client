@@ -337,9 +337,7 @@ jobs:
           cmake --build build
       - name: Unit tests
         timeout-minutes: 10
-        run: |
-          sed -i 's/timeout "/timeout -k 5 "/' .deps/solidvnc_core-src/tests/dos/run.sh
-          TIMEOUT=130 .deps/solidvnc_core-src/tests/dos/run.sh build/tests/test_viewer.exe build/tests/test_console.exe
+        run: .deps/solidvnc_core-src/tests/dos/run.sh build/tests/test_viewer.exe build/tests/test_console.exe
       - name: Test the windows
         run: tests/dos/gui.sh build/src/gui screenshots
       - uses: actions/upload-artifact@v7
