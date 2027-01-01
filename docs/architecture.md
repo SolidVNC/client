@@ -53,8 +53,9 @@ gateway and the sign-in in the web browser use it.
 ## Sound
 
 `SoundOutput` plays the sound of the server. Each system has a class for its
-sound device: `waveOut` on Windows, an audio queue on macOS, an
-audio unit on Mac OS X 10.4, and ALSA on Linux. DOS and the classic Mac OS have none. If there is no device, `ViewerConnection` tells the
+sound device: `waveOut` on Windows, an audio queue on macOS and iOS, an audio
+unit on Mac OS X 10.4, ALSA on Linux, and AAudio on Android. DOS and the
+classic Mac OS have none. If there is no device, `ViewerConnection` tells the
 server to keep its sound.
 
 The network thread gives the samples to the device, and never waits for it.
