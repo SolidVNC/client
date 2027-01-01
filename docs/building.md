@@ -60,10 +60,12 @@ all other systems uses them.
 On DOS, the programs are `solidvnc.exe`, `svncmgr.exe` and `svnccli.exe`.
 Refer to [DOS](dos.md).
 
-## Build with RDP
+## Build with FreeRDP
 
-To connect to Windows Remote Desktop, the programs need FreeRDP 3. Linux and
-macOS have a package for it. The program then needs that package:
+All programs can connect to Windows Remote Desktop with the RDP client of the
+core. With FreeRDP 3, they also have the sound, the clipboard and a new size
+of the remote screen. Linux and macOS have a package for it. The program then
+needs that package:
 
 ```sh
 sudo apt-get install freerdp3-dev  # Ubuntu 24.04 and later
@@ -119,7 +121,7 @@ cmake --build build
 | Option | Default | Function |
 | --- | --- | --- |
 | `SOLIDVNC_GUI` | on | Build the program with windows |
-| `SOLIDVNC_RDP` | off | Connect to Windows Remote Desktop |
+| `SOLIDVNC_RDP` | off | Use FreeRDP for Windows Remote Desktop |
 | `SOLIDVNC_FREERDP_ROOT` | empty | The directory of FreeRDP, if it is not in the system |
 | `SOLIDVNC_RDP_SHARED` | on with windows on Linux and macOS | Put RDP in a library of its own |
 | `SOLIDVNC_RDP_LIBRARY` | empty | The RDP library for macOS, from a Mac |

@@ -41,7 +41,7 @@ TigerVNC server.
 
 **It also connects to Windows Remote Desktop.** Type `rdp://` before the name
 of a Windows computer. You need no other program on that computer.
-This works on macOS, Linux, and Windows XP and later.
+This works on all systems, also on DOS and Windows 95.
 
 **It connects to old and new Citrix servers.** Type `ica://` before the name
 of the server. Citrix connections are not encrypted, thus use them only on a

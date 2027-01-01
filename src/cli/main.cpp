@@ -19,7 +19,7 @@ void printHelp() {
         "usage: solidvnc-cli [options] COMPUTER\n"
         "COMPUTER is HOST, HOST:DISPLAY, HOST::PORT, a .solidvnc file or the name\n"
         "of a saved computer.\n"
-        "%s"
+        "For Windows Remote Desktop, it is rdp://HOST or rdp://HOST::PORT.\n"
         "For a Citrix server, it is ica://HOST or ica://HOST::PORT.\n"
         "\n"
         "Steps. The program does them in the sequence that you give:\n"
@@ -33,7 +33,6 @@ void printHelp() {
         "\n"
         "The user name and the password come from the environment variables\n"
         "VNC_USERNAME and VNC_PASSWORD, or the program asks for them.\n",
-        hasRdp() ? "For Windows Remote Desktop, it is rdp://HOST or rdp://HOST::PORT.\n" : "",
         ConsoleCommandLine::actionHelp().c_str(), CommandLine::optionHelp().c_str(),
         CommandLine::helpLine("timeout", " SECONDS", "The maximum time to wait for the server").c_str(),
         CommandLine::helpLine("accept-new", "", "Accept a new computer without a question").c_str(),

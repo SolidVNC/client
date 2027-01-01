@@ -145,9 +145,7 @@ Section "SolidVNC" main
   WriteRegStr HKLM "Software\RegisteredApplications" "SolidVNC" "Software\Classes\${LINK_TYPE}\Capabilities"
   !insertmacro installLink "vnc"
   !insertmacro installLink "ica"
-  ${If} $build != "win95"
-    !insertmacro installLink "rdp"
-  ${EndIf}
+  !insertmacro installLink "rdp"
 
   WriteRegStr HKLM "Software\SolidVNC" "InstallDir" "$INSTDIR"
   WriteRegStr HKLM "${UNINSTALL_KEY}" "DisplayName" "SolidVNC"

@@ -227,9 +227,8 @@ Windows do not have this function.
 
 | System of your computer | RDP |
 | --- | --- |
-| Windows XP and later | Yes |
-| macOS and Linux | Yes |
-| Windows 95, 98, ME, NT 4 and 2000 | No, only VNC |
+| Windows XP and later, macOS and Linux | Yes |
+| DOS, Windows 95, 98, ME, NT 4 and 2000 | Yes, without sound, clipboard and a new size of the remote screen |
 
 The remote screen gets the size that is the best for your screen when you
 connect. Printers, disks and gateways are not available.

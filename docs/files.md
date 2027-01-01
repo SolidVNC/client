@@ -43,7 +43,7 @@ password.
 
 | System | The program for the links |
 | --- | --- |
-| Windows | SolidVNC, if no other program had them. To change it, open **Default apps** in the Windows settings. Windows 95 to 2000 do not have `rdp://`. |
+| Windows | SolidVNC, if no other program had them. To change it, open **Default apps** in the Windows settings. |
 | Linux | `xdg-mime default solidvnc-link.desktop x-scheme-handler/vnc` selects SolidVNC for `vnc://`. |
 | macOS | macOS opens `vnc://` with its own Screen Sharing. To change it, put the two programs in **Applications**. Then open the options, and select **Open vnc:// links with SolidVNC** on the page **Connection**. Clear it to use Screen Sharing again. |
 

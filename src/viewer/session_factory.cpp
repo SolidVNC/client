@@ -10,7 +10,10 @@
 #include "solidvnc/rfb/client_session.h"
 #ifdef SOLIDVNC_RDP
 #include "solidvnc/rdp/client_session.h"
+#else
+#include "solidvnc/rdp/native_session.h"
 #endif
+#include "viewer/computer_name.h"
 
 namespace solidvnc::viewer {
 namespace {
@@ -43,16 +46,20 @@ std::unique_ptr<Session> makeVncSession(const Endpoint& server, const ViewerOpti
  * Make a session for an RDP server. Refer to makeSession() for the parameters.
  */
 std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOptions& options, Size screen,
-                                        SessionListener& listener) {
-#ifdef SOLIDVNC_RDP
+                                        SessionListener& listener, const std::atomic<bool>& stop) {
     rdp::ClientOptions settings;
     settings.desktopSize = {screen.width & ~1, screen.height};  // RDP needs an even width.
     if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
+    settings.clientName = computerName();
+#ifdef SOLIDVNC_RDP
+    static_cast<void>(stop);
     settings.sound = options.sound;
     return std::make_unique<rdp::ClientSession>(server, listener, settings);
 #else
-    static_cast<void>(server), static_cast<void>(options), static_cast<void>(screen), static_cast<void>(listener);
-    throw UnsupportedError("This program cannot connect to Windows Remote Desktop. Use an address without rdp://.");
+    // FreeRDP is not available for old computers. They also need less data.
+    settings.colorBits = 16;
+    return std::make_unique<rdp::NativeSession>(TcpStream::connect(server, kConnectTime, &stop), server.host,
+                                                listener, settings);
 #endif
 }
 
@@ -76,7 +83,7 @@ std::unique_ptr<Session> makeIcaSession(const Endpoint& server, const ViewerOpti
 std::unique_ptr<Session> makeSession(const ServerAddress& server, const ViewerOptions& options, Size screen,
                                      SessionListener& listener, const std::atomic<bool>& stop) {
     switch (server.protocol) {
-        case Protocol::Rdp: return makeRdpSession(server.endpoint, options, screen, listener);
+        case Protocol::Rdp: return makeRdpSession(server.endpoint, options, screen, listener, stop);
         case Protocol::Ica: return makeIcaSession(server.endpoint, options, screen, listener, stop);
         case Protocol::Vnc: break;
     }

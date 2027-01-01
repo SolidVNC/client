@@ -9,7 +9,8 @@ use **Report a vulnerability** on the
 | Source | Protection |
 | --- | --- |
 | The server and the network | The core examines each length and position. A screen has a maximum of 64 million pixels, and a clipboard text a maximum of 1 MB. The core has a fuzz test for this data. |
-| An RDP server | FreeRDP reads its data. The packages contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
+| An RDP server, on DOS and Windows 95 to 2000 | The core examines its data as it does for VNC, and has a fuzz test for it. |
+| An RDP server, on the other systems | FreeRDP reads its data. The packages contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
 | A Citrix server | The core examines its data as it does for VNC, and has a fuzz test for it. |
 | Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
 | A chat message | The window replaces control characters. It moves all lines after the first one to the right, thus a message cannot imitate a different person. The window does not take the keyboard, thus a password for the remote screen does not go into the chat. |
