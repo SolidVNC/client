@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "solidvnc_server.h"
 
+#include <algorithm>
 #include <chrono>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -34,6 +36,7 @@ void SolidVncServer::serve(std::unique_ptr<Stream> stream) {
     options.acceptUserName = rules_.password;
     options.acceptNoPassword = !rules_.decide;
     options.tokens = rules_.tokens;
+    options.video = rules_.video;
     {
         const std::scoped_lock lock(mutex_);
         session_ = std::make_unique<rfb::ServerSession>(std::move(stream), screen_, credentials_, *this, options);
@@ -100,6 +103,21 @@ void SolidVncServer::fill(Pixel color) {
     const std::vector<Pixel> pixels(static_cast<std::size_t>(size.width) * static_cast<std::size_t>(size.height), color);
     const Rect all[] = {{0, 0, size.width, size.height}};
     screen_.update(pixels.data(), size.width, all);
+}
+
+void SolidVncServer::playVideo(const Framebuffer& picture, int count) {
+    const Size size = picture.size();
+    const Rect center{size.width / 4, size.height / 4, size.width / 2, size.height / 2};
+    Framebuffer frame = picture;
+    for (int i = 0; i < count; ++i) {
+        for (int y = center.y; y < center.y + center.height; ++y) {
+            std::copy_n(picture.row(y) + i * 2 % center.width, center.width, frame.row(y) + center.x);
+        }
+        screen_.update(frame, std::span(&center, 1));
+        std::this_thread::sleep_for(std::chrono::milliseconds(33));
+    }
+    const Rect all[] = {{0, 0, size.width, size.height}};
+    screen_.update(picture, all);
 }
 
 void SolidVncServer::announceRecording(bool on) {

@@ -189,6 +189,23 @@ with active transfers.
 To refuse all files, clear **Send and receive files with a SolidVNC server**
 in the options.
 
+## Video
+
+When a part of the remote screen plays a video, a SolidVNC server can send it
+as H.264. The video then needs much less data. When it stops, you see the exact
+picture again.
+
+The program uses the H.264 functions of your system:
+
+| System | Video |
+| --- | --- |
+| Windows 7 and later, macOS 11 and later | Yes |
+| Linux | With GStreamer and one of its H.264 decoders. On Debian and Ubuntu, install the package `gstreamer1.0-plugins-bad`. |
+| All others | No. The video comes as usual pictures. |
+
+To permit no H.264, clear **Receive moving pictures as H.264 video** in the
+options.
+
 ## Printing
 
 A SolidVNC server can print on your usual printer, if its user permits it.

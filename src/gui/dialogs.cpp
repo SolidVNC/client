@@ -177,6 +177,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
     exchangeCheck(exchange, IDC_SHARED, options_.shared);
     exchangeCheck(exchange, IDC_CLIPBOARD, options_.clipboard);
     exchangeCheck(exchange, IDC_SOUND, options_.sound);
+    exchangeCheck(exchange, IDC_VIDEO, options_.video);
     exchangeCheck(exchange, IDC_CHAT, options_.chat);
     exchangeCheck(exchange, IDC_FILES, options_.files);
     exchangeCheck(exchange, IDC_PRINTING, options_.printing);

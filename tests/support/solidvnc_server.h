@@ -11,6 +11,7 @@
 #include "solidvnc/base/tcp_listener.h"
 #include "solidvnc/files/file_exchange.h"
 #include "solidvnc/rfb/server_session.h"
+#include "solidvnc/video/video_codec.h"
 
 namespace solidvnc::test {
 
@@ -23,6 +24,7 @@ struct SignInRules {
     int connections = 1;                ///< The number of clients, one after the other.
     /** Waits for a client, and gives null at the end. Without it, the clients use TCP. */
     std::function<std::unique_ptr<Stream>()> accept{};
+    const video::VideoCodec* video = nullptr;  ///< Sends video to the clients. Null is for no video.
 };
 
 /**
@@ -87,6 +89,13 @@ public:
      * @param color  The color.
      */
     void fill(Pixel color);
+
+    /**
+     * Move the center of a picture as a video does, and then show the picture without a change.
+     * @param picture  The picture. It has the size of the screen.
+     * @param count    The number of frames. There are 30 each second.
+     */
+    void playVideo(const Framebuffer& picture, int count);
 
     /**
      * Tell the client that this computer records the session, or ends the recording.

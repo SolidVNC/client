@@ -8,6 +8,7 @@
 #include "solidvnc/base/tcp_stream.h"
 #include "solidvnc/ica/client_session.h"
 #include "solidvnc/rfb/client_session.h"
+#include "solidvnc/video/video_codec.h"
 #ifdef SOLIDVNC_RDP
 #include "solidvnc/rdp/client_session.h"
 #else
@@ -72,6 +73,7 @@ std::unique_ptr<Session> makeVncSession(std::unique_ptr<Stream> stream, const Vi
     if (options.files) settings.features = settings.features | Feature::FilesToServer | Feature::FilesToClient;
     if (options.printing) settings.features = settings.features | Feature::Printing;
     if (options.sound) settings.features = settings.features | Feature::Sound;
+    if (options.video) settings.video = video::systemCodec();
     settings.encodings = encodingList(options.encoding);
     return std::make_unique<rfb::ClientSession>(std::move(stream), listener, std::move(settings));
 }

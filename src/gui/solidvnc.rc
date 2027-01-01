@@ -207,7 +207,7 @@ BEGIN
   AUTOCHECKBOX "&Start in full screen", IDC_FULL_SCREEN, 7, 74, 200, 10, WS_GROUP | WS_TABSTOP
 END
 
-IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 189
+IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 202
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Connection"
 FONT 8, "MS Shell Dlg"
@@ -216,16 +216,17 @@ BEGIN
   AUTOCHECKBOX "&Let other viewers stay connected", IDC_SHARED, 7, 19, 206, 10
   AUTOCHECKBOX "&Share the clipboard text", IDC_CLIPBOARD, 7, 32, 206, 10
   AUTOCHECKBOX "&Play the sound of the other computer", IDC_SOUND, 7, 45, 206, 10
-  AUTOCHECKBOX "C&hat with the person at a SolidVNC server", IDC_CHAT, 7, 58, 206, 10
-  AUTOCHECKBOX "Send and receive &files with a SolidVNC server", IDC_FILES, 7, 71, 206, 10
-  AUTOCHECKBOX "Print the &documents of a SolidVNC server here", IDC_PRINTING, 7, 84, 206, 10
-  AUTOCHECKBOX "Si&gn in with the account of this computer", IDC_SINGLE_SIGN_ON, 7, 97, 206, 10
-  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 110, 206, 10
-  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 123, 206, 10
-  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 136, 206, 10
-  LTEXT "&Encoding:", -1, 7, 155, 40, 10
-  COMBOBOX IDC_ENCODING, 50, 153, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 172, 130, 14
+  AUTOCHECKBOX "Receive &moving pictures as H.264 video", IDC_VIDEO, 7, 58, 206, 10
+  AUTOCHECKBOX "C&hat with the person at a SolidVNC server", IDC_CHAT, 7, 71, 206, 10
+  AUTOCHECKBOX "Send and receive &files with a SolidVNC server", IDC_FILES, 7, 84, 206, 10
+  AUTOCHECKBOX "Print the &documents of a SolidVNC server here", IDC_PRINTING, 7, 97, 206, 10
+  AUTOCHECKBOX "Si&gn in with the account of this computer", IDC_SINGLE_SIGN_ON, 7, 110, 206, 10
+  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 123, 206, 10
+  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 136, 206, 10
+  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 149, 206, 10
+  LTEXT "&Encoding:", -1, 7, 168, 40, 10
+  COMBOBOX IDC_ENCODING, 50, 166, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 185, 130, 14
 END
 
 IDD_GATEWAY_PAGE DIALOGEX 0, 0, 220, 124

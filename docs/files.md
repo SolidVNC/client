@@ -87,6 +87,7 @@ names.
 | `full-screen` | `yes`, `no` | `no` | Start in full screen |
 | `clipboard` | `yes`, `no` | `yes` | Share the clipboard text |
 | `sound` | `yes`, `no` | `yes` | Play the sound of the other computer on your computer. VNC servers other than SolidVNC have no sound |
+| `video` | `yes`, `no` | `yes` | Receive moving pictures as H.264 [video](windows.md#video) |
 | `chat` | `yes`, `no` | `yes` | Permit messages to and from the person at a SolidVNC server |
 | `files` | `yes`, `no` | `yes` | Send files to a SolidVNC server, and receive files that you accept |
 | `printing` | `yes`, `no` | `yes` | Let a SolidVNC server [print](windows.md#printing) on the usual printer of your computer |

@@ -24,6 +24,7 @@ struct ViewerOptions {
     bool fullScreen = false;
     bool clipboard = true;
     bool sound = true;
+    bool video = true;
     bool chat = true;
     bool files = true;
     bool printing = true;

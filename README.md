@@ -33,6 +33,9 @@ Files from the other computer come only when you accept them.
 **You can print on your own printer.** Print on the remote computer, and the
 paper comes out at your side. This also needs a SolidVNC server.
 
+**Videos play smoothly.** A SolidVNC server sends moving pictures as real
+video, which needs much less of your network.
+
 **You can record a session and play it later.** The viewer shows a clear
 sign while somebody records.
 
