@@ -35,4 +35,11 @@ std::string printable(std::string_view text);
  */
 std::string askConsole(const std::string& prompt, bool secret);
 
+/**
+ * If the system has no random numbers, make them from the keys of the user.
+ * Refer to solidvnc/tls/random.h. The function does nothing if no person can
+ * type in the console.
+ */
+void prepareRandomNumbers();
+
 }  // namespace solidvnc::viewer

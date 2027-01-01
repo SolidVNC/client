@@ -7,7 +7,7 @@
 #include <stdexcept>
 
 #include "solidvnc/base/endpoint.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
 #include "viewer/scaler.h"
 #include "viewer/server_trust.h"
 

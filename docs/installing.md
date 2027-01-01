@@ -47,6 +47,11 @@ or SolidVNC cannot connect to the computers near you.
 There are also packages for 64-bit ARM processors. The programs use X11. On
 a desktop with Wayland, they use Xwayland.
 
+## DOS
+
+There is no installer for DOS. [How to use it on DOS](dos.md) tells how to
+build and start the programs.
+
 ## Examine a download
 
 `SHA256SUMS` has the checksum of each file. With the

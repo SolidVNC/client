@@ -45,6 +45,23 @@ The program for Windows 95 needs `WINDOWED=yes`. In full screen, Wine tells
 this program again and again that the mouse area changed. Real Windows does
 not do this.
 
+## Test on DOS
+
+The script of the core runs the unit tests in the emulator DOSBox-X.
+`tests/dos/gui.sh` operates the windows in the same emulator, with a
+TigerVNC server. On Ubuntu:
+
+```sh
+sudo apt-get install dosbox-x nasm tigervnc-standalone-server \
+  tigervnc-tools tigervnc-common xvfb xdotool x11-utils hsetroot \
+  imagemagick openssl
+build-dos/_deps/solidvnc_core-src/tests/dos/run.sh build-dos/tests/test_viewer.exe
+tests/dos/gui.sh build-dos/src/gui screenshots
+```
+
+DOSBox-X has a network card but no driver for it. `tests/dos/ne2000.asm` is a
+small driver for this card, only for the test.
+
 ## Test the windows on Windows and macOS
 
 `tests/gui/smoke.py` has its own VNC server. It needs only Python and

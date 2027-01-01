@@ -5,7 +5,7 @@
 #include <cctype>
 #include <utility>
 
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
 #include "viewer/text_lines.h"
 
 namespace solidvnc::viewer {
@@ -66,10 +66,10 @@ std::string formatConnection(const SavedConnection& connection, const ViewerOpti
 }
 
 bool isConnectionFile(std::string_view path) {
-    if (path.size() <= kConnectionExtension.size()) return false;
-    const std::string_view end = path.substr(path.size() - kConnectionExtension.size());
-    return std::equal(end.begin(), end.end(), kConnectionExtension.begin(), [](char a, char b) {
-        return std::tolower(static_cast<unsigned char>(a)) == b;
+    return std::any_of(std::begin(kConnectionExtensions), std::end(kConnectionExtensions), [path](std::string_view extension) {
+        if (path.size() <= extension.size()) return false;
+        return std::equal(extension.begin(), extension.end(), path.end() - static_cast<std::ptrdiff_t>(extension.size()),
+                          [](char a, char b) { return a == std::tolower(static_cast<unsigned char>(b)); });
     });
 }
 

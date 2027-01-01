@@ -43,6 +43,26 @@ private:
     Credentials credentials_;
 };
 
+/**
+ * Collects random numbers for the encryption from the mouse and the keyboard.
+ * Refer to solidvnc/tls/random.h.
+ */
+class RandomDialog : public StyledDialog {
+public:
+    /**
+     * Make the dialog.
+     * @param parent  The window below the dialog.
+     */
+    explicit RandomDialog(CWnd* parent) : StyledDialog(IDD_RANDOM, parent) {}
+
+protected:
+    BOOL OnInitDialog() override;
+    BOOL PreTranslateMessage(MSG* message) override;
+
+private:
+    IconView icon_;
+};
+
 /** Asks if the server is the correct computer. */
 class IdentityDialog : public StyledDialog {
 public:

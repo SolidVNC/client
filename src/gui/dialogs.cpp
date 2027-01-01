@@ -7,7 +7,8 @@
 #include "gui/computer_dialog.h"
 #include "gui/text.h"
 #include "solidvnc/base/endpoint.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
+#include "solidvnc/tls/random.h"
 
 namespace solidvnc::gui {
 namespace {
@@ -78,6 +79,7 @@ void PasswordDialog::hideUserName() {
     CRect window;
     GetWindowRect(window);
     SetWindowPos(nullptr, 0, 0, window.Width(), window.Height() - space, SWP_NOMOVE | SWP_NOZORDER);
+    CenterWindow();  // MFC does not center a window that changed its size.
 }
 
 void PasswordDialog::OnOK() {
@@ -85,6 +87,31 @@ void PasswordDialog::OnOK() {
     credentials_.password = controlText(*this, IDC_PASSWORD);
     SetDlgItemText(IDC_PASSWORD, _T(""));
     CDialog::OnOK();
+}
+
+BOOL RandomDialog::OnInitDialog() {
+    StyledDialog::OnInitDialog();
+    setFont(fonts_.bold, {IDC_RANDOM_LABEL});
+    icon_.attach(IDC_RANDOM_ICON, this, Icon::Lock);
+    return TRUE;
+}
+
+BOOL RandomDialog::PreTranslateMessage(MSG* message) {
+    const UINT type = message->message;
+    const bool key = type >= WM_KEYFIRST && type <= WM_KEYLAST;
+    if (!key && type != WM_MOUSEMOVE) return StyledDialog::PreTranslateMessage(message);
+    if (type == WM_KEYDOWN && message->wParam == VK_ESCAPE) {
+        EndDialog(IDCANCEL);
+        return TRUE;
+    }
+    // A character always comes together with its key, thus it is not a new event.
+    if (type != WM_CHAR && type != WM_SYSCHAR) {
+        const auto value = static_cast<std::uint32_t>(message->wParam ^ message->lParam);
+        const double part = tls::addRandomEvent(value);
+        SendDlgItemMessage(IDC_RANDOM_PROGRESS, PBM_SETPOS, static_cast<WPARAM>(part * 100));
+        if (tls::randomReady()) EndDialog(IDOK);
+    }
+    return TRUE;
 }
 
 BOOL IdentityDialog::OnInitDialog() {
@@ -332,8 +359,13 @@ void LauncherDialog::OnOptions() {
 }
 
 void LauncherDialog::OnOpenFile() {
+    CString extensions;  // For example "*.solidvnc"
+    for (const std::string_view extension : viewer::kConnectionExtensions) {
+        if (!extensions.IsEmpty()) extensions += _T(';');
+        extensions += _T('*') + toCString(std::string(extension));
+    }
     CFileDialog dialog(TRUE, _T("solidvnc"), nullptr, OFN_FILEMUSTEXIST | OFN_HIDEREADONLY,
-                       _T("SolidVNC connections (*.solidvnc)|*.solidvnc||"), this);
+                       _T("SolidVNC connections (") + extensions + _T(")|") + extensions + _T("||"), this);
     if (dialog.DoModal() != IDOK) return;
     try {
         const viewer::SavedConnection file =

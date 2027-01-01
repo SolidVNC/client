@@ -25,3 +25,7 @@ add_executable(solidvnc-manager WIN32 manager_main.cpp manager_dialog.cpp)
 target_link_libraries(solidvnc-manager PRIVATE solidvnc_gui)
 solidvnc_options(solidvnc-manager)
 solidvnc_add_resources(solidvnc-manager manager.rc ${resources})
+if(solidvnc_dos)
+  # A DOS name has a maximum of 8 characters.
+  set_target_properties(solidvnc-manager PROPERTIES OUTPUT_NAME svncmgr)
+endif()

@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "solidvnc/base/endpoint.h"
-#include "viewer/files.h"
+#include "solidvnc/base/files.h"
 #include "viewer/text_lines.h"
 #include "viewer/unicode.h"
 
