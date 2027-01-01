@@ -1,7 +1,21 @@
 # Install the SolidVNC client
 
-There is no release yet. When there is one, its files will be on the
-[releases page](https://github.com/SolidVNC/client/releases).
+There is no finished release yet. CI makes the
+[latest build](https://github.com/SolidVNC/client/releases/tag/latest) after
+each change, and these links always get the newest files:
+
+| System | File |
+| --- | --- |
+| Windows 95 to 11 | [SolidVNC-Setup.exe](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC-Setup.exe) |
+| macOS 11 and later | [SolidVNC.dmg](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC.dmg) |
+| Debian and Ubuntu | [Intel and AMD](https://github.com/SolidVNC/client/releases/download/latest/solidvnc_amd64.deb), [ARM](https://github.com/SolidVNC/client/releases/download/latest/solidvnc_arm64.deb) |
+| Fedora and openSUSE | [Intel and AMD](https://github.com/SolidVNC/client/releases/download/latest/solidvnc.x86_64.rpm), [ARM](https://github.com/SolidVNC/client/releases/download/latest/solidvnc.aarch64.rpm) |
+| Other Linux systems | [Intel and AMD](https://github.com/SolidVNC/client/releases/download/latest/solidvnc-linux-x86_64.tar.gz), [ARM](https://github.com/SolidVNC/client/releases/download/latest/solidvnc-linux-aarch64.tar.gz) |
+| DOS | [SolidVNC-DOS.zip](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC-DOS.zip) |
+
+The names of these files do not contain the version. The files have no
+signature yet, thus Windows and macOS show a warning. To install a newer build
+of the same version on Debian or Ubuntu, add `--reinstall` to the command.
 
 Each package installs the two programs with windows and `solidvnc-cli`.
 
@@ -54,8 +68,8 @@ a desktop with Wayland, they use Xwayland.
 
 ## DOS
 
-There is no installer for DOS. [How to use it on DOS](dos.md) tells how to
-build and start the programs.
+There is no installer for DOS. Extract `SolidVNC-VERSION-DOS.zip` to a
+directory. [How to use it on DOS](dos.md) tells how to start the programs.
 
 ## Examine a download
 

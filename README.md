@@ -66,7 +66,9 @@ Windows 95 to Windows 11, macOS and Linux.
 
 ## Status
 
-This is early work, and there is no release. You can connect, see the
+This is early work, and there is no finished release. You can try the
+[latest build](https://github.com/SolidVNC/client/releases/tag/latest), which
+changes after each improvement. You can connect, see the
 screen, use the keyboard, the mouse and the clipboard, and save your
 computers. The installers are ready for the first release.
 
