@@ -10,15 +10,19 @@
 //   print            Make a document with one page, and print it with the title "Test page".
 //   sign-in [ISSUER]  Accept the password "secret" or any token of an account
 //                    service, and then ask for the code 123456.
+//   gateway          Wait for a client at a gateway with the access key "key". The
+//                    output also has the one-time code.
 //   recording        Change the color of the screen each 0.1 seconds.
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include "gateway_computer.h"
 #include "page_sample.h"
 #include "solidvnc/base/files.h"
 #include "solidvnc_server.h"
@@ -107,8 +111,9 @@ int main(int count, char** values) {
     const bool files = part == "files" && count == 4;
     const bool recording = part == "recording";
     const bool signIn = part == "sign-in";
-    if (!files && !recording && !signIn && part != "chat" && part != "sound" && part != "print") {
-        std::fputs("Usage: test_server chat | files DIR PATH | sound | print | recording | sign-in [ISSUER]\n", stderr);
+    const bool gateway = part == "gateway";
+    if (!files && !recording && !signIn && !gateway && part != "chat" && part != "sound" && part != "print") {
+        std::fputs("Usage: test_server chat | files DIR PATH | sound | print | recording | gateway | sign-in [ISSUER]\n", stderr);
         return 2;
     }
     const Feature features = Feature::Chat | Feature::FilesToServer | Feature::FilesToClient | Feature::Sound |
@@ -116,14 +121,17 @@ int main(int count, char** values) {
     test::SignInRules rules;
     if (signIn) rules = {.decide = askForCode, .password = true};
     if (signIn && count == 3) rules.tokens = {{TokenType::OpenIdConnect, values[2], "solidvnc", "openid"}};
+    std::optional<test::GatewayComputer> computer;
+    if (gateway) rules.accept = [&host = computer.emplace("key")] { return host.accept(); };
     test::SolidVncServer server({640, 400}, features, files ? values[2] : ".", rules);
-    std::puts(server.address().c_str());
+    std::puts(gateway ? computer->gateway().address.c_str() : server.address().c_str());
+    if (gateway) std::puts(computer->oneTimeCode().c_str());
     std::fflush(stdout);
     if (files) server.sendFiles(values[3]);
     else if (part == "sound") playSound(server);
     else if (part == "print") printPage(server);
     else if (recording) changeColors(server);
-    else if (signIn) server.wait();
+    else if (signIn || gateway) server.wait();
     else eventually([&] { return server.sendChat("Welcome"); });
     server.wait();
     return 0;

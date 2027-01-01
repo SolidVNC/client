@@ -83,8 +83,8 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_RECORD, OnUpdateRecord)
 END_MESSAGE_MAP()
 
-ViewerFrame::ViewerFrame(viewer::SavedConnection target)
-    : target_(std::move(target)),
+ViewerFrame::ViewerFrame(viewer::SavedConnection target, viewer::GatewaySettings gateway)
+    : target_(std::move(target)), gateway_(std::move(gateway)),
       chat_(this, [this](const std::string& text) { connection_->sendChat(text); }), files_(this),
       notice_(*this), player_(*this) {}
 
@@ -106,9 +106,11 @@ SessionResult ViewerFrame::run() {
     UpdateWindow();
     try {
         viewer::ServerTrust trust(viewer::knownServersPath());
+        viewer::LocalParts parts;
+        parts.gateway = gateway_;
         connection_ = std::make_unique<viewer::ViewerConnection>(target_, std::move(trust), [this, window = m_hWnd] {
             if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
-        }, largestPicture());
+        }, largestPicture(), std::move(parts));
         view_.setConnection(connection_.get());
         files_.setConnection(connection_.get());
         player_.setConnection(connection_.get());
@@ -217,7 +219,8 @@ bool ViewerFrame::ask(CDialog& dialog) {
 }
 
 void ViewerFrame::handle(const viewer::event::TrustNeeded& event) {
-    IdentityDialog dialog(event.question, event.identity, target_.address, this);
+    const bool gateway = !event.gateway.empty();
+    IdentityDialog dialog(event.question, event.identity, gateway ? event.gateway : target_.address, gateway, this);
     if (ask(dialog)) connection_->answerTrust(true);
 }
 
@@ -464,7 +467,7 @@ void ViewerFrame::OnTimer(UINT_PTR timer) {
 }
 
 void ViewerFrame::OnInfo() {
-    InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_}, this).DoModal();
+    InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_, connection_->path()}, this).DoModal();
 }
 
 void ViewerFrame::OnUpdateFullScreen(CCmdUI* item) { item->SetCheck(fullScreen_ ? 1 : 0); }

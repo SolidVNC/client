@@ -13,12 +13,13 @@ enum class Protocol {
     Vnc,
     Rdp,  ///< Windows Remote Desktop.
     Ica,  ///< Citrix servers.
+    Code,  ///< A SolidVNC server that the gateway finds.
 };
 
 /** The address of a remote computer and its protocol. */
 struct ServerAddress {
     Protocol protocol = Protocol::Vnc;
-    Endpoint endpoint;
+    Endpoint endpoint;  ///< For Protocol::Code, the host is the code without hyphens, and the port is 0.
 
     bool operator==(const ServerAddress&) const = default;
 };

@@ -15,7 +15,10 @@ SolidVncServer::SolidVncServer(Size size, Feature features, std::string director
       credentials_(tls::Credentials::generate("test")), listener_({"127.0.0.1", 0}),
       files_(std::make_unique<LocalFiles>(std::move(directory)), *this), thread_([this] {
           for (int i = 0; i < rules_.connections; ++i) {
-              if (auto stream = listener_.accept()) serve(std::move(stream));
+              std::unique_ptr<Stream> stream;
+              if (rules_.accept) stream = rules_.accept();
+              else stream = listener_.accept();
+              if (stream) serve(std::move(stream));
           }
           const std::scoped_lock lock(mutex_);
           ended_ = true;

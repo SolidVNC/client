@@ -76,6 +76,29 @@ The options are the defaults for each new connection.
 [Settings and files](files.md#options) tells what each option does. To delete
 the list of the last computers, open the **Connection** page.
 
+## Connect with a code
+
+A SolidVNC server behind a router can have a code. You need no address of that
+computer, and it is not necessary to change a router. But you need a gateway.
+Your company or a person whom you trust operates it.
+
+![The page for the gateway in the options](images/gateway.png)
+
+1. Ask the person at the other computer for the code, for example
+   `123-456-789`.
+2. Type the code in the field **Computer**, and push **Connect**.
+3. The first time, type the address and the access key of your gateway. The
+   program keeps them on the page **Gateway** of the options.
+4. The first time, compare the catchphrase of the gateway with the person who
+   operates it.
+5. Compare the catchphrase of the other computer with the person there.
+
+A code with 9 digits is good for one connection. A code with 16 letters and
+digits does not change, thus you can save the computer.
+
+A code does not replace the password. The other computer asks for the usual
+sign-in.
+
 ## New or changed computer
 
 ![The question about a new computer](images/new-server.png)
@@ -287,4 +310,10 @@ All keys go to the remote computer, but F8 opens the menu:
 ![The connection information window](images/information.png)
 
 This window shows the address, the size of the remote screen, the encryption
-and the catchphrase.
+and the catchphrase. If you used a code, it also shows the path of the data:
+
+| Path | Meaning |
+| --- | --- |
+| In your network | The two computers are in one network |
+| Direct, through the routers | The data goes directly to the other computer |
+| Through a relay server | There is no direct path. The connection can be slower. The relay server cannot read the data |

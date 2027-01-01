@@ -21,6 +21,7 @@ void printHelp() {
         "of a saved computer.\n"
         "For Windows Remote Desktop, it is rdp://HOST or rdp://HOST::PORT.\n"
         "For a Citrix server, it is ica://HOST or ica://HOST::PORT.\n"
+        "It can also be a code for the gateway, for example 123-456-789.\n"
         "\n"
         "Steps. The program does them in the sequence that you give:\n"
         "%s"
@@ -29,14 +30,16 @@ void printHelp() {
         "%s"
         "\n"
         "Other options:\n"
-        "%s%s%s%s%s"
+        "%s%s%s%s%s%s"
         "\n"
         "The user name and the password come from the environment variables\n"
-        "VNC_USERNAME and VNC_PASSWORD, or the program asks for them.\n",
+        "VNC_USERNAME and VNC_PASSWORD, or the program asks for them. The access\n"
+        "key of the gateway comes from SOLIDVNC_GATEWAY_KEY, or from the settings.\n",
         ConsoleCommandLine::actionHelp().c_str(), CommandLine::optionHelp().c_str(),
         CommandLine::helpLine("timeout", " SECONDS", "The maximum time to wait for the server").c_str(),
         CommandLine::helpLine("accept-new", "", "Accept a new computer without a question").c_str(),
         CommandLine::helpLine("save-files", " DIR", "Save the files from the other computer here").c_str(),
+        CommandLine::helpLine("gateway", " ADDRESS", "The gateway that finds a computer with a code").c_str(),
         CommandLine::helpLine("help", "", "Show this text").c_str(),
         CommandLine::helpLine("version", "", "Show the version").c_str());
 }
@@ -54,7 +57,8 @@ int run(const std::vector<std::string>& arguments) {
         // The user can still connect to an address.
         std::fprintf(stderr, "solidvnc-cli: %s\n", error.what());
     }
-    ConsoleCommandLine commandLine(SettingsStore(settingsDirectory()).defaults(), &computers);
+    const SettingsStore store(settingsDirectory());
+    ConsoleCommandLine commandLine(store.defaults(), &computers);
     commandLine.parse(arguments);
     if (commandLine.versionWanted()) {
         std::puts("SolidVNC " SOLIDVNC_VERSION);
@@ -66,7 +70,7 @@ int run(const std::vector<std::string>& arguments) {
     }
     prepareRandomNumbers();
     ConsoleViewer viewer(commandLine.connection(), ServerTrust(knownServersPath()), commandLine.timeout(),
-                         commandLine.acceptNew(), commandLine.saveFiles());
+                         commandLine.acceptNew(), commandLine.saveFiles(), commandLine.gateway(store.gateway()));
     // The server accepts input only after its first picture.
     viewer.waitForPicture();
     for (const auto& action : commandLine.actions()) action->run(viewer);

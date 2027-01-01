@@ -42,6 +42,12 @@ public:
     /** Get the directory for files from the other computer. Empty: refuse them. */
     const std::string& saveFiles() const noexcept { return saveFiles_; }
 
+    /**
+     * Get the gateway for a computer with a code.
+     * @param saved  The gateway in the settings. Its access key does not go to a different gateway.
+     */
+    GatewaySettings gateway(const GatewaySettings& saved) const;
+
     /** Get the help text for the options of this class. */
     static std::string actionHelp();
 
@@ -52,6 +58,7 @@ private:
     std::vector<std::unique_ptr<Action>> actions_;
     bool acceptNew_ = false;
     std::string saveFiles_;
+    std::string gateway_;
     std::chrono::milliseconds timeout_ = std::chrono::seconds(30);
 };
 
