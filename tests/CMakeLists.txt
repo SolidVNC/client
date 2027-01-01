@@ -20,7 +20,7 @@ solidvnc_options(solidvnc_client_test_support)
 #   name  The name of the library.
 #   ARGN  The source files.
 function(solidvnc_test name)
-  add_executable(test_${name} main.cpp ${ARGN})
+  add_executable(test_${name} ${solidvnc_core_SOURCE_DIR}/tests/main.cpp ${ARGN})
   target_link_libraries(test_${name} PRIVATE
     solidvnc_${name} solidvnc_client_test_support solidvnc_doctest)
   solidvnc_options(test_${name})
@@ -35,7 +35,6 @@ solidvnc_options(test_server)
 solidvnc_test(viewer
   viewer/test_chat.cpp
   viewer/test_sign_in.cpp
-  viewer/test_block_heap.cpp
   viewer/test_computer_list.cpp
   viewer/test_connection.cpp
   viewer/test_files.cpp
@@ -49,6 +48,6 @@ solidvnc_test(viewer
   viewer/test_shape.cpp
   viewer/test_sound.cpp
   viewer/test_thumbnail.cpp)
-target_link_libraries(test_viewer PRIVATE solidvnc::ica solidvnc_dos solidvnc_zlib)
+target_link_libraries(test_viewer PRIVATE solidvnc::ica solidvnc_zlib)
 solidvnc_test(console cli/test_console.cpp)
 target_link_libraries(test_console PRIVATE solidvnc_zlib)

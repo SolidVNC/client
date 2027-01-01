@@ -6,6 +6,9 @@
 #include "gui/system_links.h"
 
 #include <CoreServices/CoreServices.h>
+#if __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 1050
+#include <ApplicationServices/ApplicationServices.h>  // The Apple events of Mac OS X 10.4.
+#endif
 
 #include <chrono>
 #include <memory>

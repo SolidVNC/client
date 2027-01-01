@@ -176,6 +176,7 @@ connection.
 | Windows Vista and later, macOS | **Downloads** |
 | Windows 95 to XP | **My Documents** |
 | Linux | The download directory of the desktop, usually `Downloads` |
+| Classic Mac OS | **SolidVNC Downloads**, on the desktop |
 | DOS | `DOWNLOAD`, in the directory of the program |
 
 A received file never replaces a file that you have. It gets a number in its
@@ -204,7 +205,7 @@ of the printer at your computer.
   the full job before it stops.
 
 To permit no printing, clear **Print the documents of a SolidVNC server here**
-in the options. DOS has no printing.
+in the options. DOS and the classic Mac OS have no printing.
 
 ## Recordings
 

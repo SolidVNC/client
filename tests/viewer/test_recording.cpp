@@ -86,6 +86,9 @@ TEST_CASE("A new recording gets a correct file name") {
     time.tm_min = 5;
 #ifdef __MSDOS__
     CHECK(recordingName("Office", time) == "31-0905.svr");
+#elif defined(macintosh)
+    CHECK(recordingName("The office", time) == "The office 2027-01-31 09.05.svr");
+    CHECK(recordingName("The offices", time) == "The office 2027-01-31 09.05.svr");
 #else
     CHECK(recordingName("Office", time) == "Office 2027-01-31 09.05.svr");
     CHECK(recordingName("a/b\\c:d\n", time) == "a_b_c_d_ 2027-01-31 09.05.svr");

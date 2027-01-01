@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <utility>
 
+#include "gui/bitmap.h"
 #include "gui/cursor.h"
 #include "viewer/unicode.h"
 
@@ -248,18 +249,9 @@ void RemoteView::drawPicture(CDC& dc, const Rect& area) {
     const Rect part{area.x - place.x, area.y - place.y, area.width, area.height};
 
     const auto blit = [&](const Framebuffer& picture) {
-        BITMAPINFO info{};
-        info.bmiHeader.biSize = sizeof info.bmiHeader;
-        info.bmiHeader.biWidth = picture.size().width;
-        info.bmiHeader.biHeight = -part.height;  // The first row is at the top.
-        info.bmiHeader.biPlanes = 1;
-        info.bmiHeader.biBitCount = 32;
-        info.bmiHeader.biCompression = BI_RGB;
-        // Start at the first necessary row. Then the source position is 0,
-        // and there are no different rules for a bitmap with its first row at the top.
-        SetDIBitsToDevice(dc, area.x, area.y, static_cast<DWORD>(part.width),
-                          static_cast<DWORD>(part.height), part.x, 0, 0,
-                          static_cast<UINT>(part.height), picture.row(part.y), &info, DIB_RGB_COLORS);
+        // Start at the first necessary row, because then there are no different
+        // rules for a bitmap with its first row at the top.
+        BitmapFormat({picture.size().width, part.height}).draw(dc, {area.x, area.y}, picture.row(part.y), part.x, part.width);
     };
     connection_->picture().read([&](const Framebuffer& picture) {
         // The network thread can have a new size that this thread does not know yet.

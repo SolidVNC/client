@@ -24,6 +24,10 @@ clang-retro. The list of the core gives their licenses. A release for DOS
 must show them, and this text: "This product uses DOS/32 Advanced DOS
 Extender technology."
 
+The programs for old Macs contain libc++ from clang-retro. Those for the
+classic Mac OS also contain picolibc and the start code of mac-sdk.
+`packaging/macos-classic/build.py` adds their licenses to the program.
+
 `cmake/clang-retro.cmake` is a copy from the
 [clang-retro CMake template](https://github.com/clang-retro/cmake-template).
 It is in the public domain (The Unlicense).
@@ -43,5 +47,6 @@ CMake applies the files in `patches` to MFC:
 | `0004-program-path.patch` | Lets a program on Linux find its resources when the shell finds the program in `PATH`. |
 | `0005-window-size.patch` | Ignores a late report from X11 about an old size of a window. Without this, a program with full screen and no window manager changes its size again and again. |
 | `0006-quiet-windows.patch` | Lets a window on Linux and macOS open without the keyboard, for example for a chat message. |
+| `0007-byte-order.patch` | Makes the property sheets, the file dialogs and the image lists correct on a PowerPC and a 68k processor. Without it, windows have no title bar and the computers have no pictures. |
 
 Remove a patch when MFC contains the change.

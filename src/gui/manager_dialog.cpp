@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "gui/bitmap.h"
 #include "gui/computer_dialog.h"
 #include "gui/dialogs.h"
 #include "gui/process.h"
@@ -346,16 +347,9 @@ int ManagerDialog::pictureNumber(const viewer::SavedConnection& computer) {
 int ManagerDialog::setPicture(int number, const Framebuffer& picture) {
     const Size size = pictureSize();
     const Framebuffer fitted = viewer::fitPicture(picture, size);
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof info.bmiHeader;
-    info.bmiHeader.biWidth = size.width;
-    info.bmiHeader.biHeight = -size.height;  // The first row is at the top.
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-    const CClientDC dc(this);
+    CClientDC dc(this);
     CBitmap bitmap;
-    bitmap.Attach(CreateDIBitmap(dc, &info.bmiHeader, CBM_INIT, fitted.row(0), &info, DIB_RGB_COLORS));
+    bitmap.Attach(BitmapFormat(size).make(dc, fitted.row(0)));
     if (number < 0) return std::max(kNoPicture, ImageList_Add(images_, bitmap, nullptr));
     ImageList_Replace(images_, number, bitmap, nullptr);
     return number;
@@ -430,9 +424,10 @@ void ManagerDialog::OnConnect() {
     if (const viewer::SavedConnection* computer = selected()) connect(computer->name);
 }
 
-#ifdef __MSDOS__
+#ifdef SOLIDVNC_SIMPLE_SYSTEM
 void ManagerDialog::connect(const std::string& computer) {
-    // DOS runs only one program, thus the viewer uses this one.
+    // DOS runs only one program, and a program for the classic Mac OS can start
+    // only one time. Thus the viewer uses this one.
     ShowWindow(SW_HIDE);
     static_cast<ViewerApp*>(AfxGetApp())->connectTo(computer);
     ShowWindow(SW_SHOW);

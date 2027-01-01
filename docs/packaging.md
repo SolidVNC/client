@@ -8,6 +8,8 @@ programs. `CMakeLists.txt` is the only place for the version number.
 | `.deb`, `.rpm`, `.tar.gz` | `cmake/packaging.cmake` and CPack | Linux |
 | Windows installer | `packaging/windows/build.sh` and NSIS | Linux |
 | macOS disk image | `packaging/macos/build.sh` | macOS |
+| Mac OS X disk image | `packaging/macos/build.sh` | macOS |
+| MacBinary file | `packaging/macos-classic/build.py` | Linux |
 | DOS archive | `packaging/dos/build.sh` | Linux |
 
 Each package has the license, and the file `third-party.txt`.
@@ -67,6 +69,41 @@ packaging/macos/build.sh programs SolidVNC.dmg
 `background.png` comes from the
 [brand repository](https://github.com/SolidVNC/brand/tree/main/installers/macos).
 Change it there, and then copy it.
+
+## Mac OS X 10.4 to macOS 10.15
+
+The same script makes the disk image for the older systems. The directory
+`programs` then has one directory for each processor and `third-party.txt`:
+
+```sh
+python3 -m pip install dmgbuild pillow
+packaging/macos/build.sh programs SolidVNC-MacOSX.dmg old
+```
+
+| Directory | Target | System |
+| --- | --- | --- |
+| For PowerPC | `powerpc-apple-macosx10.4` | Mac OS X 10.4 and 10.5 |
+| For 32-bit Intel | `i386-apple-macosx10.4` | Mac OS X 10.4 to 10.12 |
+| For 64-bit Intel | `macos11-x86_64`, with `-DCLANG_RETRO_FLAGS=-mmacos-version-min=10.13` | macOS 10.13 to 10.15 |
+
+`packaging/macosx/make_icon.py` makes the icon in the old format.
+`packaging/macosx/old_finder.py` adds the records for the picture that the
+Finder of Mac OS X 10.4 and 10.5 reads. These programs have no signature.
+
+## Classic Mac OS
+
+The MacBinary file is one program for the 68k and PowerPC processors. Give the
+directory of clang-retro, and the directories with `solidvnc-manager.bin`:
+
+```sh
+python3 -m pip install pillow
+packaging/macos-classic/build.py --toolchain ~/.local/opt/clang-retro \
+  build-68k/src/gui build-ppc/src/gui SolidVNC-Classic-Mac.bin
+```
+
+The second directory also needs `third-party.txt` from its build directory.
+The script adds the icon, the version, the memory sizes and the license texts.
+The creator code is `SVnc`.
 
 ## DOS
 

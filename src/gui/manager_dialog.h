@@ -119,8 +119,9 @@ private:
     const viewer::SavedConnection* selected() const;
 
     /**
-     * Open the viewer window in a new process. DOS has only one process, thus
-     * the manager waits there until the connection ends.
+     * Open the viewer window in a new process. DOS and the classic Mac
+     * OS have only one process, thus the manager waits there until the
+     * connection ends.
      * @param computer  The name of a saved computer, or an address.
      */
     void connect(const std::string& computer);

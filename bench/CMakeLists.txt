@@ -9,11 +9,6 @@ add_executable(bench_computers bench_computers.cpp)
 target_link_libraries(bench_computers PRIVATE solidvnc_viewer)
 solidvnc_options(bench_computers)
 
-# This program does not use solidvnc_viewer, which replaces malloc() on DOS.
-add_executable(bench_heap bench_heap.cpp ${PROJECT_SOURCE_DIR}/src/dos/block_heap.cpp)
-target_include_directories(bench_heap PRIVATE ${PROJECT_SOURCE_DIR}/src)
-solidvnc_options(bench_heap)
-
 add_executable(bench_pages bench_pages.cpp)
 target_link_libraries(bench_pages PRIVATE solidvnc_viewer)
 solidvnc_options(bench_pages)

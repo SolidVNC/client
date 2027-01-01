@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 
+#include "gui/bitmap.h"
 #include "viewer/vector_shape.h"
 
 namespace solidvnc::gui {
@@ -109,17 +110,7 @@ Framebuffer emptyPicture(CSize size, COLORREF background) {
 }  // namespace
 
 void drawPicture(CDC& dc, CPoint position, const Framebuffer& picture) {
-    const Size size = picture.size();
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof info.bmiHeader;
-    info.bmiHeader.biWidth = size.width;
-    info.bmiHeader.biHeight = -size.height;  // The first row is at the top.
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-    SetDIBitsToDevice(dc, position.x, position.y, static_cast<DWORD>(size.width),
-                      static_cast<DWORD>(size.height), 0, 0, 0, static_cast<UINT>(size.height),
-                      picture.row(0), &info, DIB_RGB_COLORS);
+    BitmapFormat(picture.size()).draw(dc, position, picture.row(0), 0, picture.size().width);
 }
 
 void drawIcon(CDC& dc, const CRect& area, Icon icon, COLORREF color, COLORREF background) {

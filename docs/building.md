@@ -60,6 +60,20 @@ all other systems uses them.
 On DOS, the programs are `solidvnc.exe`, `svncmgr.exe` and `svnccli.exe`.
 Refer to [DOS](dos.md).
 
+## Build for old Macs
+
+Use the toolchain file `cmake/old-mac.cmake`. The
+[core](https://github.com/solidvnc/core/blob/main/docs/building.md#build-for-old-macs)
+lists the targets, and tells how to install the sysroots and the linker:
+
+```sh
+cmake -B build-ppc -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/old-mac.cmake -DCLANG_RETRO_TARGET=powerpc-apple-macos9
+cmake --build build-ppc
+```
+
+The classic Mac OS has no command line, thus there is no `solidvnc-cli`.
+
 ## Build with FreeRDP
 
 All programs can connect to Windows Remote Desktop with the RDP client of the

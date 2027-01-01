@@ -62,7 +62,7 @@ permits it, you type no password. The server can also ask for a code from
 your telephone.
 
 **It is for old and new computers.** One program source is for DOS,
-Windows 95 to Windows 11, macOS and Linux.
+Windows 95 to Windows 11, Macs from System 7 to macOS, and Linux.
 
 ## Status
 
@@ -81,6 +81,7 @@ trust.
 - [How to use the windows](docs/windows.md)
 - [How to use the settings and the connection files](docs/files.md)
 - [How to use it on DOS](docs/dos.md)
+- [How to use it on the classic Mac OS](docs/classic-mac.md)
 - [How to build it](docs/building.md)
 - [How to make the packages](docs/packaging.md)
 - [How it works](docs/architecture.md)

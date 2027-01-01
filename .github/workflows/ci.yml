@@ -54,7 +54,7 @@ jobs:
               elif grep -qE '^(src|tests)/cli/' <<<"$files"; then
                 tests='console'
               fi
-              if grep -qE '^((src|tests)/(gui|dos)|packaging)/' <<<"$files"; then gui=true; fi
+              if grep -qE '^(src/gui|tests/(gui|dos|classic|packaging)|packaging)/' <<<"$files"; then gui=true; fi
             fi
           fi
           { echo "tests=$tests"; echo "gui=$gui"; echo "all=$all"; } | tee -a "$GITHUB_OUTPUT"
@@ -85,7 +85,7 @@ jobs:
         run: |
           cmake -B build -G Ninja -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF ${{ matrix.options }}
           targets=$(sed 's/[^|]*/test_&/g; s/|/ /g' <<<"$TESTS")
-          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers bench_heap bench_pages solidvnc-cli"
+          [ "${{ matrix.name }}" != gcc ] || targets="$targets bench_scaler bench_computers bench_pages solidvnc-cli"
           cmake --build build --target $targets
       - name: Test
         run: ctest --test-dir build --output-on-failure -R "^($TESTS)\$"
@@ -363,6 +363,155 @@ jobs:
           path: packages
           retention-days: 7
 
+  # The Macs before macOS 11, with the clang-retro compiler. CI has no computer
+  # with these systems. The simulators of clang-retro operate the programs for
+  # the classic Mac OS, and macOS operates the 64-bit programs.
+  old-mac:
+    needs: changes
+    if: needs.changes.outputs.gui == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: m68k-apple-macos, sysroot: macos-classic }
+          - { target: powerpc-apple-macos9, sysroot: macos-classic }
+          - { target: powerpc-apple-macosx10.4, sysroot: macosx10.4 }
+          - { target: i386-apple-macosx10.4, sysroot: macosx10.4 }
+          - { target: macos11-x86_64, sysroot: macos11, flags: -mmacos-version-min=10.13 }
+    name: old Mac (${{ matrix.target }})
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/prepare
+        with:
+          name: old-mac-${{ matrix.target }}
+          packages: ${{ matrix.sysroot == 'macosx10.4' && 'automake autoconf libtool uuid-dev libssl-dev' || '' }}
+      # The key changes when clang-retro has a new nightly release.
+      - name: Find the clang-retro release
+        id: release
+        run: |
+          curl -fsSL --retry 3 -o sums \
+            https://github.com/clang-retro/toolchain/releases/download/nightly/SHA256SUMS
+          echo "key=$(sha256sum sums | cut -c1-16)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: toolchain
+        with:
+          path: ~/.local/opt/clang-retro
+          key: clang-retro-${{ matrix.sysroot }}-${{ steps.release.outputs.key }}
+      - name: Install clang-retro
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- ${{ matrix.sysroot }}
+      - uses: actions/cache@v6
+        id: cctools
+        if: matrix.sysroot == 'macosx10.4'
+        with:
+          path: ~/.local/opt/cctools-ppc
+          key: cctools-ppc-${{ hashFiles('cmake/build-cctools.sh') }}
+      - name: Build the linker for Mac OS X 10.4
+        if: matrix.sysroot == 'macosx10.4' && steps.cctools.outputs.cache-hit != 'true'
+        run: cmake/build-cctools.sh ~/.local/opt/cctools-ppc
+      - name: Build
+        run: |
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/${{ matrix.sysroot == 'macos11' && 'clang-retro' || 'old-mac' }}.cmake \
+            -DCLANG_RETRO_TARGET=${{ matrix.target }} "-DCLANG_RETRO_FLAGS=${{ matrix.flags }}" \
+            -DSOLIDVNC_CCTOOLS="$HOME/.local/opt/cctools-ppc" -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+          cmake --build build
+      - name: Unit tests
+        if: matrix.sysroot == 'macos-classic'
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q unicorn==2.1.4 pillow
+          .venv/bin/python .deps/solidvnc_core-src/tests/classic/run.py --timeout 900 \
+            --sysroot ~/.local/opt/clang-retro/sysroots/macos-classic build/tests/test_{console,viewer}.bin
+      - name: Test the windows
+        if: matrix.sysroot == 'macos-classic'
+        run: |
+          .venv/bin/python tests/classic/smoke.py --core .deps/solidvnc_core-src \
+            --sysroot ~/.local/opt/clang-retro/sysroots/macos-classic \
+            build/src/gui/solidvnc-manager.bin screenshot.png
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.sysroot == 'macos-classic'
+        with:
+          name: screenshots-${{ matrix.target }}
+          path: screenshot*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Collect the programs
+        run: |
+          mkdir programs
+          cp build/third-party.txt programs/
+          cp build/solidvnc-cli build/src/gui/solidvnc{,-manager}{,.bin} programs/ 2>/dev/null || true
+          ls -l programs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old-mac-${{ matrix.target }}
+          path: programs
+          retention-days: 7
+
+  # One MacBinary file for 68k and PowerPC processors.
+  package-classic-mac:
+    needs: old-mac
+    name: package (classic Mac OS)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: old-mac-*-macos*
+          path: programs
+      # The package needs the linker and the license texts of clang-retro.
+      - name: Get the sysroot
+        run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- macos-classic
+      - name: Make the MacBinary file
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -q pillow
+          .venv/bin/python packaging/macos-classic/build.py --toolchain ~/.local/opt/clang-retro \
+            programs/old-mac-m68k-apple-macos programs/old-mac-powerpc-apple-macos9 \
+            "packages/SolidVNC-$(packaging/version.sh)-Classic-Mac.bin"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-classic-mac
+          path: packages
+          retention-days: 7
+
+  # The disk image for Mac OS X 10.4 to macOS 10.15.
+  package-macosx:
+    needs: old-mac
+    name: package (Mac OS X)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: old-mac-*
+          path: programs
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - name: Make the disk image
+        run: |
+          python -m pip install -q dmgbuild==2.0.0 pillow
+          cp programs/old-mac-i386-apple-macosx10.4/third-party.txt programs/
+          rm -r programs/old-mac-{m68k-apple-macos,powerpc-apple-macos9}
+          packaging/macos/build.sh programs "packages/SolidVNC-$(packaging/version.sh)-MacOSX.dmg" old
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-macosx
+          path: packages
+          retention-days: 7
+      - name: Test the disk image
+        run: tests/packaging/macosx.sh packages/*.dmg
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screenshots-macosx
+          path: screenshot*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   # The packages for Linux. Debian 12 has an old C library, thus the programs
   # also start on other systems that are not new.
   package-linux:
@@ -548,7 +697,8 @@ jobs:
   result:
     if: always()
     needs: [changes, unit, linux, rdp-macos, retro, retro-test, dos, native, package-linux, package-linux-test,
-      package-windows, package-windows-test, package-macos]
+      package-windows, package-windows-test, package-macos,
+      old-mac, package-classic-mac, package-macosx]
     runs-on: ubuntu-24.04
     steps:
       # Permit only the known good results. A job that got no computer has a

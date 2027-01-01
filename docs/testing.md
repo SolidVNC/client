@@ -87,6 +87,29 @@ tests/dos/gui.sh build-dos/src/gui screenshots
 DOSBox-X has a network card but no driver for it. `tests/dos/ne2000.asm` is a
 small driver for this card, only for the test.
 
+## Test on old Macs
+
+The script of the core runs the unit tests for the classic Mac OS in the
+simulators of clang-retro. `tests/classic/smoke.py` does the test of the
+[next section](#test-the-windows-on-windows-and-macos) there:
+
+```sh
+pip install unicorn pillow
+build-ppc/_deps/solidvnc_core-src/tests/classic/run.py build-ppc/tests/test_{console,viewer}.bin
+tests/classic/smoke.py --core build-ppc/_deps/solidvnc_core-src \
+  build-ppc/src/gui/solidvnc-manager.bin screenshot.png
+```
+
+`tests/classic/gui.py` does one step after the other, and saves pictures of
+the screen. The help text of the script lists the steps.
+
+The simulators are not a real system. `tests/classic/gui.py` draws the
+desktop, and the program draws only its windows. Before a release, also try the
+program on a Mac or in an emulator with the real system.
+
+There is no simulator for Mac OS X 10.4. CI builds the programs for PowerPC and
+32-bit Intel processors, and operates only the 64-bit programs of the disk image.
+
 ## Test the windows on Windows and macOS
 
 `tests/gui/smoke.py` has its own VNC server. It needs only Python and

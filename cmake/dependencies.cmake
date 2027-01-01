@@ -11,7 +11,7 @@ include(FetchContent)
 # To use a local copy, set FETCHCONTENT_SOURCE_DIR_SOLIDVNC_CORE.
 FetchContent_Declare(solidvnc_core
   GIT_REPOSITORY https://github.com/SolidVNC/core.git
-  GIT_TAG 168c6070683ed270f34ad9de951a46812466dcab
+  GIT_TAG 0c88989953c413a121c82d0d9fd66b329d4c0121
   EXCLUDE_FROM_ALL)
 
 # Get the core without its own tests and programs. They have the same options
@@ -37,4 +37,7 @@ if(SOLIDVNC_TESTS)
   FetchContent_MakeAvailable(doctest)
   add_library(solidvnc_doctest INTERFACE)
   target_include_directories(solidvnc_doctest SYSTEM INTERFACE ${doctest_SOURCE_DIR})
+  if(solidvnc_classic_mac)
+    target_compile_definitions(solidvnc_doctest INTERFACE DOCTEST_CONFIG_NO_POSIX_SIGNALS)
+  endif()
 endif()
