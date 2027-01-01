@@ -95,7 +95,9 @@ void ConsoleViewer::handle(const event::CredentialsNeeded& event) {
     const bool needsName = event.request.needsUserName && credentials.userName.empty();
     if (needsName || credentials.password.empty()) {
         if (!consoleIsInteractive()) {
-            std::fputs("The server needs a password. Set VNC_PASSWORD.\n", stderr);
+            std::fputs(event.request.needsUserName
+                           ? "The server needs a user name and a password. Set VNC_USERNAME and VNC_PASSWORD.\n"
+                           : "The server needs a password. Set VNC_PASSWORD.\n", stderr);
             connection_.answerCredentials(std::nullopt);
             return;
         }

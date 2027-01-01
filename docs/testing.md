@@ -30,6 +30,14 @@ tests/gui/run.sh build/src/gui/solidvnc screenshots
 | `certificate` | An encrypted connection, a new certificate and a changed one |
 | `manager` | Add, find, change and delete saved computers, and connect to them |
 
+One more part, `rdp`, tests an RDP connection. It is not in the default list,
+because it needs a program with RDP and the server of FreeRDP:
+
+```sh
+sudo apt-get install freerdp3-shadow-x11
+tests/gui/run.sh build/src/gui/solidvnc screenshots rdp
+```
+
 The part `manager` starts `solidvnc-manager` from the same directory.
 
 To do only some parts, write their names at the end of the command.
@@ -59,6 +67,20 @@ python tests/gui/smoke.py solidvnc-manager.exe screenshot-manager.png
 
 Do not use the computer during this test. On macOS, the terminal must have
 permission to record the screen and to control the computer.
+
+## Test RDP with Windows
+
+`tests/gui/windows_rdp.ps1` connects to the RDP server of the computer that it
+operates on. It adds a user and starts the server, thus use it only on a
+computer that you do not need. The computer must have Windows Server.
+
+```powershell
+tests/gui/windows_rdp.ps1 solidvnc-cli.exe screenshot.png
+```
+
+Wine 9 cannot do the sign-in of RDP (Network Level Authentication). It does
+not know the newer structure for the user name that Windows 2000 and later
+know, and the program stops. With Wine, use a server that has only TLS.
 
 ## Test the packages
 

@@ -90,6 +90,25 @@ not the same as before.
 
 The program does not ask again until the certificate changes.
 
+## Windows Remote Desktop
+
+To connect to a Windows computer with its own remote desktop function (RDP),
+type `rdp://` before the address, for example `rdp://office-pc`. Use the
+user name and the password of your account on that computer. For an account
+in a domain, type `DOMAIN\user`.
+
+On the Windows computer, **Remote Desktop** must be on. The Home editions of
+Windows do not have this function.
+
+| System of your computer | RDP |
+| --- | --- |
+| Windows XP and later | Yes |
+| macOS and Linux | Not yet in the packages. [Build it](building.md#build-with-rdp) on Linux. |
+| Windows 95, 98, ME, NT 4 and 2000 | No, only VNC |
+
+The remote screen gets the size that is the best for your screen when you
+connect. Sound, printers, disks and gateways are not available.
+
 ## Viewer window
 
 ![The viewer window with its menu](images/viewer.png)

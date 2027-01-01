@@ -4,6 +4,7 @@ project(solidvnc-client VERSION 0.1.0 LANGUAGES C CXX)
 
 option(SOLIDVNC_TESTS "Build the tests" ON)
 option(SOLIDVNC_GUI "Build the program with windows" ON)
+option(SOLIDVNC_RDP "Connect to RDP servers, which needs FreeRDP 3" OFF)
 option(SOLIDVNC_BENCH "Build the benchmarks" OFF)
 option(SOLIDVNC_WERROR "Stop the build on a compiler warning" OFF)
 set(SOLIDVNC_SANITIZE "" CACHE STRING "Sanitizers for all targets, for example address,undefined")
@@ -17,6 +18,10 @@ if(WIN32 AND NOT CLANG_RETRO_TARGET STREQUAL "win95")
   add_compile_definitions(UNICODE _UNICODE)
 endif()
 
+if(SOLIDVNC_RDP AND SOLIDVNC_GUI AND NOT WIN32)
+  set(CMAKE_POSITION_INDEPENDENT_CODE ON)  # Refer to cmake/rdp.cmake.
+endif()
+
 include(cmake/dependencies.cmake)
 
 add_library(solidvnc_viewer STATIC
@@ -27,7 +32,9 @@ add_library(solidvnc_viewer STATIC
   src/viewer/keyboard.cpp
   src/viewer/options.cpp
   src/viewer/scaler.cpp
+  src/viewer/server_address.cpp
   src/viewer/server_trust.cpp
+  src/viewer/session_factory.cpp
   src/viewer/thumbnail.cpp
   src/viewer/unicode.cpp
   src/viewer/vector_shape.cpp
@@ -36,6 +43,11 @@ add_library(solidvnc_viewer STATIC
 target_include_directories(solidvnc_viewer PUBLIC src)
 target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb)
 target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
+if(SOLIDVNC_RDP)
+  include(cmake/rdp.cmake)
+  target_link_libraries(solidvnc_viewer PRIVATE solidvnc_client_rdp)
+  target_compile_definitions(solidvnc_viewer PRIVATE SOLIDVNC_RDP)
+endif()
 solidvnc_options(solidvnc_viewer)
 
 add_library(solidvnc_console STATIC

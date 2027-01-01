@@ -72,6 +72,12 @@ private:
     /** Show the computer name and the menu key in the title bar. */
     void updateTitle();
 
+    /** Get the space that the border and the title bar of the window need. */
+    CSize borderSize() const;
+
+    /** Get the size of the largest picture that this screen can show in its real size. */
+    Size largestPicture() const;
+
     /**
      * Make the window as large as the remote screen, if this screen is large enough.
      * @param remote  The size of the remote screen.

@@ -100,8 +100,8 @@ Section "SolidVNC" main
 SectionEnd
 
 Function .onInit
-  ${If} ${IsWin2000}
-  ${OrIf} ${AtLeastWinXP}
+  ; The library for RDP in the build "winxp" does not start on Windows 2000.
+  ${If} ${AtLeastWinXP}
     StrCpy $build "winxp"
   ${Else}
     StrCpy $build "win95"

@@ -9,6 +9,7 @@ use **Report a vulnerability** on the
 | Source | Protection |
 | --- | --- |
 | The server and the network | The core examines each length and position. A screen has a maximum of 64 million pixels, and a clipboard text a maximum of 1 MB. The core has a fuzz test for this data. |
+| An RDP server | FreeRDP reads its data. The programs for Windows contain their own FreeRDP, thus a new version of SolidVNC must supply its security corrections. |
 | Text from the server | The command-line program replaces control characters, because they can operate the terminal. |
 | Connection files | A file can give only a computer and options. It cannot start a program, contain a password or switch off `require-256-bit`. |
 | The directory of a connection file | On Windows XP and later, the programs do not load libraries from the current directory. |
@@ -36,6 +37,8 @@ use **Report a vulnerability** on the
 
 ## Limits
 
+- The client examines an RDP certificate in the same way as a VNC certificate.
+  The first connection depends on the user.
 - Many VNC servers have no encryption. The password window tells the user.
   A person on the network can then read and change all data. Set
   `require-256-bit` to refuse these servers.

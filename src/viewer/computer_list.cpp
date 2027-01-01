@@ -5,8 +5,8 @@
 #include <stdexcept>
 #include <utility>
 
-#include "solidvnc/base/endpoint.h"
 #include "viewer/files.h"
+#include "viewer/server_address.h"
 #include "viewer/text_lines.h"
 #include "viewer/unicode.h"
 
@@ -141,7 +141,7 @@ const SavedConnection& ComputerList::put(SavedConnection computer, std::string_v
     clean(computer.name);
     clean(computer.group);
     if (computer.address.empty()) throw std::invalid_argument("Type the name or the address of a computer.");
-    parseEndpoint(computer.address);
+    parseServerAddress(computer.address);
     if (computer.name.empty()) computer.name = computer.address;
     // On the command line, this character starts an option.
     if (computer.name.front() == '-') throw std::invalid_argument("A name cannot start with a hyphen.");

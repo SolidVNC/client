@@ -8,8 +8,8 @@
 #include "gui/dialogs.h"
 #include "gui/text.h"
 #include "gui/viewer_app.h"
-#include "solidvnc/base/endpoint.h"
 #include "viewer/files.h"
+#include "viewer/server_address.h"
 #include "viewer/text_lines.h"
 
 namespace solidvnc::gui {
@@ -420,7 +420,7 @@ void ManagerDialog::OnOK() {
         return;
     }
     try {
-        parseEndpoint(text);
+        viewer::parseServerAddress(text);
         if (text.front() == '-') throw std::invalid_argument("An address cannot start with a hyphen.");
         connect(text);
     } catch (const std::invalid_argument& error) {

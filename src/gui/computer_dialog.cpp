@@ -3,6 +3,7 @@
 
 #include "gui/dialogs.h"
 #include "gui/text.h"
+#include "viewer/server_address.h"
 #include "viewer/thumbnail.h"
 
 namespace solidvnc::gui {
@@ -23,6 +24,7 @@ protected:
     BOOL OnInitDialog() override {
         auto* list = static_cast<CComboBox*>(GetDlgItem(IDC_COMPUTER_GROUP));
         for (const std::string& group : computers_.groups()) list->AddString(toCString(group));
+        SetDlgItemText(IDC_ADDRESS_EXAMPLES, toCString(viewer::addressExamples()));
         CPropertyPage::OnInitDialog();
         return TRUE;
     }

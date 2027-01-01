@@ -41,8 +41,8 @@ packaging/windows/build.sh programs SolidVNC-Setup.exe
 
 | System | Build |
 | --- | --- |
-| Windows 95, 98, ME and NT 4 | `win95` |
-| Windows 2000, XP and Vista, and all 32-bit versions | `winxp` |
+| Windows 95, 98, ME, NT 4 and 2000 | `win95` |
+| Windows XP and Vista, and all 32-bit versions | `winxp` |
 | 64-bit Windows 7 and later | `win7-x64` |
 | Windows 10 on an ARM processor | `winxp` |
 

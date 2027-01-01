@@ -8,6 +8,13 @@ include(GNUInstallDirs)
 set(doc "${CMAKE_INSTALL_DATADIR}/doc/solidvnc")
 set(packaging "${PROJECT_SOURCE_DIR}/packaging")
 install(TARGETS solidvnc solidvnc-manager solidvnc-cli RUNTIME)
+if(SOLIDVNC_RDP)
+  # Only these programs use the library, thus it has a directory of its own.
+  set(private "${CMAKE_INSTALL_LIBDIR}/solidvnc")
+  install(TARGETS solidvnc_client_rdp LIBRARY DESTINATION "${private}")
+  file(RELATIVE_PATH path "/${CMAKE_INSTALL_BINDIR}" "/${private}")
+  set_target_properties(solidvnc solidvnc-manager solidvnc-cli PROPERTIES INSTALL_RPATH "$ORIGIN/${path}")
+endif()
 install(FILES "${packaging}/linux/solidvnc.desktop" "${packaging}/linux/solidvnc-manager.desktop"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES "${packaging}/linux/solidvnc.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/mime/packages")

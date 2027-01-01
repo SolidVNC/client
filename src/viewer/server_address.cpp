@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "viewer/server_address.h"
+
+#include <array>
+#include <cstdint>
+#include <stdexcept>
+
+#include "viewer/text_lines.h"
+#include "viewer/unicode.h"
+
+namespace solidvnc::viewer {
+namespace {
+
+/** The text before an address that selects a protocol, and the usual port of the protocol. */
+struct ProtocolInfo {
+    Protocol protocol;
+    std::string_view prefix;
+    std::uint16_t port;
+};
+
+/** The first one is the protocol of an address without a prefix. */
+constexpr std::array<ProtocolInfo, 2> kProtocols{
+    {{Protocol::Vnc, "vnc://", 5900}, {Protocol::Rdp, "rdp://", 3389}}};
+
+}  // namespace
+
+ServerAddress parseServerAddress(std::string_view text) {
+    text = trim(text);
+    const std::size_t end = text.find("://");
+    if (end == std::string_view::npos) {
+        return {kProtocols[0].protocol, parseEndpoint(text, kProtocols[0].port)};
+    }
+    const std::string prefix = foldCase(text.substr(0, end + 3));
+    for (const ProtocolInfo& info : kProtocols) {
+        if (prefix == info.prefix) return {info.protocol, parseEndpoint(text.substr(end + 3), info.port)};
+    }
+    throw std::invalid_argument("An address can start only with vnc:// or rdp://.");
+}
+
+bool hasRdp() noexcept {
+#ifdef SOLIDVNC_RDP
+    return true;
+#else
+    return false;
+#endif
+}
+
+std::string addressExamples() {
+    return hasRdp() ? "Examples: office-pc, office-pc:1, or rdp://office-pc for Windows Remote Desktop"
+                    : "Examples: office-pc, office-pc:1, 192.0.2.20::5900";
+}
+
+}  // namespace solidvnc::viewer

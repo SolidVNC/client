@@ -83,7 +83,7 @@ SessionResult ViewerFrame::run() {
         viewer::ServerTrust trust(viewer::knownServersPath());
         connection_ = std::make_unique<viewer::ViewerConnection>(target_, std::move(trust), [this, window = m_hWnd] {
             if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
-        });
+        }, largestPicture());
         view_.setConnection(connection_.get());
         RunModalLoop();
     } catch (...) {
@@ -208,16 +208,27 @@ void ViewerFrame::updateTitle() {
     SetWindowText(toCString(title));
 }
 
-void ViewerFrame::fitWindowTo(Size remote) {
-    if (fullScreen_ || IsZoomed() || IsIconic()) return;
+CSize ViewerFrame::borderSize() const {
     CRect client;
     CRect window;
     view_.GetClientRect(client);
     GetWindowRect(window);
+    return {window.Width() - client.Width(), window.Height() - client.Height()};
+}
+
+Size ViewerFrame::largestPicture() const {
+    const bool full = target_.options.fullScreen;
+    const CRect screen = monitorArea(*this, full);
+    const CSize border = full ? CSize(0, 0) : borderSize();
+    return {static_cast<int>(screen.Width() - border.cx), static_cast<int>(screen.Height() - border.cy)};
+}
+
+void ViewerFrame::fitWindowTo(Size remote) {
+    if (fullScreen_ || IsZoomed() || IsIconic()) return;
     const CRect screen = monitorArea(*this, false);
-    // The border of the window and the title bar need space also.
-    const int width = std::min<int>(screen.Width(), remote.width + window.Width() - client.Width());
-    const int height = std::min<int>(screen.Height(), remote.height + window.Height() - client.Height());
+    const CSize border = borderSize();
+    const int width = std::min<int>(screen.Width(), remote.width + border.cx);
+    const int height = std::min<int>(screen.Height(), remote.height + border.cy);
     SetWindowPos(nullptr, screen.left + (screen.Width() - width) / 2,
                  screen.top + (screen.Height() - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
 }

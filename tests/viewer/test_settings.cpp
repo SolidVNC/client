@@ -7,6 +7,7 @@
 #include "temporary_file.h"
 #include "viewer/command_line.h"
 #include "viewer/files.h"
+#include "viewer/server_address.h"
 #include "viewer/server_trust.h"
 #include "viewer/unicode.h"
 
@@ -197,4 +198,15 @@ TEST_CASE("ServerTrust asks only when it is necessary") {
 
     writeFile(file.path, "damaged");
     CHECK_THROWS_WITH_AS(ServerTrust(file.path), doctest::Contains("test-servers.txt"), std::runtime_error);
+}
+
+TEST_CASE("An address selects the protocol") {
+    CHECK(parseServerAddress("office-pc:1") == ServerAddress{Protocol::Vnc, {"office-pc", 5901}});
+    CHECK(parseServerAddress(" vnc://office-pc ") == ServerAddress{Protocol::Vnc, {"office-pc", 5900}});
+    CHECK(parseServerAddress("rdp://office-pc") == ServerAddress{Protocol::Rdp, {"office-pc", 3389}});
+    CHECK(parseServerAddress("RDP://[fe80::1]:3390") == ServerAddress{Protocol::Rdp, {"fe80::1", 3390}});
+    CHECK(parseServerAddress("fe80::1:2") == ServerAddress{Protocol::Vnc, {"fe80::1:2", 5900}});
+    CHECK_THROWS_WITH_AS(parseServerAddress("http://office-pc"), "An address can start only with vnc:// or rdp://.",
+                         std::invalid_argument);
+    CHECK_THROWS_AS(parseServerAddress("rdp://office-pc:x"), std::invalid_argument);
 }

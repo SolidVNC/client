@@ -7,7 +7,13 @@ each dependency.
 | --- | --- | --- |
 | [SolidVNC core](https://github.com/solidvnc/core) | The same as this project | All programs |
 | [clang-retro MFC](https://github.com/clang-retro/mfc) | Apache-2.0 with LLVM exception | `solidvnc` |
+| [FreeRDP](https://www.freerdp.com) 3 | Apache-2.0 | All programs, for RDP |
+| [OpenSSL](https://www.openssl.org) 3 | Apache-2.0 | FreeRDP |
 | [doctest](https://github.com/doctest/doctest) | MIT | The tests only |
+
+Linux and macOS supply FreeRDP and OpenSSL. The programs for Windows contain
+them. The script `third_party/freerdp/build.sh` of the core builds them, and
+makes sure that OpenSSL loads no other library and no configuration.
 
 The core has more dependencies. Refer to its
 [list](https://github.com/solidvnc/core/blob/main/docs/dependencies.md).

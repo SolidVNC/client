@@ -19,6 +19,11 @@ TigerVNC server.
 
 <p align="center"><img src="docs/images/viewer.png" alt="A remote desktop in the viewer window, with the menu open" width="645"></p>
 
+**It also connects to Windows Remote Desktop.** Type `rdp://` before the name
+of a Windows computer. You need no other program on that computer.
+This works on Windows XP and later. The packages for macOS and Linux get it
+later.
+
 **It protects your connection.** The program encrypts the connection when the
 server can do it, and warns you when it cannot. If a computer is not the one
 that you connected to before, the program asks you before it continues.

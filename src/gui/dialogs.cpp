@@ -6,8 +6,8 @@
 
 #include "gui/computer_dialog.h"
 #include "gui/text.h"
-#include "solidvnc/base/endpoint.h"
 #include "viewer/files.h"
+#include "viewer/server_address.h"
 
 namespace solidvnc::gui {
 namespace {
@@ -247,6 +247,7 @@ BOOL LauncherDialog::OnInitDialog() {
         recent_[i].GetWindowRect(recentAreas_[i]);
         ScreenToClient(recentAreas_[i]);
     }
+    SetDlgItemText(IDC_ADDRESS_EXAMPLES, toCString(viewer::addressExamples()));
     fillAddresses();
     std::string address = computers_.find(connection_.name) == nullptr ? connection_.address : connection_.name;
     if (address.empty() && !store_.recent().empty()) address = store_.recent().front();
@@ -293,7 +294,7 @@ void LauncherDialog::OnOK() {
     try {
         if (text.IsEmpty()) throw std::invalid_argument("Type the name or the address of a computer.");
         connection_ = computerFor(fromCString(text));
-        parseEndpoint(connection_.address);
+        viewer::parseServerAddress(connection_.address);
     } catch (const std::invalid_argument& error) {
         AfxMessageBox(toCString(error.what()));
         GetDlgItem(IDC_ADDRESS)->SetFocus();

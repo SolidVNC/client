@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
+#include "viewer/session_factory.h"
+
+#include <chrono>
+#include <utility>
+
+#include "solidvnc/base/error.h"
+#include "solidvnc/base/tcp_stream.h"
+#include "solidvnc/rfb/client_session.h"
+#ifdef SOLIDVNC_RDP
+#include "solidvnc/rdp/client_session.h"
+#endif
+
+namespace solidvnc::viewer {
+namespace {
+
+/** The maximum time to connect to one network address. */
+constexpr std::chrono::seconds kConnectTime{15};
+
+/** The value of minimumKeyBits for the option "require-256-bit". */
+constexpr int kStrongKey = 256;
+
+/**
+ * Connect to a VNC server. Refer to makeSession() for the parameters.
+ */
+std::unique_ptr<Session> makeVncSession(const Endpoint& server, const ViewerOptions& options,
+                                        SessionListener& listener, const std::atomic<bool>& stop) {
+    rfb::ClientOptions settings;
+    if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
+    settings.shared = options.shared;
+    settings.encodings = encodingList(options.encoding);
+    return std::make_unique<rfb::ClientSession>(TcpStream::connect(server, kConnectTime, &stop), listener,
+                                                std::move(settings));
+}
+
+/**
+ * Make a session for an RDP server. Refer to makeSession() for the parameters.
+ */
+std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOptions& options, Size screen,
+                                        SessionListener& listener) {
+#ifdef SOLIDVNC_RDP
+    rdp::ClientOptions settings;
+    settings.desktopSize = {screen.width & ~1, screen.height};  // RDP needs an even width.
+    if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
+    return std::make_unique<rdp::ClientSession>(server, listener, settings);
+#else
+    static_cast<void>(server), static_cast<void>(options), static_cast<void>(screen), static_cast<void>(listener);
+    throw UnsupportedError("This program can connect only to VNC servers. Use an address without rdp://.");
+#endif
+}
+
+}  // namespace
+
+std::unique_ptr<Session> makeSession(const ServerAddress& server, const ViewerOptions& options, Size screen,
+                                     SessionListener& listener, const std::atomic<bool>& stop) {
+    if (server.protocol == Protocol::Rdp) return makeRdpSession(server.endpoint, options, screen, listener);
+    return makeVncSession(server.endpoint, options, listener, stop);
+}
+
+}  // namespace solidvnc::viewer

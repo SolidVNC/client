@@ -9,6 +9,13 @@ You can write the computer in one of these forms:
 | `HOST` | `office-pc` | Port 5900 |
 | `HOST:DISPLAY` | `office-pc:1` | Port 5900 plus the display number |
 | `HOST::PORT` | `office-pc::6000` | The port that you give |
+| `rdp://HOST` | `rdp://office-pc` | Windows Remote Desktop, port 3389 |
+| `rdp://HOST::PORT` | `rdp://office-pc::3390` | Windows Remote Desktop, the port that you give |
+
+`vnc://` before an address is also correct, but it is not necessary.
+
+[Windows Remote Desktop](windows.md#windows-remote-desktop) has more
+information about `rdp://`.
 
 You can also give the name of a saved computer, or the path of a connection
 file. If a name has spaces, put it between quotation marks.
@@ -32,6 +39,9 @@ names.
 - `fit` makes the picture as large as the window.
 - `actual` shows each remote pixel as one local pixel.
 - `resize` asks the server to change the size of the remote screen.
+
+`shared` and `encoding` have no function for Windows Remote Desktop.
+`resize` needs Windows 8.1 or later on the remote computer.
 
 On the command line, write `--` before the name:
 
@@ -114,5 +124,6 @@ example types a command and writes the screen to a file:
 solidvnc-cli --type ls --key enter --wait 500 --screenshot screen.png office-pc:1
 ```
 
-The password comes from the environment variable `VNC_PASSWORD`. If there is
-no variable, the program asks for the password. `--help` shows all steps.
+The user name comes from the environment variable `VNC_USERNAME`, and the
+password from `VNC_PASSWORD`. If a variable is missing, the program asks for
+its value. `--help` shows all steps.

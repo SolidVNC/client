@@ -3,14 +3,12 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <condition_variable>
 #include <deque>
 #include <thread>
 #include <utility>
 
-#include "solidvnc/base/tcp_stream.h"
-#include "solidvnc/rfb/client_session.h"
+#include "viewer/session_factory.h"
 
 namespace solidvnc::viewer {
 namespace {
@@ -63,9 +61,6 @@ bool onlyLastCounts(const Event& item) {
 /** The number of damaged areas from which the picture draws its full size. */
 constexpr std::size_t kMaxDamage = 512;
 
-/** The maximum time to connect to one network address. */
-constexpr std::chrono::seconds kConnectTime{15};
-
 }  // namespace
 
 void SharedPicture::update(const Framebuffer& picture, const std::vector<Rect>& damage) {
@@ -106,13 +101,12 @@ public:
      * @param target  The computer and the settings.
      * @param trust   The certificates that the user accepted before.
      * @param wake    The wake function.
+     * @param screen  The size to ask for.
      */
-    Worker(const SavedConnection& target, ServerTrust trust, Wake wake)
-        : endpoint_(parseEndpoint(target.address)), trust_(std::move(trust)), wake_(std::move(wake)),
-          viewOnly_(target.options.viewOnly) {
-        if (target.options.require256Bit) options_.minimumKeyBits = 256;
-        options_.shared = target.options.shared;
-        options_.encodings = encodingList(target.options.encoding);
+    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen)
+        : server_(parseServerAddress(target.address)), options_(target.options), screen_(screen),
+          trust_(std::move(trust)), wake_(std::move(wake)), viewOnly_(target.options.viewOnly) {
+        encodingList(options_.encoding);  // This call examines the name.
     }
 
     /** Start the network thread. */
@@ -206,18 +200,19 @@ public:
     }
 
     bool onSecurity(const SecurityInfo& info) override {
+        connected();
         post(event::SecurityKnown{info});
         if (info.identified) return true;  // onIdentity() examines the server.
-        const auto question = trust_.examine(endpoint_, nullptr);
+        const auto question = trust_.examine(server_.endpoint, nullptr);
         return !question || userAccepts(*question, {});
     }
 
     bool onIdentity(const ServerIdentity& identity) override {
         post(event::IdentityKnown{identity});
-        const auto question = trust_.examine(endpoint_, &identity);
+        const auto question = trust_.examine(server_.endpoint, &identity);
         if (!question) return true;
         if (!userAccepts(*question, identity)) return false;
-        trust_.accept(endpoint_, identity);
+        trust_.accept(server_.endpoint, identity);
         return true;
     }
 
@@ -271,13 +266,19 @@ private:
         return answered_ && accepted_;
     }
 
+    /** Remember that the server answered. From now on, stop() has an immediate effect. */
+    void connected() {
+        const std::scoped_lock lock(mutex_);
+        connecting_ = false;
+    }
+
     /** Connect, and operate the session until it ends. */
     void run() {
         SessionResult result;
         try {
-            std::unique_ptr<Stream> stream = TcpStream::connect(endpoint_, kConnectTime, &stopping_);
-            rfb::ClientSession session(std::move(stream), *this, std::move(options_));
-            result = operate(session);
+            const std::unique_ptr<Session> session =
+                makeSession(server_, options_, screen_, *this, stopping_);
+            result = operate(*session);
         } catch (const Error& error) {
             result = {error.reason(), error.what()};
         } catch (const std::exception& error) {
@@ -298,7 +299,6 @@ private:
     SessionResult operate(Session& session) {
         {
             const std::scoped_lock lock(mutex_);
-            connecting_ = false;
             if (stopping_) return {};
             session.setViewOnly(viewOnly_);
             session_ = &session;
@@ -358,9 +358,10 @@ private:
         if (wake_) wake_();
     }
 
-    Endpoint endpoint_;
+    ServerAddress server_;
+    ViewerOptions options_;
+    Size screen_;
     ServerTrust trust_;
-    rfb::ClientOptions options_;
     SharedPicture picture_;
     std::thread thread_;
 
@@ -384,8 +385,8 @@ private:
     bool viewOnly_;
 };
 
-ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake)
-    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake))) {
+ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen)
+    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen)) {
     worker_->start();
 }
 
