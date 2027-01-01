@@ -228,6 +228,19 @@ BEGIN
   PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 172, 130, 14
 END
 
+IDD_GATEWAY_PAGE DIALOGEX 0, 0, 220, 124
+STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
+CAPTION "Gateway"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  LTEXT "With a gateway, you can connect to a computer with a code. It is not necessary to change a router. Ask the person who operates your gateway for these data.", -1, 7, 6, 206, 30
+  LTEXT "&Address:", -1, 7, 44, 44, 10
+  EDITTEXT IDC_GATEWAY_ADDRESS, 54, 42, 159, 13, ES_AUTOHSCROLL
+  LTEXT "Access &key:", -1, 7, 63, 44, 10
+  EDITTEXT IDC_GATEWAY_KEY, 54, 61, 159, 13, ES_PASSWORD | ES_AUTOHSCROLL
+  LTEXT "Not all gateways need an access key.", -1, 54, 77, 159, 10
+END
+
 IDD_COMPUTER_PAGE DIALOGEX 0, 0, 220, 124
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Computer"

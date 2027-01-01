@@ -14,8 +14,8 @@
 #          The default is all of these. Three more parts are not for all
 #          programs: rdp needs a program with RDP and the FreeRDP shadow
 #          server, no-manager needs the program for Linux. The parts chat,
-#          files, sound, printing, recording and questions need the program
-#          TEST_SERVER. The parts files, sound and printing also need the
+#          files, sound, printing, recording, questions and gateway need the
+#          program TEST_SERVER. The parts files, sound and printing also need the
 #          program for Linux.
 #
 # Environment:
@@ -576,6 +576,44 @@ test_questions() {
   settle
   menu c
   check "the menu closes the connection" eventually ended
+}
+
+# Tell if the program has the window for a page of the options.
+gateway_wanted() { window '^This code needs a gateway'; }
+
+test_gateway() {
+  "$TEST_SERVER" gateway >address.txt &
+  eventually received address.txt '^[0-9]{3}-'
+  start "$(tail -n 1 address.txt)"
+  check "a code without a gateway gives a question" eventually gateway_wanted
+  settle
+  user type "$(head -n 1 address.txt)"
+  user key Tab
+  user type key
+  shot gateway-options
+  user key Return
+  check "a new gateway gives a question" eventually window '^Is this the correct gateway'
+  shot new-gateway
+  user key alt+o
+  check "a new computer gives a question" eventually window '^Is this the correct computer'
+  settle
+  user key alt+o
+  check "the code connects" eventually window '^test computer - SolidVNC \(F8'
+  settle
+  menu i
+  check "the information window opens" eventually window '^Connection information$'
+  shot information-gateway
+  user key Return
+  settle
+  menu c
+  check "the menu closes the connection" eventually ended
+  check "the program keeps the gateway" received config/gateway.txt '^access-key = key'
+  check "the program does not keep a one-time code" not test -s config/recent.txt
+
+  start "$(tail -n 1 address.txt)"
+  check "a used code gives a message" eventually window '^solidvnc|^SolidVNC$'
+  shot used-code
+  user key Return
 }
 
 test_chat() {

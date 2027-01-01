@@ -15,13 +15,14 @@
 namespace solidvnc::viewer {
 
 ConsoleViewer::ConsoleViewer(const SavedConnection& target, ServerTrust trust,
-                             std::chrono::milliseconds timeout, bool acceptNew, const std::string& saveFiles)
+                             std::chrono::milliseconds timeout, bool acceptNew, const std::string& saveFiles,
+                             GatewaySettings gateway)
     : timeout_(timeout), acceptNew_(acceptNew), saveFiles_(!saveFiles.empty()),
       connection_(target, std::move(trust), [this] {
           const std::scoped_lock lock(mutex_);
           woken_ = true;
           changed_.notify_all();
-      }, ViewerConnection::kUsualScreen, {.downloads = saveFiles}) {}
+      }, ViewerConnection::kUsualScreen, {.downloads = saveFiles, .gateway = std::move(gateway)}) {}
 
 bool ConsoleViewer::process(Clock::time_point end) {
     {
@@ -96,7 +97,10 @@ void ConsoleViewer::close() {
     while (!result_) process(Clock::time_point::max());
 }
 
-void ConsoleViewer::handle(const event::Connected&) { std::puts("Connected."); }
+void ConsoleViewer::handle(const event::Connected&) {
+    std::puts("Connected.");
+    if (const auto path = connection_.path()) std::printf("Path: %s\n", pathText(*path));
+}
 
 void ConsoleViewer::handle(const event::SecurityKnown& event) {
     const SecurityInfo& security = event.security;
@@ -113,11 +117,17 @@ void ConsoleViewer::handle(const event::IdentityKnown& event) {
 }
 
 void ConsoleViewer::handle(const event::TrustNeeded& event) {
+    const bool gateway = !event.gateway.empty();
+    if (gateway) {
+        std::printf("Gateway: %s\nCatchphrase of the gateway: %s\n", event.gateway.c_str(),
+                    event.identity.catchphrase.c_str());
+        std::fflush(stdout);
+    }
     if (acceptNew_ && event.question == TrustQuestion::New) {
         connection_.answerTrust(true);
         return;
     }
-    std::fprintf(stderr, "%s\n", trustText(event.question));
+    std::fprintf(stderr, "%s\n", trustText(event.question, gateway).c_str());
     if (consoleIsInteractive()) {
         connection_.answerTrust(askConsole("Type yes to continue: ", false) == "yes");
         return;

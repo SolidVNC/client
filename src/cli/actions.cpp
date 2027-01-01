@@ -192,6 +192,10 @@ const std::vector<ActionInfo>& actionTable() {
 
 bool ConsoleCommandLine::readOption(std::string_view name, Value& value) {
     if (name == "accept-new") return acceptNew_ = true;
+    if (name == "gateway") {
+        gateway_ = value.required();
+        return true;
+    }
     if (name == "save-files") {
         saveFiles_ = value.required();
         if (diskEntry(saveFiles_, true).type != DiskEntryType::Directory) {
@@ -209,6 +213,14 @@ bool ConsoleCommandLine::readOption(std::string_view name, Value& value) {
         return true;
     }
     return CommandLine::readOption(name, value);
+}
+
+GatewaySettings ConsoleCommandLine::gateway(const GatewaySettings& saved) const {
+    GatewaySettings result = gateway_.empty() || gateway_ == saved.address ? saved : GatewaySettings{gateway_};
+    // Other users of the computer can see the command line. Thus the key is not an option.
+    const std::string key = environment("SOLIDVNC_GATEWAY_KEY");
+    if (!key.empty()) result.accessKey = key;
+    return result;
 }
 
 std::string ConsoleCommandLine::actionHelp() {

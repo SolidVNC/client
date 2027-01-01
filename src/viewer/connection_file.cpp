@@ -17,6 +17,7 @@ constexpr std::string_view kName = "name";
 constexpr std::string_view kGroup = "group";
 constexpr std::string_view kSettingsFile = "settings.txt";
 constexpr std::string_view kRecentFile = "recent.txt";
+constexpr std::string_view kGatewayFile = "gateway.txt";
 
 /**
  * Tell if a path has an extension. Capital letters are the same as small ones.
@@ -84,7 +85,8 @@ bool isConnectionFile(std::string_view path) {
 
 bool isRecording(std::string_view path) { return hasExtension(path, record::kFileExtension); }
 
-SettingsStore::SettingsStore(std::string directory) : directory_(std::move(directory)) {
+SettingsStore::SettingsStore(std::string directory)
+    : directory_(std::move(directory)), gateway_(loadGateway(joinPath(directory_, kGatewayFile))) {
     if (const auto text = readFile(joinPath(directory_, kSettingsFile))) {
         try {
             defaults_ = parseConnection(*text).options;
@@ -102,6 +104,12 @@ SettingsStore::SettingsStore(std::string directory) : directory_(std::move(direc
 void SettingsStore::setDefaults(const ViewerOptions& options) {
     defaults_ = options;
     writeFile(joinPath(directory_, kSettingsFile), formatConnection({"", options}));
+}
+
+void SettingsStore::setGateway(const GatewaySettings& gateway) {
+    if (gateway == gateway_) return;
+    saveGateway(joinPath(directory_, kGatewayFile), gateway);
+    gateway_ = gateway;
 }
 
 void SettingsStore::addRecent(const std::string& address) {

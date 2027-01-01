@@ -14,6 +14,10 @@ remembers the last computers for you.
 
 <p align="center"><img src="docs/images/launcher.png" alt="The start window, with a field for the computer and links to the last computers" width="490"></p>
 
+**You can connect with a code.** The person at the other computer reads a short
+code to you, and you type it. Nobody has to change a router. This needs a
+SolidVNC server and a gateway, for example that of your company.
+
 **It opens links.** Select a `vnc://` link on a web page, and SolidVNC asks you
 and then connects.
 
