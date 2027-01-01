@@ -11,15 +11,10 @@
 #   $2     The directory for the screenshots.
 #   $3...  Optional. The parts of the test: launcher link viewer sizes
 #          certificate manager.
-<<<<<<< HEAD
-#          The default is all of these. One more part, rdp, is only for a
-#          program with RDP. It needs the FreeRDP shadow server. The part chat
-#          needs the program CHAT_SERVER.
-=======
-#          The default is all of these. Two more parts are not for all
+#          The default is all of these. Three more parts are not for all
 #          programs: rdp needs a program with RDP and the FreeRDP shadow
-#          server, and no-manager needs the program for Linux.
->>>>>>> origin/main
+#          server, no-manager needs the program for Linux, and chat needs the
+#          program CHAT_SERVER.
 #
 # Environment:
 #   CHAT_SERVER   The path of build/tests/chat_server, for the part chat.
