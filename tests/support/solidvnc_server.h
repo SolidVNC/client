@@ -2,6 +2,7 @@
 #pragma once
 
 #include <condition_variable>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -13,9 +14,18 @@
 
 namespace solidvnc::test {
 
+/** How a SolidVncServer examines its clients. */
+struct SignInRules {
+    /** Examines the data of a client, and can ask questions. Without it, the server needs no data. */
+    std::function<rfb::Decision(const rfb::SignInAttempt&)> decide;
+    bool password = false;              ///< Accept a user name and a password.
+    std::vector<TokenMethod> tokens{};  ///< The single sign-on methods.
+    int connections = 1;                ///< The number of clients, one after the other.
+};
+
 /**
  * A SolidVNC server on this computer, with encryption and for one client.
- * It asks for no password, answers each chat message, and accepts all files.
+ * It answers each chat message, and accepts all files.
  */
 class SolidVncServer final : public FileExchangeEvents<rfb::ServerListener>, private FileExchangeListener {
 public:
@@ -24,8 +34,9 @@ public:
      * @param size      The size of the screen.
      * @param features  The functions that the client can use.
      * @param directory  The directory for the received files.
+     * @param rules     How to examine the client.
      */
-    SolidVncServer(Size size, Feature features, std::string directory = ".");
+    SolidVncServer(Size size, Feature features, std::string directory = ".", SignInRules rules = {});
     ~SolidVncServer() override;
 
     /** Get the address for a viewer. */
@@ -84,8 +95,16 @@ public:
 private:
     void onTransfersChanged() override {}
     void onRecordingChanged(bool on) override;
-    rfb::Decision onSignIn(const rfb::SignInAttempt&) override { return rfb::Decision::accept(); }
+    rfb::Decision onSignIn(const rfb::SignInAttempt& attempt) override {
+        return rules_.decide ? rules_.decide(attempt) : rfb::Decision::accept();
+    }
     void onChat(const std::string& text, const std::string& sender) override;
+
+    /**
+     * Operate the session of one client.
+     * @param stream  The connection.
+     */
+    void serve(std::unique_ptr<Stream> stream);
 
     /**
      * Wait for the session.
@@ -95,6 +114,7 @@ private:
 
     rfb::ServerScreen screen_;
     Feature features_;
+    const SignInRules rules_;
     tls::Credentials credentials_;
     TcpListener listener_;
     std::mutex mutex_;

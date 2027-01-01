@@ -33,6 +33,7 @@ solidvnc_options(test_server)
 
 solidvnc_test(viewer
   viewer/test_chat.cpp
+  viewer/test_sign_in.cpp
   viewer/test_block_heap.cpp
   viewer/test_computer_list.cpp
   viewer/test_connection.cpp

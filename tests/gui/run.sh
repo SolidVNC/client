@@ -14,11 +14,11 @@
 #          The default is all of these. Three more parts are not for all
 #          programs: rdp needs a program with RDP and the FreeRDP shadow
 #          server, no-manager needs the program for Linux. The parts chat,
-#          files, sound and recording need the program TEST_SERVER. The parts files
+#          files, sound, recording and questions need the program TEST_SERVER. The parts files
 #          and sound also need the program for Linux.
 #
 # Environment:
-#   TEST_SERVER   The path of build/tests/test_server, for the parts chat, files, sound and recording.
+#   TEST_SERVER   The path of build/tests/test_server, for the parts chat, files, sound, recording and questions.
 #   WINDOWED=yes  Use a small window and not full screen. Wine holds the mouse
 #                 in a window with full screen, and stops in an endless loop
 #                 when the program is for Windows 95.
@@ -535,13 +535,46 @@ test_rdp() {
 # Parameters:
 #   $1...  The parameters of the server.
 connect_solidvnc() {
+  reach_solidvnc "$@"
+  eventually window '^test computer - SolidVNC \(F8'
+}
+
+# Start the SolidVNC server, and accept its certificate.
+#
+# Parameters:
+#   $1...  The parameters of the server.
+reach_solidvnc() {
   "$TEST_SERVER" "$@" >address.txt &
   eventually received address.txt ::
   start "$(cat address.txt)"
   eventually window '^Is this the correct computer'
   settle
   user key alt+o
-  eventually window '^test computer - SolidVNC \(F8'
+}
+
+# Tell if a window of the sign-in has the picture of the questions. Both
+# windows have the same title, and only the second one is for the code.
+questions_open() { [ "$(user search --onlyvisible --name '^Sign in$' getwindowgeometry | grep Geometry)" != "$1" ]; }
+
+test_questions() {
+  reach_solidvnc sign-in
+  eventually window '^Sign in$'
+  settle
+  local first
+  first=$(user search --onlyvisible --name '^Sign in$' getwindowgeometry | grep Geometry)
+  user type sam
+  user key Tab
+  user type secret
+  user key Return
+  check "the program shows the question of the server" eventually questions_open "$first"
+  settle
+  user type 123456
+  shot questions
+  user key Return
+  check "a correct code connects" eventually window '^test computer - SolidVNC \(F8'
+  settle
+  menu c
+  check "the menu closes the connection" eventually ended
 }
 
 test_chat() {

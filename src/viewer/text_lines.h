@@ -57,6 +57,13 @@ inline std::pair<std::string_view, std::string_view> splitSetting(std::string_vi
 }
 
 /**
+ * Prepare a text of the other computer with more than one line. The result has no control characters.
+ * @param text       The text, with any type of line ends.
+ * @param separator  The text between two lines of the result.
+ */
+std::string printableLines(std::string_view text, std::string_view separator);
+
+/**
  * Write a time for the user, for example "2:05" or "1:02:05".
  * @param milliseconds  The time.
  */

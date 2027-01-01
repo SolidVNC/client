@@ -13,6 +13,7 @@
 #include "solidvnc/files/file_exchange.h"
 #include "viewer/connection_file.h"
 #include "viewer/server_trust.h"
+#include "viewer/single_sign_on.h"
 
 namespace solidvnc::viewer {
 
@@ -60,8 +61,22 @@ struct TrustNeeded {
     TrustQuestion question;
     ServerIdentity identity;  ///< It is empty for TrustQuestion::Missing.
 };
-/** Answer this event with ViewerConnection::answerCredentials(). */
+/**
+ * Answer this event with ViewerConnection::answerCredentials() or signInWith().
+ * The list of tokens has only the account services that this computer can use.
+ */
 struct CredentialsNeeded { CredentialRequest request; };
+/** Open the address in the web browser of the user. BrowserDone tells when the user completed the sign-in. */
+struct BrowserNeeded {
+    std::string address;
+    std::string service;  ///< The name of the account service for the user.
+};
+struct BrowserDone {};
+/**
+ * The server asks for more data, for example for a code. Show that the text
+ * comes from the server. Answer this event with ViewerConnection::answerQuestions().
+ */
+struct QuestionsNeeded { SignInQuestions request; };
 struct NameChanged { std::string name; };
 struct SizeChanged { Size size; };
 struct CursorChanged { CursorImage cursor; };
@@ -102,7 +117,8 @@ struct Ended { SessionResult result; };
 }  // namespace event
 
 using Event = std::variant<event::Connected, event::SecurityKnown, event::IdentityKnown,
-                           event::TrustNeeded, event::CredentialsNeeded, event::NameChanged,
+                           event::TrustNeeded, event::CredentialsNeeded, event::BrowserNeeded,
+                           event::BrowserDone, event::QuestionsNeeded, event::NameChanged,
                            event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
                            event::ChatChanged, event::ChatReceived, event::ChatSent, event::FilesChanged,
                            event::TransfersChanged, event::RecordingChanged, event::OtherRecording, event::Bell, event::Ended>;
@@ -140,10 +156,12 @@ public:
      * @param screen  The size to ask for, if the server makes a new screen for each user.
      * @param downloads  The directory for the received files, or an empty text
      *                for the usual one of the user.
+     * @param signOn  Makes the tokens for a sign-in without a password.
      * @throws std::invalid_argument  The address or a setting is not correct.
      */
     ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake,
-                     Size screen = kUsualScreen, std::string downloads = {});
+                     Size screen = kUsualScreen, std::string downloads = {},
+                     std::shared_ptr<SingleSignOn> signOn = std::make_shared<SingleSignOn>());
 
     /** The size to ask for if there is no local screen, for example in the command-line viewer. */
     static constexpr Size kUsualScreen{1024, 768};
@@ -173,6 +191,19 @@ public:
      * @param credentials  The data for the sign-in, or nothing to stop.
      */
     void answerCredentials(std::optional<Credentials> credentials);
+
+    /**
+     * Answer a CredentialsNeeded event with an account service. The
+     * BrowserNeeded event comes next.
+     * @param service  One of CredentialRequest::tokens.
+     */
+    void signInWith(TokenMethod service);
+
+    /**
+     * Give the answer to a QuestionsNeeded event.
+     * @param answers  One answer for each question, or nothing to stop.
+     */
+    void answerQuestions(std::optional<std::vector<std::string>> answers);
 
     /**
      * Set the view-only mode.

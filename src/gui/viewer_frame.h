@@ -71,6 +71,9 @@ private:
     void handle(const viewer::event::IdentityKnown& event);
     void handle(const viewer::event::TrustNeeded& event);
     void handle(const viewer::event::CredentialsNeeded& event);
+    void handle(const viewer::event::BrowserNeeded& event);
+    void handle(const viewer::event::BrowserDone&);
+    void handle(const viewer::event::QuestionsNeeded& event);
     void handle(const viewer::event::NameChanged& event);
     void handle(const viewer::event::SizeChanged& event);
     void handle(const viewer::event::CursorChanged& event);
@@ -107,6 +110,14 @@ private:
     void showRecording();
 
     /**
+     * Show a dialog of the sign-in. It closes also when the connection ends.
+     * If the user cancels it, the connection ends.
+     * @param dialog  The dialog.
+     * @return True if the user gave an answer.
+     */
+    bool ask(CDialog& dialog);
+
+    /**
      * Start or stop full screen.
      * @param on  True to start.
      */
@@ -121,6 +132,7 @@ private:
     RemoteView view_;
     ChatWindow chat_;
     FilesWindow files_;
+    CDialog* question_ = nullptr;  ///< The dialog that waits for the user during the sign-in.
     NoticeBar notice_;
     PlayerBar player_;
     std::string recordingPath_;    ///< The file of the last recording.

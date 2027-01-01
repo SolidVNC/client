@@ -6,6 +6,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <variant>
@@ -32,13 +33,22 @@ public:
      * Start to connect.
      * @param target     The server or the recording.
      * @param downloads  The directory for the received files.
+     * @param signOn     Makes the tokens for a sign-in without a password.
      */
-    explicit TestViewer(const viewer::SavedConnection& target, std::string downloads = ".")
+    explicit TestViewer(const viewer::SavedConnection& target, std::string downloads = ".",
+                        std::shared_ptr<viewer::SingleSignOn> signOn = std::make_shared<viewer::SingleSignOn>())
         : connection(target, viewer::ServerTrust(kTrustFile), [this] {
               const std::scoped_lock lock(mutex_);
               woken_ = true;
               changed_.notify_all();
-          }, viewer::ViewerConnection::kUsualScreen, std::move(downloads)) {}
+          }, viewer::ViewerConnection::kUsualScreen, std::move(downloads), std::move(signOn)) {}
+
+    /** Accept the certificate of a new server. */
+    void accept() {
+        next<viewer::event::TrustNeeded>();
+        connection.answerTrust(true);
+    }
+
     ~TestViewer() { std::remove(kTrustFile); }
 
     /** Wait for the next event of a type. The other events before it go away. */

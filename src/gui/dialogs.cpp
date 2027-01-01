@@ -14,10 +14,11 @@
 namespace solidvnc::gui {
 namespace {
 
-/**
- * Get a sentence about the safety of a connection.
- * @param security  The security method.
- */
+/** The height of the band with the logo, in dialog units. */
+constexpr int kBandHeight = 26;
+
+}  // namespace
+
 CString securityText(const SecurityInfo& security) {
     CString text;
     if (security.encryptionBits > 0) {
@@ -29,65 +30,12 @@ CString securityText(const SecurityInfo& security) {
     return text;
 }
 
-/**
- * Get the title for securityText().
- * @param security  The security method.
- */
 const TCHAR* securityTitle(const SecurityInfo& security) {
     return security.encryptionBits > 0 ? _T("Encrypted connection") : _T("This connection is not encrypted");
 }
 
-/**
- * Get the color for the icon of a connection.
- * @param security  The security method.
- */
 COLORREF securityColor(const SecurityInfo& security) {
     return security.encryptionBits > 0 ? palette().icon : palette().warning;
-}
-
-/** The height of the band with the logo, in dialog units. */
-constexpr int kBandHeight = 26;
-
-}  // namespace
-
-BOOL PasswordDialog::OnInitDialog() {
-    StyledDialog::OnInitDialog();
-    setFont(fonts_.bold, {IDC_SECURITY_LABEL});
-    const bool safe = request_.security.encryptionBits > 0;
-    icon_.attach(IDC_SECURITY_ICON, this, safe ? Icon::Lock : Icon::Warning, securityColor(request_.security));
-    SetDlgItemText(IDC_SECURITY_LABEL, securityTitle(request_.security));
-    SetDlgItemText(IDC_SECURITY, securityText(request_.security));
-    // An old VNC server wants only a password.
-    if (!request_.needsUserName) hideUserName();
-    GetDlgItem(request_.needsUserName ? IDC_USER_NAME : IDC_PASSWORD)->SetFocus();
-    return FALSE;  // The focus is already correct.
-}
-
-void PasswordDialog::hideUserName() {
-    CRect name;
-    CRect password;
-    GetDlgItem(IDC_USER_NAME)->GetWindowRect(name);
-    GetDlgItem(IDC_PASSWORD)->GetWindowRect(password);
-    const int space = password.top - name.top;
-    for (const int control : {IDC_USER_NAME, IDC_USER_NAME_LABEL}) GetDlgItem(control)->ShowWindow(SW_HIDE);
-    for (const int control : {IDC_PASSWORD, IDC_PASSWORD_LABEL, IDOK, IDCANCEL}) {
-        CRect area;
-        GetDlgItem(control)->GetWindowRect(area);
-        ScreenToClient(area);
-        area.OffsetRect(0, -space);
-        GetDlgItem(control)->MoveWindow(area);
-    }
-    CRect window;
-    GetWindowRect(window);
-    SetWindowPos(nullptr, 0, 0, window.Width(), window.Height() - space, SWP_NOMOVE | SWP_NOZORDER);
-    CenterWindow();  // MFC does not center a window that changed its size.
-}
-
-void PasswordDialog::OnOK() {
-    credentials_.userName = controlText(*this, IDC_USER_NAME);
-    credentials_.password = controlText(*this, IDC_PASSWORD);
-    SetDlgItemText(IDC_PASSWORD, _T(""));
-    CDialog::OnOK();
 }
 
 BOOL RandomDialog::OnInitDialog() {
@@ -212,6 +160,7 @@ void ConnectionPage::DoDataExchange(CDataExchange* exchange) {
     exchangeCheck(exchange, IDC_SOUND, options_.sound);
     exchangeCheck(exchange, IDC_CHAT, options_.chat);
     exchangeCheck(exchange, IDC_FILES, options_.files);
+    exchangeCheck(exchange, IDC_SINGLE_SIGN_ON, options_.singleSignOn);
     exchangeCheck(exchange, IDC_REQUIRE_256_BIT, options_.require256Bit);
     exchangeCheck(exchange, IDC_PREVIEW, options_.preview);
     exchangeCheck(exchange, IDC_OPEN_LINKS, links_);

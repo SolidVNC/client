@@ -91,6 +91,29 @@ not the same as before.
 
 The program does not ask again until the certificate changes.
 
+## Sign in
+
+Most servers ask for a user name and a password, or only for a password. A
+SolidVNC server can also have these methods:
+
+- **The account of your computer.** If you signed in to your computer with an
+  account of a Windows domain or of Kerberos, there is no question. If the
+  server refuses the account, the program asks for a different method. To use
+  no such account, clear **Sign in with the account of this computer** in the
+  options.
+- **An account service**, for example that of your company. Push **Sign in
+  with**, and complete the sign-in in your web browser. Then go back to
+  SolidVNC. This needs Windows 7 or later, macOS or Linux, because the
+  services do not accept the encryption of older versions of Windows.
+
+![The sign-in window with an account service](images/sign-in.png)
+
+The server can ask more questions, for example for a code from your telephone.
+The text in this window comes from the server. Do not type the password of a
+different service there.
+
+![A question of the server](images/questions.png)
+
 ## Chat
 
 ![The chat window](images/chat.png)
