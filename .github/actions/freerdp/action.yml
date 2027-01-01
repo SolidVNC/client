@@ -11,7 +11,7 @@ runs:
     - name: Find the commit of the core
       id: core
       shell: bash
-      run: sed -n '/core.git/{n;s/.*GIT_TAG /commit=/p}' cmake/dependencies.cmake | tee -a "$GITHUB_OUTPUT"
+      run: sed -n '/core.git/{n;s/.*GIT_TAG /commit=/p;}' cmake/dependencies.cmake | tee -a "$GITHUB_OUTPUT"
     - uses: actions/checkout@v7
       with:
         repository: SolidVNC/core
