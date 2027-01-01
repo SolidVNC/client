@@ -1,7 +1,8 @@
 # SolidVNC client
 
 The SolidVNC client lets you see and control a different computer from your
-own computer.
+own computer. For a telephone or a tablet, use the
+[SolidVNC app](https://github.com/SolidVNC/app).
 
 **It keeps your computers together.** The connection manager shows a picture
 of each saved computer. Put the computers in groups, find one quickly, and
@@ -68,9 +69,8 @@ Windows 95 to Windows 11, Macs from System 7 to macOS, and Linux.
 
 This is early work, and there is no finished release. You can try the
 [latest build](https://github.com/SolidVNC/client/releases/tag/latest), which
-changes after each improvement. You can connect, see the
-screen, use the keyboard, the mouse and the clipboard, and save your
-computers. The installers are ready for the first release.
+changes after each improvement. It has files for all systems of this page.
+They have no signature yet, thus Windows and macOS show a warning.
 
 Some VNC servers have no encryption. Use them only on a network that you
 trust.
