@@ -16,12 +16,7 @@ if(SOLIDVNC_RDP)
   set_target_properties(solidvnc solidvnc-manager solidvnc-cli PROPERTIES INSTALL_RPATH "$ORIGIN/${path}")
 endif()
 # The system starts the program in this file for a link. The menu does not show it.
-set(link_types "x-scheme-handler/vnc;x-scheme-handler/ica;")
-if(SOLIDVNC_RDP)
-  string(APPEND link_types "x-scheme-handler/rdp;")
-endif()
-configure_file("${packaging}/linux/solidvnc-link.desktop.in" "${CMAKE_BINARY_DIR}/solidvnc-link.desktop" @ONLY)
-install(FILES "${CMAKE_BINARY_DIR}/solidvnc-link.desktop" "${packaging}/linux/solidvnc.desktop" "${packaging}/linux/solidvnc-manager.desktop"
+install(FILES "${packaging}/linux/solidvnc-link.desktop" "${packaging}/linux/solidvnc.desktop" "${packaging}/linux/solidvnc-manager.desktop"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 install(FILES "${packaging}/linux/solidvnc.xml" DESTINATION "${CMAKE_INSTALL_DATADIR}/mime/packages")
 install(DIRECTORY "${packaging}/linux/hicolor" DESTINATION "${CMAKE_INSTALL_DATADIR}/icons")

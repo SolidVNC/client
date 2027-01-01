@@ -7,7 +7,7 @@ each dependency.
 | --- | --- | --- |
 | [SolidVNC core](https://github.com/solidvnc/core) | The same as this project | All programs |
 | [clang-retro MFC](https://github.com/clang-retro/mfc) | Apache-2.0 with LLVM exception | `solidvnc` |
-| [FreeRDP](https://www.freerdp.com) 3 | Apache-2.0 | All programs, for RDP |
+| [FreeRDP](https://www.freerdp.com) 3 | Apache-2.0 | All programs for RDP, without those for DOS and Windows 95 |
 | [OpenSSL](https://www.openssl.org) 3 | Apache-2.0 | FreeRDP |
 | [doctest](https://github.com/doctest/doctest) | MIT | The tests only |
 

@@ -239,13 +239,9 @@ TEST_CASE("ViewerConnection stops while a computer does not answer") {
 }
 #endif
 
-TEST_CASE("An RDP address uses RDP, or tells that the program does not have it") {
+TEST_CASE("An RDP address uses RDP") {
     LocalServer server;
     TestViewer viewer("rdp://" + server.address());
-    if (!hasRdp()) {
-        CHECK(viewer.next<event::Ended>().result.reason == EndReason::Unsupported);
-        return;
-    }
     server.accept();
     // An RDP client speaks first. Its first message is a TPKT with version 3.
     const auto start = server.receive(2);
@@ -256,7 +252,6 @@ TEST_CASE("An RDP address uses RDP, or tells that the program does not have it")
 }
 
 TEST_CASE("The end of an RDP connection has the correct reason") {
-    if (!hasRdp()) return;
     TestViewer viewer([] {
         LocalServer server;  // It stops immediately, thus nobody listens.
         return "rdp://" + server.address();

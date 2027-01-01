@@ -4,7 +4,7 @@ project(solidvnc-client VERSION 0.1.0 LANGUAGES C CXX)
 
 option(SOLIDVNC_TESTS "Build the tests" ON)
 option(SOLIDVNC_GUI "Build the program with windows" ON)
-option(SOLIDVNC_RDP "Connect to RDP servers, which needs FreeRDP 3" OFF)
+option(SOLIDVNC_RDP "Use FreeRDP 3 for RDP servers" OFF)
 option(SOLIDVNC_BENCH "Build the benchmarks" OFF)
 option(SOLIDVNC_WERROR "Stop the build on a compiler warning" OFF)
 set(SOLIDVNC_SANITIZE "" CACHE STRING "Sanitizers for all targets, for example address,undefined")
@@ -41,6 +41,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/chat_log.cpp
   src/viewer/command_line.cpp
   src/viewer/computer_list.cpp
+  src/viewer/computer_name.cpp
   src/viewer/connection_file.cpp
   src/viewer/gateway.cpp
   src/viewer/keyboard.cpp
@@ -70,6 +71,9 @@ if(SOLIDVNC_RDP)
   include(cmake/rdp.cmake)
   target_link_libraries(solidvnc_viewer PRIVATE solidvnc_client_rdp)
   target_compile_definitions(solidvnc_viewer PRIVATE SOLIDVNC_RDP)
+else()
+  # The RDP client of the core, for the systems that do not have FreeRDP.
+  target_link_libraries(solidvnc_viewer PRIVATE solidvnc::rdp_native)
 endif()
 # Each system has its own sound device and its own printers.
 if(WIN32)
