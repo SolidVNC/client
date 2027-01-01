@@ -20,6 +20,7 @@ void printHelp() {
         "COMPUTER is HOST, HOST:DISPLAY, HOST::PORT, a .solidvnc file or the name\n"
         "of a saved computer.\n"
         "%s"
+        "For a Citrix server, it is ica://HOST or ica://HOST::PORT.\n"
         "\n"
         "Steps. The program does them in the sequence that you give:\n"
         "%s"

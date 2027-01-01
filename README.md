@@ -26,6 +26,10 @@ TigerVNC server.
 of a Windows computer. You need no other program on that computer.
 This works on macOS, Linux, and Windows XP and later.
 
+**It connects to old and new Citrix servers.** Type `ica://` before the name
+of the server. Citrix connections are not encrypted, thus use them only on a
+network that you trust.
+
 **It protects your connection.** The program encrypts the connection when the
 server can do it, and warns you when it cannot. If a computer is not the one
 that you connected to before, the program asks you before it continues.

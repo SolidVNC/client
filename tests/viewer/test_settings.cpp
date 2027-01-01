@@ -205,8 +205,9 @@ TEST_CASE("An address selects the protocol") {
     CHECK(parseServerAddress(" vnc://office-pc ") == ServerAddress{Protocol::Vnc, {"office-pc", 5900}});
     CHECK(parseServerAddress("rdp://office-pc") == ServerAddress{Protocol::Rdp, {"office-pc", 3389}});
     CHECK(parseServerAddress("RDP://[fe80::1]:3390") == ServerAddress{Protocol::Rdp, {"fe80::1", 3390}});
+    CHECK(parseServerAddress("ica://office-pc") == ServerAddress{Protocol::Ica, {"office-pc", 1494}});
     CHECK(parseServerAddress("fe80::1:2") == ServerAddress{Protocol::Vnc, {"fe80::1:2", 5900}});
-    CHECK_THROWS_WITH_AS(parseServerAddress("http://office-pc"), "An address can start only with vnc:// or rdp://.",
+    CHECK_THROWS_WITH_AS(parseServerAddress("http://office-pc"), "An address can start only with vnc://, rdp:// or ica://.",
                          std::invalid_argument);
     CHECK_THROWS_AS(parseServerAddress("rdp://office-pc:x"), std::invalid_argument);
 }
