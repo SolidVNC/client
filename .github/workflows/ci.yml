@@ -129,45 +129,53 @@ jobs:
           path: screenshots
           retention-days: 7
 
-  # The RDP library for the macOS programs. Only a Mac can build FreeRDP for it.
+  # The RDP libraries for the macOS programs. Only a Mac can build FreeRDP for
+  # them. GitHub has few free Macs, thus one builds for the two processors.
   rdp-macos:
     needs: changes
     if: needs.changes.outputs.gui == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        processor: [arm64, x86_64]
-    name: RDP library (macOS ${{ matrix.processor }})
+    name: RDP library (macOS)
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
-          name: rdp-macos-${{ matrix.processor }}
+          name: rdp-macos
       - name: Install Ninja
         run: command -v ninja || brew install --quiet ninja
         env:
           HOMEBREW_NO_AUTO_UPDATE: 1
       - uses: ./.github/actions/freerdp
         with:
-          target: macos11-${{ matrix.processor }}
+          target: macos11-arm64
+          directory: .freerdp/macos11-arm64
+      - uses: ./.github/actions/freerdp
+        with:
+          target: macos11-x86_64
+          directory: .freerdp/macos11-x86_64
       - name: Build
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
-            -DSOLIDVNC_GUI=OFF -DSOLIDVNC_TESTS=OFF \
-            -DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_SHARED=ON "-DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" \
-            -DCMAKE_OSX_ARCHITECTURES=${{ matrix.processor }} -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build build --target solidvnc_client_rdp
-          strip -x build/libsolidvnc-rdp.dylib
-      - name: Examine the libraries that it needs
+          for target in macos11-arm64 macos11-x86_64; do
+            # Each processor has its own objects of the other libraries.
+            export FETCHCONTENT_BASE_DIR="$PWD/.deps/$target"
+            cmake -B "build/$target" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
+              -DSOLIDVNC_GUI=OFF -DSOLIDVNC_TESTS=OFF \
+              -DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_SHARED=ON "-DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp/$target" \
+              "-DCMAKE_OSX_ARCHITECTURES=${target#macos11-}" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+            cmake --build "build/$target" --target solidvnc_client_rdp
+            mkdir -p "libraries/$target"
+            cp "build/$target/libsolidvnc-rdp.dylib" "libraries/$target/"
+            strip -x "libraries/$target/libsolidvnc-rdp.dylib"
+          done
+      - name: Examine the libraries that they need
         run: |
-          otool -L build/libsolidvnc-rdp.dylib | tee needs.txt
+          otool -L libraries/*/libsolidvnc-rdp.dylib | tee needs.txt
           ! grep -E 'freerdp|winpr|libssl|libcrypto|/opt/|/usr/local/' needs.txt
       - uses: actions/upload-artifact@v7
         with:
-          name: rdp-macos11-${{ matrix.processor }}
-          path: build/libsolidvnc-rdp.dylib
+          name: rdp-macos11
+          path: libraries
           if-no-files-found: error
           retention-days: 7
 
@@ -213,13 +221,13 @@ jobs:
       - uses: actions/download-artifact@v8
         if: matrix.rdp == 'library'
         with:
-          name: rdp-${{ matrix.target }}
+          name: rdp-macos11
           path: .rdp
       - name: Build
         run: |
           case '${{ matrix.rdp }}' in
             freerdp) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" ;;
-            library) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_LIBRARY=$PWD/.rdp/libsolidvnc-rdp.dylib" ;;
+            library) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_LIBRARY=$PWD/.rdp/${{ matrix.target }}/libsolidvnc-rdp.dylib" ;;
           esac
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
             -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
@@ -239,7 +247,7 @@ jobs:
           cp build/third-party.txt programs/
           cp build/solidvnc-cli* build/src/gui/solidvnc{,-manager}{,.exe} \
             build/tests/test_viewer* build/tests/test_console* \
-            .rdp/*.dylib programs/ 2>/dev/null || true
+            '.rdp/${{ matrix.target }}/libsolidvnc-rdp.dylib' programs/ 2>/dev/null || true
           ls -l programs
       - uses: actions/upload-artifact@v7
         with:
@@ -247,20 +255,16 @@ jobs:
           path: programs
           retention-days: 7
 
-  # Operate the clang-retro programs on current systems.
+  # Operate the clang-retro programs on current systems. The job for the macOS
+  # package does this for macOS.
   retro-test:
     needs: retro
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { target: win95, os: windows-latest, rdp: true }
-          - { target: winxp, os: windows-latest, rdp: true }
-          - { target: win7-x64, os: windows-latest, rdp: true }
-          - { target: macos11-arm64, os: macos-latest }
-          - { target: macos11-x86_64, os: macos-latest }
+        target: [win95, winxp, win7-x64]
     name: run ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -274,20 +278,16 @@ jobs:
       - name: Unit tests
         shell: bash
         run: |
-          chmod +x programs/*
-          programs/test_viewer*
-          programs/test_console*
-          programs/solidvnc-cli* --version
+          programs/test_viewer.exe
+          programs/test_console.exe
+          programs/solidvnc-cli.exe --version
       - name: Test the windows
         shell: bash
         run: |
           python -m pip install -q pillow
-          suffix=''
-          [ "$RUNNER_OS" != Windows ] || suffix=.exe
-          python tests/gui/smoke.py "programs/solidvnc$suffix" screenshot.png
-          python tests/gui/smoke.py "programs/solidvnc-manager$suffix" screenshot-manager.png
+          python tests/gui/smoke.py programs/solidvnc.exe screenshot.png
+          python tests/gui/smoke.py programs/solidvnc-manager.exe screenshot-manager.png
       - name: Connect to the RDP server of Windows
-        if: matrix.rdp
         shell: pwsh
         run: tests/gui/windows_rdp.ps1 programs/solidvnc-cli.exe screenshot-rdp.png
       - uses: actions/upload-artifact@v7
@@ -298,7 +298,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - name: Find why a program does not start
-        if: failure() && runner.os == 'Windows'
+        if: failure()
         shell: bash
         run: python tests/start_check.py programs/*.exe
 
@@ -475,7 +475,8 @@ jobs:
       - shell: pwsh
         run: tests/packaging/windows.ps1 (Get-Item packages/*-Setup.exe)
 
-  # The disk image for macOS. Only macOS has the tools to make it.
+  # Operate the programs for macOS, and make the disk image. Only macOS has the
+  # tools to make it. GitHub has few free Macs, thus one does all of this.
   package-macos:
     needs: retro
     name: package (macOS)
@@ -490,10 +491,21 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - name: Test the programs for each processor
+        run: |
+          python -m pip install -q dmgbuild==2.0.0 pillow
+          for file in programs/retro-*; do mv "$file" "programs/${file#programs/retro-}"; done
+          for target in macos11-arm64 macos11-x86_64; do
+            echo "== $target"
+            chmod +x "programs/$target"/*
+            "programs/$target/test_viewer"
+            "programs/$target/test_console"
+            "programs/$target/solidvnc-cli" --version
+            python tests/gui/smoke.py "programs/$target/solidvnc" "screenshot-$target.png"
+            python tests/gui/smoke.py "programs/$target/solidvnc-manager" "screenshot-manager-$target.png"
+          done
       - name: Make the disk image
         run: |
-          python -m pip install -q dmgbuild==2.0.0
-          for file in programs/retro-*; do mv "$file" "programs/${file#programs/retro-}"; done
           cp programs/macos11-arm64/third-party.txt programs/
           packaging/macos/build.sh programs "packages/SolidVNC-$(packaging/version.sh).dmg"
       - uses: actions/upload-artifact@v7
@@ -502,9 +514,7 @@ jobs:
           path: packages
           retention-days: 7
       - name: Test the disk image
-        run: |
-          python -m pip install -q pillow
-          tests/packaging/macos.sh packages/*.dmg
+        run: tests/packaging/macos.sh packages/*.dmg
 
   # The compilers of the systems. They build all but the windows.
   native:
