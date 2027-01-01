@@ -63,8 +63,9 @@ list, push **Save**.
 To connect to one of the last five computers, select its link under
 **Recent**. The list in the **Computer** field has the last 10.
 
-**Open a connection file** gets the computer and its options from a
-[connection file](files.md#connection-files). The two icons at the top open
+**Open a file** gets the computer and its options from a
+[connection file](files.md#connection-files), or plays a
+[recording](#recordings). The two icons at the top open
 the options and the version information.
 
 ## Options
@@ -141,6 +142,39 @@ with active transfers.
 To refuse all files, clear **Send and receive files with a SolidVNC server**
 in the options.
 
+## Recordings
+
+You can save a session in a file, and play it later. A recording has the
+picture, the sound and the chat. It can show private data, for example
+passwords that appear on the remote screen. Keep the file safe.
+
+To record:
+
+1. Push **F8** and select **Record the session**.
+2. Select the name of the file.
+3. To stop, push **F8** and select **End the recording**.
+
+A red notice stays at the top of the window while you record. The same notice
+tells you if the other computer records the session.
+
+- A SolidVNC server can refuse a recording. If it permits the recording, it
+  tells the persons at the other computer.
+- Other servers cannot tell them. Thus the program asks if you told them, and
+  records only after your answer **Yes**.
+
+To play a recording, double-click the file on Windows or Linux. As an
+alternative on all systems, select the file with **Open a file** in the quick
+launcher.
+
+![A recording in the viewer window](images/player.png)
+
+| Control or key | Function |
+| --- | --- |
+| **Pause** or the space key | Make or end a pause |
+| Slider | Go to a different time |
+| Left or right arrow key | Go 10 seconds back or forward |
+| List at the right | Change the speed. Sound plays only at the usual speed, `1 x`. |
+
 ## Windows Remote Desktop
 
 To connect to a Windows computer with its own remote desktop function (RDP),
@@ -205,6 +239,7 @@ All keys go to the remote computer, but F8 opens the menu:
 | Send F8 | Send the F8 key |
 | Chat | Open the [chat](#chat). The entry is gray if the other computer does not permit it. |
 | Files | Open the [files](#files). The entry is gray if the other computer does not permit it. |
+| Record the session | Start or end a [recording](#recordings) |
 | Connection information | Show the next window |
 | Close connection | Stop |
 

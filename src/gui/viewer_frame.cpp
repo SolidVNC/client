@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "gui/viewer_frame.h"
 
+#include <afxdlgs.h>
+
 #include <algorithm>
+#include <ctime>
 #include <utility>
 
 #include "gui/clipboard.h"
 #include "gui/dialogs.h"
 #include "gui/text.h"
+#include "solidvnc/base/files.h"
+#include "solidvnc/record/recording_file.h"
+#include "viewer/text_lines.h"
 #include "viewer/thumbnail.h"
 
 namespace solidvnc::gui {
@@ -38,6 +44,13 @@ CRect monitorArea(const CWnd& window, bool full) {
     return area;
 }
 
+/** Shows the time of the recording that the viewer plays. */
+constexpr UINT_PTR kPlayerTimer = 1;
+constexpr UINT kPlayerInterval = 250;  ///< In milliseconds.
+
+/** The arrow keys move a recording by this time in milliseconds. */
+constexpr int kSkip = 10000;
+
 }  // namespace
 
 BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
@@ -54,7 +67,9 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_COMMAND(ID_VIEWER_SEND_F8, OnSendF8)
     ON_COMMAND(ID_VIEWER_CHAT, OnChat)
     ON_COMMAND(ID_VIEWER_FILES, OnFiles)
+    ON_COMMAND(ID_VIEWER_RECORD, OnRecord)
     ON_WM_DROPFILES()
+    ON_WM_TIMER()
     ON_COMMAND(ID_VIEWER_INFO, OnInfo)
     ON_COMMAND(ID_VIEWER_CLOSE, OnClose)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_FULL_SCREEN, OnUpdateFullScreen)
@@ -64,11 +79,13 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_SEND_F8, OnUpdateSendKeys)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_CHAT, OnUpdateChat)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_FILES, OnUpdateFiles)
+    ON_UPDATE_COMMAND_UI(ID_VIEWER_RECORD, OnUpdateRecord)
 END_MESSAGE_MAP()
 
 ViewerFrame::ViewerFrame(viewer::SavedConnection target)
     : target_(std::move(target)),
-      chat_(this, [this](const std::string& text) { connection_->sendChat(text); }), files_(this) {}
+      chat_(this, [this](const std::string& text) { connection_->sendChat(text); }), files_(this),
+      notice_(*this), player_(*this) {}
 
 SessionResult ViewerFrame::run() {
     name_ = target_.label();
@@ -81,7 +98,7 @@ SessionResult ViewerFrame::run() {
     updateTitle();
     view_.setScaling(target_.options.scaling);
     CString message;
-    message.Format(_T("Connecting to %s..."), static_cast<const TCHAR*>(toCString(target_.address)));
+    message.Format(target_.recording ? _T("Opening %s...") : _T("Connecting to %s..."), static_cast<const TCHAR*>(toCString(target_.address)));
     view_.setMessage(message);
     CenterWindow();
     ShowWindow(SW_SHOW);
@@ -93,6 +110,7 @@ SessionResult ViewerFrame::run() {
         }, largestPicture());
         view_.setConnection(connection_.get());
         files_.setConnection(connection_.get());
+        player_.setConnection(connection_.get());
         RunModalLoop();
     } catch (...) {
         DestroyWindow();
@@ -101,10 +119,30 @@ SessionResult ViewerFrame::run() {
     updatePreview();
     view_.setConnection(nullptr);
     files_.setConnection(nullptr);
+    player_.setConnection(nullptr);
     connection_.reset();
     DestroyWindow();
     // There is no result if the user closed the window.
     return result_.value_or(SessionResult{});
+}
+
+BOOL ViewerFrame::PreTranslateMessage(MSG* message) {
+    if (message->message == WM_KEYDOWN && message->wParam == VK_F8 && GetFocus() != &view_) {
+        // The user pushed a control in a bar. The key must open the menu also then.
+        view_.SetFocus();
+        view_.SendMessage(WM_KEYDOWN, message->wParam, message->lParam);
+        return TRUE;
+    }
+    // A recording gets no keys. Thus the view can use them to control the player.
+    if (target_.recording && message->message == WM_KEYDOWN && GetFocus() == &view_) {
+        switch (message->wParam) {
+            case VK_SPACE: player_.togglePause(); return TRUE;
+            case VK_LEFT: player_.skip(-kSkip); return TRUE;
+            case VK_RIGHT: player_.skip(kSkip); return TRUE;
+            default: break;
+        }
+    }
+    return CFrameWnd::PreTranslateMessage(message);
 }
 
 BOOL ViewerFrame::PreCreateWindow(CREATESTRUCT& create) {
@@ -152,6 +190,10 @@ LRESULT ViewerFrame::OnNews(WPARAM, LPARAM) {
 void ViewerFrame::handle(const viewer::event::Connected&) {
     connected_ = true;
     view_.setMessage(_T(""));
+    if (target_.recording) {
+        player_.show(true);
+        SetTimer(kPlayerTimer, kPlayerInterval, nullptr);
+    }
     if (target_.options.fullScreen) setFullScreen(true);
     updateTitle();
     // The clipboard can have a secret from before the connection. Send that
@@ -216,6 +258,31 @@ void ViewerFrame::handle(const viewer::event::FilesChanged& event) { files_.setA
 
 void ViewerFrame::handle(const viewer::event::TransfersChanged&) { files_.showChanges(name_); }
 
+void ViewerFrame::handle(const viewer::event::RecordingChanged& event) {
+    using Step = viewer::event::RecordingStep;
+    recording_ = event.step == Step::Started;
+    showRecording();
+    switch (event.step) {
+        case Step::Started:
+        case Step::Ended: return;
+        case Step::NotPermitted:
+            AfxMessageBox(_T("The other computer does not permit a recording."));
+            return;
+        case Step::Failed: AfxMessageBox(toCString(event.message)); return;
+        case Step::TellPeople: break;
+    }
+    const TCHAR* const question = _T("SolidVNC cannot tell the people at the other computer about the recording.\n\n")
+                                  _T("Did you tell them?");
+    if (AfxMessageBox(question, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES) {
+        connection_->startRecording(recordingPath_, true);
+    }
+}
+
+void ViewerFrame::handle(const viewer::event::OtherRecording& event) {
+    otherRecording_ = event.on;
+    showRecording();
+}
+
 void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
 
 void ViewerFrame::handle(const viewer::event::Ended& event) {
@@ -265,6 +332,19 @@ void ViewerFrame::fitWindowTo(Size remote) {
     const int height = std::min<int>(screen.Height(), remote.height + border.cy);
     SetWindowPos(nullptr, screen.left + (screen.Width() - width) / 2,
                  screen.top + (screen.Height() - height) / 2, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void ViewerFrame::showRecording() {
+    CRect before;
+    view_.GetWindowRect(before);
+    notice_.setRecording(recording_, otherRecording_);
+    if (fullScreen_ || IsZoomed() || IsIconic()) return;
+    CRect after;
+    view_.GetWindowRect(after);
+    CRect window;
+    GetWindowRect(window);
+    const int height = std::min<int>(monitorArea(*this, false).Height(), window.Height() + before.Height() - after.Height());
+    SetWindowPos(nullptr, 0, 0, window.Width(), height, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void ViewerFrame::setFullScreen(bool on) {
@@ -330,6 +410,26 @@ void ViewerFrame::OnFiles() { files_.open(name_); }
 
 void ViewerFrame::OnDropFiles(HDROP drop) { files_.sendDropped(name_, drop); }
 
+void ViewerFrame::OnRecord() {
+    if (recording_) {
+        connection_->stopRecording();
+        return;
+    }
+    const std::time_t now = std::time(nullptr);
+    const CString name = toCString(viewer::recordingName(name_, *std::localtime(&now)));
+    CFileDialog dialog(FALSE, _T("svr"), name, OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST,
+                       _T("SolidVNC recordings (*.svr)|*.svr||"), this);
+    if (dialog.DoModal() != IDOK || result_) return;
+    recordingPath_ = fromCString(dialog.GetPathName());
+    removeFile(recordingPath_);  // The dialog asked about an old file.
+    connection_->startRecording(recordingPath_, false);
+}
+
+void ViewerFrame::OnTimer(UINT_PTR timer) {
+    if (timer == kPlayerTimer) player_.update();
+    else CFrameWnd::OnTimer(timer);
+}
+
 void ViewerFrame::OnInfo() {
     InformationDialog({name_, target_.address, view_.remoteSize(), security_, identity_}, this).DoModal();
 }
@@ -342,9 +442,14 @@ void ViewerFrame::OnUpdateScaling(CCmdUI* item) {
 
 void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) { item->SetCheck(target_.options.viewOnly ? 1 : 0); }
 
-void ViewerFrame::OnUpdateSendKeys(CCmdUI* item) { item->Enable(!target_.options.viewOnly); }
+void ViewerFrame::OnUpdateSendKeys(CCmdUI* item) { item->Enable(!target_.options.viewOnly && !target_.recording); }
 
 void ViewerFrame::OnUpdateChat(CCmdUI* item) { item->Enable(canChat_); }
+
+void ViewerFrame::OnUpdateRecord(CCmdUI* item) {
+    item->Enable(connected_ && !target_.recording);
+    if (recording_) item->SetText(_T("&End the recording"));
+}
 
 void ViewerFrame::OnUpdateFiles(CCmdUI* item) { item->Enable(files_.available() || files_.hasTransfers()); }
 

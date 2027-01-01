@@ -59,11 +59,31 @@ public:
      */
     bool sendSound(const SoundFormat& format, std::span<const std::int16_t> samples);
 
+    /**
+     * Change the picture to one color.
+     * @param color  The color.
+     */
+    void fill(Pixel color);
+
+    /**
+     * Tell the client that this computer records the session, or ends the recording.
+     * @param on  True for the start.
+     */
+    void announceRecording(bool on);
+
+    /**
+     * Wait until the client tells about its recording.
+     * @param on  True to wait for the start, or false for the end.
+     * @return False if this did not occur in 20 seconds.
+     */
+    bool waitForRecording(bool on);
+
     /** Wait until the client disconnects. */
     void wait();
 
 private:
     void onTransfersChanged() override {}
+    void onRecordingChanged(bool on) override;
     rfb::Decision onSignIn(const rfb::SignInAttempt&) override { return rfb::Decision::accept(); }
     void onChat(const std::string& text, const std::string& sender) override;
 
@@ -81,6 +101,7 @@ private:
     std::condition_variable changed_;
     std::unique_ptr<rfb::ServerSession> session_;
     bool ended_ = false;
+    bool clientRecords_ = false;
     FileExchange files_;
     std::thread thread_;  ///< The last member, because the thread uses the others.
 };

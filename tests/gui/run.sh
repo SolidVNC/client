@@ -14,11 +14,11 @@
 #          The default is all of these. Three more parts are not for all
 #          programs: rdp needs a program with RDP and the FreeRDP shadow
 #          server, no-manager needs the program for Linux. The parts chat,
-#          files and sound need the program TEST_SERVER. The last two of them also
-#          need the program for Linux.
+#          files, sound and recording need the program TEST_SERVER. The parts files
+#          and sound also need the program for Linux.
 #
 # Environment:
-#   TEST_SERVER   The path of build/tests/test_server, for the parts chat, files and sound.
+#   TEST_SERVER   The path of build/tests/test_server, for the parts chat, files, sound and recording.
 #   WINDOWED=yes  Use a small window and not full screen. Wine holds the mouse
 #                 in a window with full screen, and stops in an endless loop
 #                 when the program is for Windows 95.
@@ -648,6 +648,58 @@ EOF
   check "the sound of the server comes to the device" eventually has_tone sound.raw
   menu c
   check "the menu closes the connection" eventually ended
+}
+
+# Tell that the screen has the red color of the notice about a recording.
+has_notice() {
+  DISPLAY=$local_display import -window root notice.png
+  convert notice.png -format %c histogram:info: | grep -q '#B00020'
+}
+
+test_recording() {
+  # The configuration directory already has the form of the system.
+  local path=${SOLIDVNC_CONFIG_DIR%config}office.svr
+  connect_solidvnc recording
+  settle
+  check "there is no notice before a recording" not has_notice
+  menu e
+  check "the program asks for the file" eventually window '^Save( As)?$'
+  settle
+  shot record-file
+  user key alt+n ctrl+a
+  user type "$path"
+  user key Return
+  check "a notice shows the recording" eventually has_notice
+  settle
+  shot recording
+  check "the file is not empty" test -s office.svr
+  menu e
+  check "the notice goes away at the end" eventually not has_notice
+  menu c
+  check "the menu closes the connection" eventually ended
+
+  start "$path"
+  check "the program plays the recording" eventually window '^test computer - SolidVNC \(F8'
+  settle
+  check "a recording is not a connection" not window '^Is this the correct computer'
+  user key space
+  settle
+  shot player
+  DISPLAY=$local_display import -window root first.png
+  settle
+  DISPLAY=$local_display import -window root second.png
+  check "the space key makes a pause" cmp <(convert first.png rgb:-) <(convert second.png rgb:-)
+  user key Left
+  settle
+  DISPLAY=$local_display import -window root second.png
+  check "the left arrow key goes back" not cmp -s <(convert first.png rgb:-) <(convert second.png rgb:-)
+  # A button gets the keyboard after a click. F8 must open the menu also then.
+  eval "$(user getactivewindow getwindowgeometry --shell)"
+  user mousemove $((X + 25)) $((Y + HEIGHT - 15)) click 1
+  settle
+  shot player-click
+  menu c
+  check "the menu closes the recording" eventually ended
 }
 
 # Make a certificate, and start a server that uses it.

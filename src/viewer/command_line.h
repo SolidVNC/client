@@ -107,7 +107,8 @@ protected:
 private:
     /**
      * Use an argument that is not an option.
-     * @param argument  The name of a saved computer, an address, or the path of a connection file.
+     * @param argument  The name of a saved computer, an address, or the path of a
+     *     connection file or a recording.
      */
     void readTarget(const std::string& argument);
 

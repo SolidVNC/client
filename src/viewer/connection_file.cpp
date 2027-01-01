@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "solidvnc/base/files.h"
+#include "solidvnc/record/recording_file.h"
 #include "viewer/text_lines.h"
 
 namespace solidvnc::viewer {
@@ -16,6 +17,17 @@ constexpr std::string_view kName = "name";
 constexpr std::string_view kGroup = "group";
 constexpr std::string_view kSettingsFile = "settings.txt";
 constexpr std::string_view kRecentFile = "recent.txt";
+
+/**
+ * Tell if a path has an extension. Capital letters are the same as small ones.
+ * @param path       The path.
+ * @param extension  The extension in small letters, with the period.
+ */
+bool hasExtension(std::string_view path, std::string_view extension) {
+    if (path.size() <= extension.size()) return false;
+    return std::equal(extension.begin(), extension.end(), path.end() - static_cast<std::ptrdiff_t>(extension.size()),
+                      [](char a, char b) { return a == std::tolower(static_cast<unsigned char>(b)); });
+}
 
 }  // namespace
 
@@ -66,12 +78,11 @@ std::string formatConnection(const SavedConnection& connection, const ViewerOpti
 }
 
 bool isConnectionFile(std::string_view path) {
-    return std::any_of(std::begin(kConnectionExtensions), std::end(kConnectionExtensions), [path](std::string_view extension) {
-        if (path.size() <= extension.size()) return false;
-        return std::equal(extension.begin(), extension.end(), path.end() - static_cast<std::ptrdiff_t>(extension.size()),
-                          [](char a, char b) { return a == std::tolower(static_cast<unsigned char>(b)); });
-    });
+    return std::any_of(std::begin(kConnectionExtensions), std::end(kConnectionExtensions),
+                       [path](std::string_view extension) { return hasExtension(path, extension); });
 }
+
+bool isRecording(std::string_view path) { return hasExtension(path, record::kFileExtension); }
 
 SettingsStore::SettingsStore(std::string directory) : directory_(std::move(directory)) {
     if (const auto text = readFile(joinPath(directory_, kSettingsFile))) {

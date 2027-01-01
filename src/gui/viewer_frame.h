@@ -11,6 +11,7 @@
 #include "gui/chat_window.h"
 #include "gui/files_window.h"
 #include "gui/remote_view.h"
+#include "gui/window_bars.h"
 #include "gui/resource.h"
 #include "viewer/connection_file.h"
 #include "viewer/viewer_connection.h"
@@ -35,6 +36,7 @@ public:
 
 protected:
     BOOL PreCreateWindow(CREATESTRUCT& create) override;
+    BOOL PreTranslateMessage(MSG* message) override;
     void PostNcDestroy() override {}  // The object is not on the heap.
     afx_msg int OnCreate(CREATESTRUCT* create);
     afx_msg void OnClose();
@@ -49,6 +51,8 @@ protected:
     afx_msg void OnSendF8();
     afx_msg void OnChat();
     afx_msg void OnFiles();
+    afx_msg void OnRecord();
+    afx_msg void OnTimer(UINT_PTR timer);
     afx_msg void OnDropFiles(HDROP drop);
     afx_msg void OnInfo();
     afx_msg void OnUpdateFullScreen(CCmdUI* item);
@@ -57,6 +61,7 @@ protected:
     afx_msg void OnUpdateSendKeys(CCmdUI* item);
     afx_msg void OnUpdateChat(CCmdUI* item);
     afx_msg void OnUpdateFiles(CCmdUI* item);
+    afx_msg void OnUpdateRecord(CCmdUI* item);
     DECLARE_MESSAGE_MAP()
 
 private:
@@ -75,6 +80,8 @@ private:
     void handle(const viewer::event::ChatSent& event);
     void handle(const viewer::event::FilesChanged& event);
     void handle(const viewer::event::TransfersChanged&);
+    void handle(const viewer::event::RecordingChanged& event);
+    void handle(const viewer::event::OtherRecording& event);
     void handle(const viewer::event::Bell&);
     void handle(const viewer::event::Ended& event);
 
@@ -96,6 +103,9 @@ private:
      */
     void fitWindowTo(Size remote);
 
+    /** Show or hide the notice about recordings. The remote screen keeps its size. */
+    void showRecording();
+
     /**
      * Start or stop full screen.
      * @param on  True to start.
@@ -111,6 +121,11 @@ private:
     RemoteView view_;
     ChatWindow chat_;
     FilesWindow files_;
+    NoticeBar notice_;
+    PlayerBar player_;
+    std::string recordingPath_;    ///< The file of the last recording.
+    bool recording_ = false;       ///< This viewer records.
+    bool otherRecording_ = false;  ///< The other computer records.
     SecurityInfo security_;
     ServerIdentity identity_;
     std::string name_;

@@ -86,6 +86,8 @@ private:
     void handle(const event::ChatSent& event);
     void handle(const event::FilesChanged& event);
     void handle(const event::TransfersChanged&);
+    void handle(const event::RecordingChanged&) {}  // This program does not record.
+    void handle(const event::OtherRecording& event);
     void handle(const event::Bell&);
     void handle(const event::Ended& event);
 

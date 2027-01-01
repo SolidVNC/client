@@ -26,6 +26,7 @@ struct SavedConnection {
     ViewerOptions options;
     std::string name{};   ///< The name in the list of saved computers, or empty.
     std::string group{};  ///< The group in this list, or empty.
+    bool recording = false;  ///< The address is the path of a recording. Only the user can set this, and no file.
 
     /** Get the text that identifies the computer for the user. */
     const std::string& label() const noexcept { return name.empty() ? address : name; }
@@ -71,6 +72,12 @@ std::string formatConnection(const SavedConnection& connection, const ViewerOpti
  * @param path  The path.
  */
 bool isConnectionFile(std::string_view path);
+
+/**
+ * Tell if a path is the path of a recording.
+ * @param path  The path.
+ */
+bool isRecording(std::string_view path);
 
 /** Keeps the default settings and the last computers of the user. */
 class SettingsStore {

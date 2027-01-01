@@ -27,6 +27,7 @@ VIAddVersionKey ProductVersion "${VERSION}"
 
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\SolidVNC"
 !define FILE_TYPE "SolidVNC.Connection"
+!define RECORDING_TYPE "SolidVNC.Recording"
 !define LINK_TYPE "SolidVNC.Link"
 
 ; The signing tool signs the uninstaller while NSIS makes it.
@@ -98,6 +99,25 @@ FunctionEnd
   ${EndIf}
 !macroend
 
+; Open the files of one type with the quick launcher.
+;   extension    The end of the file names, for example .svr.
+;   type         The name of the type in the registry.
+;   description  The name of the type for the user.
+!macro installFileType extension type description
+  WriteRegStr HKLM "Software\Classes\${extension}" "" "${type}"
+  WriteRegStr HKLM "Software\Classes\${type}" "" "${description}"
+  WriteRegStr HKLM "Software\Classes\${type}\DefaultIcon" "" "$INSTDIR\solidvnc.exe,0"
+  WriteRegStr HKLM "Software\Classes\${type}\shell\open\command" "" '"$INSTDIR\solidvnc.exe" "%1"'
+!macroend
+
+; Remove a type of files.
+;   extension  The end of the file names, for example .svr.
+;   type       The name of the type in the registry.
+!macro uninstallFileType extension type
+  DeleteRegKey HKLM "Software\Classes\${extension}"
+  DeleteRegKey HKLM "Software\Classes\${type}"
+!macroend
+
 Section "SolidVNC" main
   SetShellVarContext all
   SetOutPath "$INSTDIR"
@@ -113,11 +133,9 @@ Section "SolidVNC" main
   CreateShortCut "$SMPROGRAMS\SolidVNC\SolidVNC.lnk" "$INSTDIR\solidvnc-manager.exe"
   CreateShortCut "$SMPROGRAMS\SolidVNC\SolidVNC Quick Launcher.lnk" "$INSTDIR\solidvnc.exe"
 
-  ; A double click on a connection file connects.
-  WriteRegStr HKLM "Software\Classes\.solidvnc" "" "${FILE_TYPE}"
-  WriteRegStr HKLM "Software\Classes\${FILE_TYPE}" "" "SolidVNC connection"
-  WriteRegStr HKLM "Software\Classes\${FILE_TYPE}\DefaultIcon" "" "$INSTDIR\solidvnc.exe,0"
-  WriteRegStr HKLM "Software\Classes\${FILE_TYPE}\shell\open\command" "" '"$INSTDIR\solidvnc.exe" "%1"'
+  ; A double click connects to the computer, or plays the recording.
+  !insertmacro installFileType ".solidvnc" "${FILE_TYPE}" "SolidVNC connection"
+  !insertmacro installFileType ".svr" "${RECORDING_TYPE}" "SolidVNC recording"
 
   ; A link connects, after a question.
   !insertmacro writeLinkType "${LINK_TYPE}"
@@ -188,8 +206,8 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\SolidVNC\SolidVNC.lnk"
   Delete "$SMPROGRAMS\SolidVNC\SolidVNC Quick Launcher.lnk"
   RMDir "$SMPROGRAMS\SolidVNC"
-  DeleteRegKey HKLM "Software\Classes\.solidvnc"
-  DeleteRegKey HKLM "Software\Classes\${FILE_TYPE}"
+  !insertmacro uninstallFileType ".solidvnc" "${FILE_TYPE}"
+  !insertmacro uninstallFileType ".svr" "${RECORDING_TYPE}"
   !insertmacro uninstallLink "vnc"
   !insertmacro uninstallLink "ica"
   !insertmacro uninstallLink "rdp"

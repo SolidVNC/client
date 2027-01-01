@@ -335,7 +335,8 @@ void LauncherDialog::OnOK() {
     try {
         if (text.IsEmpty()) throw std::invalid_argument("Type the name or the address of a computer.");
         connection_ = computerFor(fromCString(text));
-        viewer::parseServerAddress(connection_.address);
+        connection_.recording = connection_.name.empty() && viewer::isRecording(connection_.address);
+        if (!connection_.recording) viewer::parseServerAddress(connection_.address);
     } catch (const std::invalid_argument& error) {
         AfxMessageBox(toCString(error.what()));
         GetDlgItem(IDC_ADDRESS)->SetFocus();
@@ -380,11 +381,18 @@ void LauncherDialog::OnOpenFile() {
         extensions += _T('*') + toCString(std::string(extension));
     }
     CFileDialog dialog(TRUE, _T("solidvnc"), nullptr, OFN_FILEMUSTEXIST | OFN_HIDEREADONLY,
-                       _T("SolidVNC connections (") + extensions + _T(")|") + extensions + _T("||"), this);
+                       _T("SolidVNC connections (") + extensions + _T(")|") + extensions +
+                           _T("|SolidVNC recordings (*.svr)|*.svr||"), this);
     if (dialog.DoModal() != IDOK) return;
+    const std::string path = fromCString(dialog.GetPathName());
+    if (viewer::isRecording(path)) {
+        connection_ = {.address = path, .options = defaults_, .recording = true};
+        CDialog::OnOK();
+        return;
+    }
     try {
         const viewer::SavedConnection file =
-            viewer::openConnectionFile(fromCString(dialog.GetPathName()), defaults_);
+            viewer::openConnectionFile(path, defaults_);
         defaults_ = file.options;
         SetDlgItemText(IDC_ADDRESS, toCString(file.address));
     } catch (const std::exception& error) {

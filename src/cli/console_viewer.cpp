@@ -186,6 +186,10 @@ void ConsoleViewer::handle(const event::TransfersChanged&) {
     }
 }
 
+void ConsoleViewer::handle(const event::OtherRecording& event) {
+    std::puts(event.on ? "The other computer records this session." : "The other computer ended its recording.");
+}
+
 void ConsoleViewer::handle(const event::Bell&) { std::puts("Bell"); }
 
 void ConsoleViewer::handle(const event::Ended& event) { result_ = event.result; }

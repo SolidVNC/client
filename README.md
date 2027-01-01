@@ -26,6 +26,11 @@ Files from the other computer come only when you accept them.
 
 <p align="center"><img src="docs/images/files.png" alt="The files window, with the files that went to and came from the other computer" width="500"></p>
 
+**You can record a session and play it later.** The viewer shows a clear
+sign while somebody records.
+
+<p align="center"><img src="docs/images/player.png" alt="A recording in the viewer window, with the controls of the player" width="500"></p>
+
 **It works with the VNC servers that you have.** We test each change with a
 TigerVNC server.
 
