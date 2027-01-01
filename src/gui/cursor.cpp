@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <vector>
 
+#include "gui/bitmap.h"
+
 namespace solidvnc::gui {
 
 HCURSOR makeCursor(const CursorImage& cursor) {
@@ -27,19 +29,11 @@ HCURSOR makeCursor(const CursorImage& cursor) {
         }
     }
 
-    BITMAPINFO info{};
-    info.bmiHeader.biSize = sizeof info.bmiHeader;
-    info.bmiHeader.biWidth = width;
-    info.bmiHeader.biHeight = -height;  // The first row is at the top.
-    info.bmiHeader.biPlanes = 1;
-    info.bmiHeader.biBitCount = 32;
-    info.bmiHeader.biCompression = BI_RGB;
-
     CClientDC screen(CWnd::GetDesktopWindow());
     CBitmap maskBitmap;
     CBitmap colorBitmap;
     maskBitmap.CreateBitmap(width, height, 1, 1, mask.data());
-    colorBitmap.Attach(CreateDIBitmap(screen, &info.bmiHeader, CBM_INIT, color.data(), &info, DIB_RGB_COLORS));
+    colorBitmap.Attach(BitmapFormat({width, height}).make(screen, color.data()));
 
     ICONINFO icon{};
     icon.fIcon = FALSE;

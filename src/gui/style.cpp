@@ -65,8 +65,10 @@ std::vector<BYTE> dialogWithFont(UINT resource, const LOGFONT& font) {
     };
     const CClientDC screen(nullptr);
     const WORD points = static_cast<WORD>(MulDiv(-font.lfHeight, 72, screen.GetDeviceCaps(LOGPIXELSY)));
-    const WORD header[] = {points, FW_NORMAL, MAKEWORD(FALSE, font.lfCharSet)};
+    const WORD header[] = {points, FW_NORMAL};
     add(header, sizeof header);
+    const BYTE kind[] = {FALSE, font.lfCharSet};  // Not italic.
+    add(kind, sizeof kind);
     // A dialog resource has two bytes for each character on all systems.
     const CStringW face(font.lfFaceName);
     for (int i = 0; i < face.GetLength(); ++i) {

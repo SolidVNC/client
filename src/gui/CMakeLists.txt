@@ -3,6 +3,7 @@
 # The two programs use the same windows.
 add_library(solidvnc_gui STATIC
   artwork.cpp
+  bitmap.cpp
   chat_window.cpp
   clipboard.cpp
   computer_dialog.cpp

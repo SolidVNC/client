@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
-"""Use the windows of a PowerPC program for the classic Mac OS in a simulator.
+"""Use the windows of a program for the classic Mac OS in a simulator.
 
 This adds the windows, the mouse and the keyboard to the simulator of the core,
 and saves pictures of the screen. Refer to docs/testing.md.
@@ -19,6 +19,7 @@ import argparse
 import importlib.util
 import os
 import pathlib
+import re
 import struct
 import sys
 import time
@@ -30,6 +31,13 @@ MOUSE_DOWN, MOUSE_UP, KEY_DOWN, KEY_UP = 1, 2, 3, 4
 KEYS = dict(zip("asdfhgzxcv", range(10))) | dict(zip("bqweryt123465=97-80]ou[ip", range(11, 36))) | {
     "\r": 36, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41, "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47,
     "\t": 48, " ": 49, ":": 41}
+
+# The parameters and the result of each function that Desktop supplies, as
+# format characters of the module struct. 68k programs put them on the stack.
+SIGNATURES = {
+    "ShowWindow": "I", "HideWindow": "I", "SelectWindow": "I", "MoveWindow": "Ihhbx", "SizeWindow": "Ihhbx",
+    "FindWindow": "II>h", "GlobalToLocal": "I", "LocalToGlobal": "I", "GetMouse": "I", "Button": ">?x",
+    "EventAvail": "HI>?x", "GetNextEvent": "HI>?x", "WaitNextEvent": "HIII>?x"}
 
 
 def read_steps(words):
@@ -85,7 +93,7 @@ class Desktop:
         self.steps = list(type(self).steps)
         self.ready = 0.0
         self.button = False
-        self.last = time.monotonic()
+        self.traps = {}   # the functions for 68k programs
 
     # -- the windows ---------------------------------------------------
 
@@ -192,6 +200,28 @@ class Desktop:
             "MenuKey": lambda: ret(0),
             "GetKeys": lambda: self.uc.mem_write(arg(0), bytes(16)),
         })
+
+    def trap(self, name, arguments, result):
+        """Do a call of a 68k program.
+
+        name       The name of the function.
+        arguments  The bytes of the parameters. The last parameter is first.
+        result     The address for the result.
+        Return False if the function is not here.
+        """
+        if name not in SIGNATURES:
+            return False
+        if not self.traps:
+            self.add_functions(self.traps, lambda index: self.values[index], lambda index: self.values[index],
+                               lambda value: self.results.append(value))
+        parameters, _, kind = SIGNATURES[name].partition(">")
+        kinds = re.findall("[A-Za-z]x?", parameters)
+        self.values = struct.unpack(">" + "".join(reversed(kinds)), arguments)[::-1]
+        self.results = []
+        self.traps[name]()
+        if kind:
+            self.uc.mem_write(result, struct.pack(">" + kind, self.results[0]))
+        return True
 
     # -- the user ------------------------------------------------------
 
