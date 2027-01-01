@@ -60,6 +60,7 @@ names.
 | `shared` | `yes`, `no` | `yes` | Let other viewers stay connected |
 | `full-screen` | `yes`, `no` | `no` | Start in full screen |
 | `clipboard` | `yes`, `no` | `yes` | Share the clipboard text |
+| `sound` | `yes`, `no` | `yes` | Play the sound of a Windows Remote Desktop server on your computer |
 | `require-256-bit` | `yes`, `no` | `no` | Refuse a server without a certificate and 256-bit encryption |
 | `scaling` | `fit`, `actual`, `resize` | `fit` | Refer to the list below |
 | `preview` | `yes`, `no` | `yes` | Keep a small picture of the screen of a saved computer |

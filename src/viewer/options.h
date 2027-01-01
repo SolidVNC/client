@@ -23,6 +23,7 @@ struct ViewerOptions {
     bool shared = true;
     bool fullScreen = false;
     bool clipboard = true;
+    bool sound = true;
     bool require256Bit = false;
     bool preview = true;
     ScaleMode scaling = ScaleMode::Fit;
