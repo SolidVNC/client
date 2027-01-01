@@ -39,7 +39,12 @@ std::string recordingName(std::string_view computer, const std::tm& time) {
     std::string name;
 #else
     constexpr const char* kTime = " %Y-%m-%d %H.%M";
-    std::string name(computer.substr(0, 60));
+#ifdef SOLIDVNC_CLASSIC_MAC
+    constexpr std::size_t kMaxName = 10;  // The full name has a maximum of 31 characters.
+#else
+    constexpr std::size_t kMaxName = 60;
+#endif
+    std::string name(computer.substr(0, kMaxName));
     for (char& c : name) {
         if (static_cast<unsigned char>(c) < ' ' || std::string_view("\\/:*?\"<>|").find(c) != std::string_view::npos) c = '_';
     }

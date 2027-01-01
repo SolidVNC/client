@@ -28,8 +28,11 @@ if(SOLIDVNC_RDP_SHARED)
 endif()
 
 string(REGEX MATCH "-msdos" solidvnc_dos "${CLANG_RETRO_TRIPLE}")
-if(solidvnc_dos AND SOLIDVNC_RDP)
-  message(FATAL_ERROR "FreeRDP is not available for DOS. Set SOLIDVNC_RDP to OFF.")
+# These are the targets of cmake/old-mac.cmake.
+string(REGEX MATCH "^(m68k|powerpc)-apple-macos9?$" solidvnc_classic_mac "${CLANG_RETRO_TRIPLE}")
+string(REGEX MATCH "^(m68k|powerpc)-apple-macos9?$|-apple-macosx" solidvnc_old_mac "${CLANG_RETRO_TRIPLE}")
+if((solidvnc_dos OR solidvnc_old_mac) AND SOLIDVNC_RDP)
+  message(FATAL_ERROR "FreeRDP is not available for this system. Set SOLIDVNC_RDP to OFF.")
 endif()
 
 include(cmake/dependencies.cmake)
@@ -71,6 +74,8 @@ endif()
 if(WIN32)
   target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_windows.cpp src/viewer/sound_output_windows.cpp)
   target_link_libraries(solidvnc_viewer PUBLIC gdi32 winmm winspool)
+elseif(APPLE AND solidvnc_old_mac)
+  target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_cups.cpp src/viewer/sound_output_none.cpp)
 elseif(APPLE)
   target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_cups.cpp src/viewer/sound_output_mac.cpp)
   target_link_libraries(solidvnc_viewer PUBLIC "-framework AudioToolbox")
@@ -81,15 +86,6 @@ else()
   target_sources(solidvnc_viewer PRIVATE src/viewer/printer_output_none.cpp src/viewer/sound_output_none.cpp)
 endif()
 solidvnc_options(solidvnc_viewer)
-
-# The parts that only DOS needs. The other systems build them for the tests.
-add_library(solidvnc_dos STATIC EXCLUDE_FROM_ALL src/dos/block_heap.cpp)
-target_include_directories(solidvnc_dos PUBLIC src)
-solidvnc_options(solidvnc_dos)
-if(solidvnc_dos)
-  target_sources(solidvnc_dos PRIVATE src/dos/malloc.cpp)
-  target_link_libraries(solidvnc_viewer PUBLIC solidvnc_dos)
-endif()
 
 add_library(solidvnc_console STATIC
   src/cli/actions.cpp
@@ -102,9 +98,11 @@ if(WIN32)
 endif()
 solidvnc_options(solidvnc_console)
 
-add_executable(solidvnc-cli src/cli/main.cpp)
-target_link_libraries(solidvnc-cli PRIVATE solidvnc_console)
-solidvnc_options(solidvnc-cli)
+if(NOT solidvnc_classic_mac)  # This system has no command line.
+  add_executable(solidvnc-cli src/cli/main.cpp)
+  target_link_libraries(solidvnc-cli PRIVATE solidvnc_console)
+  solidvnc_options(solidvnc-cli)
+endif()
 if(solidvnc_dos)
   set_target_properties(solidvnc-cli PROPERTIES OUTPUT_NAME svnccli)
 endif()

@@ -430,9 +430,10 @@ void ManagerDialog::OnConnect() {
     if (const viewer::SavedConnection* computer = selected()) connect(computer->name);
 }
 
-#ifdef __MSDOS__
+#ifdef SOLIDVNC_SIMPLE_SYSTEM
 void ManagerDialog::connect(const std::string& computer) {
-    // DOS runs only one program, thus the viewer uses this one.
+    // DOS runs only one program, and a program for the classic Mac OS can start
+    // only one time. Thus the viewer uses this one.
     ShowWindow(SW_HIDE);
     static_cast<ViewerApp*>(AfxGetApp())->connectTo(computer);
     ShowWindow(SW_SHOW);
