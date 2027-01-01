@@ -12,6 +12,7 @@ add_library(solidvnc_gui STATIC
   process.cpp
   remote_view.cpp
   side_window.cpp
+  sign_in_dialogs.cpp
   style.cpp
   viewer_app.cpp
   viewer_frame.cpp

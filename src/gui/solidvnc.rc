@@ -72,6 +72,31 @@ BEGIN
   PUSHBUTTON "Cancel", IDCANCEL, 184, 85, 54, 14
 END
 
+IDD_BROWSER DIALOGEX 0, 0, 250, 88
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+CAPTION "Sign in"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  LTEXT "", IDC_BROWSER_ICON, 12, 11, 12, 12
+  LTEXT "", IDC_BROWSER_LABEL, 32, 12, 206, 10
+  LTEXT "Complete the sign-in in your web browser. SolidVNC then continues.", IDC_BROWSER_TEXT, 32, 25, 206, 20
+  PUSHBUTTON "Open the web page again", IDC_BROWSER_OPEN, 32, 48, 110, 11, BS_OWNERDRAW
+  PUSHBUTTON "Copy the address", IDC_BROWSER_COPY, 146, 48, 92, 11, BS_OWNERDRAW
+  PUSHBUTTON "Cancel", IDCANCEL, 184, 67, 54, 14
+END
+
+IDD_QUESTIONS DIALOGEX 0, 0, 250, 66
+STYLE DS_MODALFRAME | DS_SHELLFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN
+CAPTION "Sign in"
+FONT 8, "MS Shell Dlg"
+BEGIN
+  LTEXT "", IDC_QUESTIONS_ICON, 12, 11, 12, 12
+  LTEXT "", IDC_QUESTIONS_LABEL, 32, 12, 206, 10, SS_NOPREFIX
+  LTEXT "The text below comes from this computer. Do not type a password for a different service.", -1, 32, 24, 206, 18
+  DEFPUSHBUTTON "OK", IDOK, 126, 45, 54, 14
+  PUSHBUTTON "Cancel", IDCANCEL, 184, 45, 54, 14
+END
+
 // Only a system without random numbers shows this window. It has no button that
 // a random key can push.
 IDD_RANDOM DIALOGEX 0, 0, 250, 92
@@ -182,7 +207,7 @@ BEGIN
   AUTOCHECKBOX "&Start in full screen", IDC_FULL_SCREEN, 7, 74, 200, 10, WS_GROUP | WS_TABSTOP
 END
 
-IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 163
+IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 176
 STYLE DS_SHELLFONT | WS_CHILD | WS_CAPTION | WS_DISABLED
 CAPTION "Connection"
 FONT 8, "MS Shell Dlg"
@@ -193,12 +218,13 @@ BEGIN
   AUTOCHECKBOX "&Play the sound of the other computer", IDC_SOUND, 7, 45, 206, 10
   AUTOCHECKBOX "C&hat with the person at a SolidVNC server", IDC_CHAT, 7, 58, 206, 10
   AUTOCHECKBOX "Send and receive &files with a SolidVNC server", IDC_FILES, 7, 71, 206, 10
-  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 84, 206, 10
-  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 97, 206, 10
-  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 110, 206, 10
-  LTEXT "&Encoding:", -1, 7, 129, 40, 10
-  COMBOBOX IDC_ENCODING, 50, 127, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 146, 130, 14
+  AUTOCHECKBOX "Si&gn in with the account of this computer", IDC_SINGLE_SIGN_ON, 7, 84, 206, 10
+  AUTOCHECKBOX "&Require 256-bit encryption and a certificate", IDC_REQUIRE_256_BIT, 7, 97, 206, 10
+  AUTOCHECKBOX "&Keep a small picture of the screen", IDC_PREVIEW, 7, 110, 206, 10
+  AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 123, 206, 10
+  LTEXT "&Encoding:", -1, 7, 142, 40, 10
+  COMBOBOX IDC_ENCODING, 50, 140, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 159, 130, 14
 END
 
 IDD_COMPUTER_PAGE DIALOGEX 0, 0, 220, 124

@@ -100,6 +100,23 @@ never drops a key or a mouse button.
 An event such as `TrustNeeded` or `CredentialsNeeded` stops the network
 thread until the user answers.
 
+## Sign-in
+
+The network thread selects the method. If the server and the options permit
+it, `SingleSignOn` gets a Kerberos ticket, and the user sees no question. If
+the server refuses the ticket, the thread connects again without it.
+
+If not, `CredentialsNeeded` has the methods that this computer can use. For an
+account service, the core makes the address of a web page, and `BrowserNeeded`
+gives it to the window. The thread waits for the web browser. `stop()` can end
+this wait.
+
+`RowDialog` is the base class of the dialogs that add or remove rows at the
+start: one button for each account service, and one field for each question.
+
+The tests have a different `SingleSignOn` class, with an account service in
+memory.
+
 ## Options
 
 `optionTable()` has one line for each option. The command line, the

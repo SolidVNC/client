@@ -1,11 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "viewer/text_lines.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "solidvnc/record/recording_file.h"
+#include "viewer/unicode.h"
 
 namespace solidvnc::viewer {
+
+std::string printableLines(std::string_view text, std::string_view separator) {
+    std::string result;
+    for (std::string_view rest = trim(text); !rest.empty();) {
+        const std::size_t end = std::min(rest.find_first_of("\r\n"), rest.size());
+        result += printable(rest.substr(0, end));
+        rest.remove_prefix(end);
+        rest.remove_prefix(rest.starts_with("\r\n") ? 2 : std::min<std::size_t>(1, rest.size()));
+        if (!rest.empty()) result += separator;
+    }
+    return result;
+}
 
 std::string timeText(std::uint32_t milliseconds) {
     const unsigned seconds = milliseconds / 1000;

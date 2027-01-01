@@ -8,6 +8,7 @@
 #include "cli/console.h"
 #include "solidvnc/base/files.h"
 #include "solidvnc/files/local_files.h"
+#include "viewer/text_lines.h"
 #include "viewer/transfer_list.h"
 #include "viewer/unicode.h"
 
@@ -129,6 +130,7 @@ void ConsoleViewer::handle(const event::TrustNeeded& event) {
 
 void ConsoleViewer::handle(const event::CredentialsNeeded& event) {
     Credentials credentials{environment("VNC_USERNAME"), environment("VNC_PASSWORD")};
+    if (useAccountService(event.request, !credentials.password.empty())) return;
     const bool needsName = event.request.needsUserName && credentials.userName.empty();
     if (needsName || credentials.password.empty()) {
         if (!consoleIsInteractive()) {
@@ -142,6 +144,46 @@ void ConsoleViewer::handle(const event::CredentialsNeeded& event) {
         if (credentials.password.empty()) credentials.password = askConsole("Password: ", true);
     }
     connection_.answerCredentials(std::move(credentials));
+}
+
+bool ConsoleViewer::useAccountService(const CredentialRequest& request, bool hasPassword) {
+    if (request.tokens.empty() || (request.acceptsPassword && (hasPassword || !consoleIsInteractive()))) return false;
+    if (!consoleIsInteractive()) {
+        std::fputs("The server needs a sign-in on a web page, and nobody can do it.\n", stderr);
+        connection_.answerCredentials(std::nullopt);
+        return true;
+    }
+    for (const TokenMethod& service : request.tokens) {
+        const std::string prompt = "Type yes to sign in with " + serviceName(service.issuer) + ": ";
+        if (askConsole(prompt, false) != "yes") continue;
+        connection_.signInWith(service);
+        return true;
+    }
+    if (request.acceptsPassword) return false;
+    connection_.answerCredentials(std::nullopt);
+    return true;
+}
+
+void ConsoleViewer::handle(const event::BrowserNeeded& event) {
+    std::printf("Open this address in a web browser on this computer:\n%s\n", event.address.c_str());
+    std::fflush(stdout);
+}
+
+void ConsoleViewer::handle(const event::QuestionsNeeded& event) {
+    const std::string text = printableLines(event.request.text, "\n  ");
+    if (!text.empty()) std::printf("The other computer writes:\n  %s\n", text.c_str());
+    std::fflush(stdout);
+    if (!event.request.questions.empty() && !consoleIsInteractive()) {
+        std::fputs("The other computer has a question, and nobody can answer it.\n", stderr);
+        connection_.answerQuestions(std::nullopt);
+        return;
+    }
+    std::vector<std::string> answers;
+    for (const SignInQuestion& question : event.request.questions) {
+        const std::string prompt = "The other computer asks: " + printableLines(question.text, "\n  ") + "\n> ";
+        answers.push_back(askConsole(prompt, question.secret));
+    }
+    connection_.answerQuestions(std::move(answers));
 }
 
 void ConsoleViewer::handle(const event::NameChanged& event) {

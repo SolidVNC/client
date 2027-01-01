@@ -64,6 +64,7 @@ names.
 | `sound` | `yes`, `no` | `yes` | Play the sound of the other computer on your computer. VNC servers other than SolidVNC have no sound |
 | `chat` | `yes`, `no` | `yes` | Permit messages to and from the person at a SolidVNC server |
 | `files` | `yes`, `no` | `yes` | Send files to a SolidVNC server, and receive files that you accept |
+| `single-sign-on` | `yes`, `no` | `yes` | Use the [account of your computer](windows.md#sign-in) if a SolidVNC server accepts it |
 | `require-256-bit` | `yes`, `no` | `no` | Refuse a server without a certificate and 256-bit encryption |
 | `scaling` | `fit`, `actual`, `resize` | `fit` | Refer to the list below |
 | `preview` | `yes`, `no` | `yes` | Keep a small picture of the screen of a saved computer |
@@ -169,3 +170,7 @@ solidvnc-cli --type ls --key enter --wait 500 --screenshot screen.png office-pc:
 The user name comes from the environment variable `VNC_USERNAME`, and the
 password from `VNC_PASSWORD`. If a variable is missing, the program asks for
 its value. `--help` shows all steps.
+
+If a SolidVNC server accepts an account service, the program asks you if you
+want to use it. Then it shows the address of a web page. Open the address on
+the same computer. The program also shows the questions of the server.

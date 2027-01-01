@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "viewer/chat_log.h"
 
-#include <algorithm>
 #include <utility>
 
 #include "viewer/text_lines.h"
@@ -11,21 +10,16 @@ namespace solidvnc::viewer {
 namespace {
 
 constexpr std::string_view kLineEnd = "\r\n";
-constexpr std::string_view kNextLine = "    ";  ///< The start of each line after the first one.
+/** Moves each line after the first one to the right. */
+constexpr std::string_view kNextLine = "\r\n    ";
 
 }  // namespace
 
 void ChatLog::add(std::string_view time, std::string_view who, std::string_view text) {
     std::string message = "[" + std::string(time) + "] ";
     message += printable(trim(who.substr(0, who.find_first_of("\r\n")))) + ": ";
-    for (std::string_view rest = trim(text); !rest.empty();) {
-        const std::size_t end = std::min(rest.find_first_of("\r\n"), rest.size());
-        message += printable(rest.substr(0, end));
-        message += kLineEnd;
-        rest.remove_prefix(end);
-        rest.remove_prefix(rest.starts_with(kLineEnd) ? 2 : std::min<std::size_t>(1, rest.size()));
-        if (!rest.empty()) message += kNextLine;
-    }
+    message += printableLines(text, kNextLine);
+    message += kLineEnd;
     length_ += message.size();
     messages_.push_back(std::move(message));
     while (length_ > kMaxLength && messages_.size() > 1) {

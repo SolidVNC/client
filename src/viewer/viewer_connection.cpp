@@ -12,6 +12,7 @@
 #include "solidvnc/files/local_files.h"
 #include "solidvnc/record/player.h"
 #include "solidvnc/record/recording_file.h"
+#include "solidvnc/sso/open_id.h"
 #include "viewer/session_factory.h"
 #include "viewer/session_recording.h"
 #include "viewer/sound_output.h"
@@ -128,10 +129,11 @@ public:
      * @param screen  The size to ask for.
      * @param downloads  The directory for the received files, or an empty text.
      */
-    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, std::string downloads)
+    Worker(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen, std::string downloads,
+           std::shared_ptr<SingleSignOn> signOn)
         : server_(target.recording ? ServerAddress{} : parseServerAddress(target.address)), playing_(target.recording), source_(target.address), options_(target.options),
-          screen_(screen), downloads_(std::move(downloads)), trust_(std::move(trust)), wake_(std::move(wake)),
-          viewOnly_(target.options.viewOnly) {
+          screen_(screen), downloads_(std::move(downloads)), trust_(std::move(trust)), signOn_(std::move(signOn)),
+          wake_(std::move(wake)), viewOnly_(target.options.viewOnly) {
         encodingList(options_.encoding);  // This call examines the name.
     }
 
@@ -163,6 +165,7 @@ public:
         const std::scoped_lock lock(mutex_);
         stopping_ = true;
         if (session_ != nullptr) session_->stop();
+        if (browser_ != nullptr) browser_->cancel();
         changed_.notify_all();
     }
 
@@ -208,6 +211,22 @@ public:
     void answerCredentials(std::optional<Credentials> credentials) {
         const std::scoped_lock lock(mutex_);
         credentials_ = std::move(credentials);
+        answered_ = true;
+        changed_.notify_all();
+    }
+
+    /** Refer to ViewerConnection::signInWith(). */
+    void signInWith(TokenMethod service) {
+        const std::scoped_lock lock(mutex_);
+        service_ = std::move(service);
+        answered_ = true;
+        changed_.notify_all();
+    }
+
+    /** Refer to ViewerConnection::answerQuestions(). */
+    void answerQuestions(std::optional<std::vector<std::string>> answers) {
+        const std::scoped_lock lock(mutex_);
+        answers_ = std::move(answers);
         answered_ = true;
         changed_.notify_all();
     }
@@ -315,10 +334,35 @@ public:
     }
 
     std::optional<Credentials> onCredentials(const CredentialRequest& request) override {
-        const std::unique_lock lock = ask(event::CredentialsNeeded{request});
+        if (auto token = kerberosTokens(request)) return Credentials{{}, {}, std::move(token)};
+        CredentialRequest question = request;
+        std::erase_if(question.tokens, [this](const TokenMethod& method) {
+            return method.type != TokenType::OpenIdConnect || serviceName(method.issuer).empty() ||
+                   signOn_->http() == nullptr;
+        });
+        if (!question.acceptsPassword && question.tokens.empty()) {
+            throw AuthenticationError("The other computer accepts no password, and this computer has no account "
+                                      "that the other computer accepts.");
+        }
+        std::optional<TokenMethod> service;
+        {
+            const std::unique_lock lock = ask(event::CredentialsNeeded{std::move(question)});
+            if (!answered_) return std::nullopt;
+            service = std::exchange(service_, std::nullopt);
+            if (!service) {
+                // Do not keep the password in the memory.
+                auto result = std::exchange(credentials_, std::nullopt);
+                return result;
+            }
+        }
+        return Credentials{{}, {}, signInWithBrowser(*service, request.binding)};
+    }
+
+    std::optional<std::vector<std::string>> onQuestions(const SignInQuestions& request) override {
+        const std::unique_lock lock = ask(event::QuestionsNeeded{request});
         if (!answered_) return std::nullopt;
-        // Do not keep the password in the memory.
-        auto result = std::exchange(credentials_, std::nullopt);
+        // Do not keep the answers in the memory.
+        auto result = std::exchange(answers_, std::nullopt);
         return result;
     }
 
@@ -388,6 +432,50 @@ private:
     }
 
     /**
+     * Get a Kerberos ticket, if the server and the user permit it.
+     * @param request  The methods of the server.
+     * @return The tokens, or null to use a different method.
+     */
+    std::shared_ptr<TokenExchange> kerberosTokens(const CredentialRequest& request) {
+        const bool offered = std::ranges::find(request.tokens, TokenType::Kerberos, &TokenMethod::type) != request.tokens.end();
+        if (!offered || !options_.singleSignOn || ticketRefused_) return nullptr;
+        setSlow(true);
+        auto tokens = signOn_->kerberosTokens(server_.endpoint.host, request.binding);
+        setSlow(false);
+        ticketUsed_ = tokens != nullptr;
+        otherMethods_ = request.acceptsPassword || request.tokens.size() > 1;
+        return tokens;
+    }
+
+    /**
+     * Let the user sign in on the web page of an account service.
+     * @param service  The account service.
+     * @param binding  CredentialRequest::binding.
+     * @return The token.
+     */
+    std::shared_ptr<TokenExchange> signInWithBrowser(const TokenMethod& service, const SignInBinding& binding) {
+        setSlow(true);
+        sso::OpenIdSignIn signIn(*signOn_->http(), service, binding);
+        const auto setBrowser = [this](sso::OpenIdSignIn* current) {
+            const std::scoped_lock lock(mutex_);
+            browser_ = current;
+            if (stopping_ && current != nullptr) current->cancel();
+        };
+        setBrowser(&signIn);
+        post(event::BrowserNeeded{signIn.address(), serviceName(service.issuer)});
+        try {
+            auto token = signIn.wait();
+            setBrowser(nullptr);
+            setSlow(false);
+            post(event::BrowserDone{});
+            return token;
+        } catch (...) {
+            setBrowser(nullptr);  // stop() must not use the object after this function.
+            throw;
+        }
+    }
+
+    /**
      * Ask the user if the server is the correct one.
      * @param question  The reason.
      * @param identity  The identity of the server.
@@ -397,10 +485,17 @@ private:
         return answered_ && accepted_;
     }
 
-    /** Remember that the server answered. From now on, stop() has an immediate effect. */
-    void connected() {
+    /** Remember that the server answered. */
+    void connected() { setSlow(false); }
+
+    /**
+     * Tell if the thread does something that stop() cannot stop immediately,
+     * for example the search for the name of a computer.
+     * @param slow  True at the start, and false at the end.
+     */
+    void setSlow(bool slow) {
         const std::scoped_lock lock(mutex_);
-        connecting_ = false;
+        connecting_ = slow;
     }
 
     /** Connect, and operate the session until it ends. */
@@ -410,8 +505,12 @@ private:
         if (options_.sound && server_.protocol != Protocol::Ica) sound_ = makeSoundOutput();
         options_.sound = sound_ != nullptr;
         try {
-            const std::unique_ptr<Session> session = connect();
-            result = operate(*session);
+            result = operate(*connect());
+            // This computer can have an account that has no permission there. Then ask for a different one.
+            if (result.reason == EndReason::AuthenticationFailed && ticketUsed_ && otherMethods_) {
+                ticketRefused_ = true;
+                result = operate(*connect());
+            }
         } catch (const Error& error) {
             result = {error.reason(), error.what()};
         } catch (const std::exception& error) {
@@ -574,6 +673,11 @@ private:
     SessionRecording recording_;
     std::atomic<bool> told_{false};  ///< The other computer shows that this computer records.
     std::unique_ptr<SoundOutput> sound_;  ///< Only the network thread uses it.
+    const std::shared_ptr<SingleSignOn> signOn_;
+    // Only the network thread uses these.
+    bool ticketUsed_ = false;     ///< The program sent a Kerberos ticket.
+    bool ticketRefused_ = false;  ///< The server did not accept it.
+    bool otherMethods_ = false;   ///< The server has more methods than Kerberos.
     std::thread thread_;
 
     std::mutex wakeMutex_;
@@ -589,6 +693,9 @@ private:
     std::deque<Input> inputs_;
     Session* session_ = nullptr;
     std::optional<Credentials> credentials_;
+    std::optional<TokenMethod> service_;  ///< The user selected this account service.
+    std::optional<std::vector<std::string>> answers_;
+    sso::OpenIdSignIn* browser_ = nullptr;  ///< The sign-in that waits for the web browser.
     bool answered_ = false;
     bool accepted_ = false;
     bool sending_ = false;
@@ -601,8 +708,9 @@ private:
 };
 
 ViewerConnection::ViewerConnection(const SavedConnection& target, ServerTrust trust, Wake wake, Size screen,
-                                   std::string downloads)
-    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen, std::move(downloads))) {
+                                   std::string downloads, std::shared_ptr<SingleSignOn> signOn)
+    : worker_(std::make_shared<Worker>(target, std::move(trust), std::move(wake), screen, std::move(downloads),
+                                       std::move(signOn))) {
     worker_->start();
 }
 
@@ -617,6 +725,12 @@ void ViewerConnection::answerTrust(bool accept) { worker_->answerTrust(accept); 
 
 void ViewerConnection::answerCredentials(std::optional<Credentials> credentials) {
     worker_->answerCredentials(std::move(credentials));
+}
+
+void ViewerConnection::signInWith(TokenMethod service) { worker_->signInWith(std::move(service)); }
+
+void ViewerConnection::answerQuestions(std::optional<std::vector<std::string>> answers) {
+    worker_->answerQuestions(std::move(answers));
 }
 
 void ViewerConnection::sendKey(std::uint32_t keysym, bool down) {

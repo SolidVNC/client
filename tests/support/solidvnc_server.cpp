@@ -10,25 +10,12 @@
 
 namespace solidvnc::test {
 
-SolidVncServer::SolidVncServer(Size size, Feature features, std::string directory)
-    : screen_(size, "test computer"), features_(features), credentials_(tls::Credentials::generate("test")),
-      listener_({"127.0.0.1", 0}), files_(std::make_unique<LocalFiles>(std::move(directory)), *this),
-      thread_([this] {
-          auto stream = listener_.accept();
-          if (stream) {
-              rfb::ServerOptions options;
-              options.features = features_;
-              options.acceptUserName = false;
-              options.acceptNoPassword = true;
-              {
-                  const std::scoped_lock lock(mutex_);
-                  session_ = std::make_unique<rfb::ServerSession>(std::move(stream), screen_, credentials_, *this,
-                                                                  options);
-                  joinFiles(files_, session_->files(), "the client", true);
-                  changed_.notify_all();
-              }
-              session_->run();
-              leaveFiles();
+SolidVncServer::SolidVncServer(Size size, Feature features, std::string directory, SignInRules rules)
+    : screen_(size, "test computer"), features_(features), rules_(std::move(rules)),
+      credentials_(tls::Credentials::generate("test")), listener_({"127.0.0.1", 0}),
+      files_(std::make_unique<LocalFiles>(std::move(directory)), *this), thread_([this] {
+          for (int i = 0; i < rules_.connections; ++i) {
+              if (auto stream = listener_.accept()) serve(std::move(stream));
           }
           const std::scoped_lock lock(mutex_);
           ended_ = true;
@@ -36,6 +23,22 @@ SolidVncServer::SolidVncServer(Size size, Feature features, std::string director
       }) {
     const Rect all[] = {{0, 0, size.width, size.height}};
     screen_.update(blockScreen(size, 5, 1), all);
+}
+
+void SolidVncServer::serve(std::unique_ptr<Stream> stream) {
+    rfb::ServerOptions options;
+    options.features = features_;
+    options.acceptUserName = rules_.password;
+    options.acceptNoPassword = !rules_.decide;
+    options.tokens = rules_.tokens;
+    {
+        const std::scoped_lock lock(mutex_);
+        session_ = std::make_unique<rfb::ServerSession>(std::move(stream), screen_, credentials_, *this, options);
+        joinFiles(files_, session_->files(), "the client", true);
+        changed_.notify_all();
+    }
+    session_->run();
+    leaveFiles();
 }
 
 SolidVncServer::~SolidVncServer() {

@@ -91,6 +91,8 @@ const std::vector<OptionInfo>& optionTable() {
         {"sound", &ViewerOptions::sound, "Play the sound of the other computer here"},
         {"chat", &ViewerOptions::chat, "Permit messages to and from the person at a SolidVNC server"},
         {"files", &ViewerOptions::files, "Send files to a SolidVNC server, and receive files that you accept"},
+        {"single-sign-on", &ViewerOptions::singleSignOn,
+         "Use the account of this computer if a SolidVNC server accepts it"},
         {"require-256-bit", &ViewerOptions::require256Bit,
          "Refuse a server without a certificate and 256-bit encryption"},
         {"preview", &ViewerOptions::preview, "Keep a small picture of the screen of a saved computer"},

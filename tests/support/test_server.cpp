@@ -7,6 +7,8 @@
 //   chat             Send a chat message first.
 //   files DIR PATH   Save the files in DIR, and send the file or folder PATH first.
 //   sound            Play a tone of 1000 Hz for one second.
+//   sign-in [ISSUER]  Accept the password "secret" or any token of an account
+//                    service, and then ask for the code 123456.
 //   recording        Change the color of the screen each 0.1 seconds.
 #include <chrono>
 #include <cmath>
@@ -63,6 +65,18 @@ void changeColors(test::SolidVncServer& server) {
     }
 }
 
+/**
+ * Examine a client, and ask it for a code.
+ * @param attempt  The data of the client.
+ */
+rfb::Decision askForCode(const rfb::SignInAttempt& attempt) {
+    if (attempt.token().empty() && !attempt.matches("secret")) return rfb::Decision::refuse("The password is not correct.");
+    const auto answers = attempt.ask({"We sent a message to your telephone.\nIt has a code with six digits.",
+                                      {{"Code from your telephone", true}}});
+    const bool good = answers && answers->front() == "123456";
+    return good ? rfb::Decision::accept() : rfb::Decision::refuse("The code is not correct.");
+}
+
 }  // namespace
 
 /**
@@ -75,18 +89,23 @@ int main(int count, char** values) {
     const std::string part = count > 1 ? values[1] : "";
     const bool files = part == "files" && count == 4;
     const bool recording = part == "recording";
-    if (!files && !recording && part != "chat" && part != "sound") {
-        std::fputs("Usage: test_server chat | files DIR PATH | sound | recording\n", stderr);
+    const bool signIn = part == "sign-in";
+    if (!files && !recording && !signIn && part != "chat" && part != "sound") {
+        std::fputs("Usage: test_server chat | files DIR PATH | sound | recording | sign-in [ISSUER]\n", stderr);
         return 2;
     }
     const Feature features = Feature::Chat | Feature::FilesToServer | Feature::FilesToClient | Feature::Sound |
                              Feature::Recording;
-    test::SolidVncServer server({640, 400}, features, files ? values[2] : ".");
+    test::SignInRules rules;
+    if (signIn) rules = {.decide = askForCode, .password = true};
+    if (signIn && count == 3) rules.tokens = {{TokenType::OpenIdConnect, values[2], "solidvnc", "openid"}};
+    test::SolidVncServer server({640, 400}, features, files ? values[2] : ".", rules);
     std::puts(server.address().c_str());
     std::fflush(stdout);
     if (files) server.sendFiles(values[3]);
     else if (part == "sound") playSound(server);
     else if (recording) changeColors(server);
+    else if (signIn) server.wait();
     else eventually([&] { return server.sendChat("Welcome"); });
     server.wait();
     return 0;

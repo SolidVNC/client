@@ -9,6 +9,7 @@
 
 #include "gui/clipboard.h"
 #include "gui/dialogs.h"
+#include "gui/sign_in_dialogs.h"
 #include "gui/text.h"
 #include "solidvnc/base/files.h"
 #include "solidvnc/record/recording_file.h"
@@ -206,17 +207,39 @@ void ViewerFrame::handle(const viewer::event::SecurityKnown& event) { security_ 
 
 void ViewerFrame::handle(const viewer::event::IdentityKnown& event) { identity_ = event.identity; }
 
+bool ViewerFrame::ask(CDialog& dialog) {
+    question_ = &dialog;
+    const INT_PTR answer = dialog.DoModal();
+    question_ = nullptr;
+    if (answer != IDOK && !result_) EndModalLoop(IDCANCEL);
+    return answer == IDOK;
+}
+
 void ViewerFrame::handle(const viewer::event::TrustNeeded& event) {
     IdentityDialog dialog(event.question, event.identity, target_.address, this);
-    if (dialog.DoModal() == IDOK) connection_->answerTrust(true);
-    else EndModalLoop(IDCANCEL);
+    if (ask(dialog)) connection_->answerTrust(true);
 }
 
 void ViewerFrame::handle(const viewer::event::CredentialsNeeded& event) {
     PasswordDialog dialog(event.request, this);
-    // The user can cancel the dialog, or the server can stop during the dialog.
-    if (dialog.DoModal() == IDOK) connection_->answerCredentials(dialog.takeCredentials());
-    else EndModalLoop(IDCANCEL);
+    if (!ask(dialog)) return;
+    if (dialog.service()) connection_->signInWith(*dialog.service());
+    else connection_->answerCredentials(dialog.takeCredentials());
+}
+
+void ViewerFrame::handle(const viewer::event::BrowserNeeded& event) {
+    BrowserDialog dialog(event.address, event.service, this);
+    ask(dialog);
+}
+
+void ViewerFrame::handle(const viewer::event::BrowserDone&) {
+    if (question_ != nullptr) question_->EndDialog(IDOK);
+    SetForegroundWindow();  // The web browser is in front of the viewer.
+}
+
+void ViewerFrame::handle(const viewer::event::QuestionsNeeded& event) {
+    QuestionsDialog dialog(event.request, target_.name.empty() ? target_.address : target_.name, this);
+    if (ask(dialog)) connection_->answerQuestions(dialog.takeAnswers());
 }
 
 void ViewerFrame::handle(const viewer::event::NameChanged& event) {
@@ -287,6 +310,7 @@ void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
 
 void ViewerFrame::handle(const viewer::event::Ended& event) {
     result_ = event.result;
+    if (question_ != nullptr) question_->EndDialog(IDCANCEL);
     EndModalLoop(IDOK);
 }
 

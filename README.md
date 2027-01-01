@@ -50,6 +50,10 @@ that you connected to before, the program asks you before it continues.
 
 <p align="center"><img src="docs/images/new-server.png" alt="The question about a new computer, with its catchphrase" width="415"></p>
 
+**You can sign in with your company account.** When a SolidVNC server
+permits it, you type no password. The server can also ask for a code from
+your telephone.
+
 **It is for old and new computers.** One program source is for DOS,
 Windows 95 to Windows 11, macOS and Linux.
 

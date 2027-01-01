@@ -18,32 +18,23 @@
 
 namespace solidvnc::gui {
 
-/** Asks for the user name and the password. */
-class PasswordDialog : public StyledDialog {
-public:
-    /**
-     * Make the dialog.
-     * @param request  The data that the server wants.
-     * @param parent   The window below the dialog.
-     */
-    PasswordDialog(const CredentialRequest& request, CWnd* parent)
-        : StyledDialog(IDD_PASSWORD, parent), request_(request) {}
+/**
+ * Get a sentence about the safety of a connection.
+ * @param security  The security method.
+ */
+CString securityText(const SecurityInfo& security);
 
-    /** Get the answer of the user. The dialog does not keep it. */
-    Credentials takeCredentials() { return std::move(credentials_); }
+/**
+ * Get the title for securityText().
+ * @param security  The security method.
+ */
+const TCHAR* securityTitle(const SecurityInfo& security);
 
-protected:
-    BOOL OnInitDialog() override;
-    void OnOK() override;
-
-private:
-    /** Remove the line for the user name, and move the controls below it. */
-    void hideUserName();
-
-    CredentialRequest request_;
-    IconView icon_;
-    Credentials credentials_;
-};
+/**
+ * Get the color for the icon of a connection.
+ * @param security  The security method.
+ */
+COLORREF securityColor(const SecurityInfo& security);
 
 /**
  * Collects random numbers for the encryption from the mouse and the keyboard.

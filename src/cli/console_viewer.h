@@ -77,6 +77,9 @@ private:
     void handle(const event::IdentityKnown& event);
     void handle(const event::TrustNeeded& event);
     void handle(const event::CredentialsNeeded& event);
+    void handle(const event::BrowserNeeded& event);
+    void handle(const event::BrowserDone&) {}
+    void handle(const event::QuestionsNeeded& event);
     void handle(const event::NameChanged& event);
     void handle(const event::SizeChanged& event);
     void handle(const event::CursorChanged&) {}
@@ -90,6 +93,14 @@ private:
     void handle(const event::OtherRecording& event);
     void handle(const event::Bell&);
     void handle(const event::Ended& event);
+
+    /**
+     * Offer the account services of the server to the user.
+     * @param request      The methods of the server.
+     * @param hasPassword  True if the environment has a password.
+     * @return True if the function gave an answer, or false to use a password.
+     */
+    bool useAccountService(const CredentialRequest& request, bool hasPassword);
 
     std::mutex mutex_;
     std::condition_variable changed_;
