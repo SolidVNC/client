@@ -35,8 +35,8 @@ contains FreeRDP and OpenSSL, and shows only the names of SolidVNC.
 ## Sound
 
 `SoundOutput` plays the sound of the server. Each system has a class for its
-sound device: `waveOut` on Windows, an audio queue on macOS, and ALSA on
-Linux. DOS has none. If there is no device, `ViewerConnection` tells the
+sound device: `waveOut` on Windows, an audio queue on macOS and iOS, ALSA on
+Linux, and AAudio on Android. DOS has none. If there is no device, `ViewerConnection` tells the
 server to keep its sound.
 
 The network thread gives the samples to the device, and never waits for it.
