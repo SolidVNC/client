@@ -20,7 +20,8 @@ constexpr Names<ScaleMode, 3> kScaling{
     {{"fit", ScaleMode::Fit}, {"actual", ScaleMode::Actual}, {"resize", ScaleMode::Resize}}};
 
 constexpr const char* kAutomatic = "auto";
-constexpr Names<std::int32_t, 7> kEncodings{{{"tight", rfb::encoding::kTight},
+constexpr Names<std::int32_t, 8> kEncodings{{{"zstd", rfb::encoding::kZstd},
+                                             {"tight", rfb::encoding::kTight},
                                              {"zrle", rfb::encoding::kZrle},
                                              {"trle", rfb::encoding::kTrle},
                                              {"zlib", rfb::encoding::kZlib},
@@ -92,7 +93,7 @@ const std::vector<OptionInfo>& optionTable() {
         {"preview", &ViewerOptions::preview, "Keep a small picture of the screen of a saved computer"},
         {"scaling", &ViewerOptions::scaling, "fit, actual, or resize (change the remote screen)"},
         {"encoding", &ViewerOptions::encoding,
-         "auto, tight, zrle, trle, zlib, hextile, rre or raw"},
+         "auto, zstd (only SolidVNC servers), tight, zrle, trle, zlib, hextile, rre or raw"},
     };
     return table;
 }
