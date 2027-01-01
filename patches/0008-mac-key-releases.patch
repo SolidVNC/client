@@ -1,0 +1,13 @@
+--- a/port/src/macos_toolbox.cpp
++++ b/port/src/macos_toolbox.cpp
+@@ -338,6 +338,10 @@
+     InitGraf(&g_qd.thePort);
+     InitFonts();
+     FlushEvents(everyEvent, 0);
++#if !TARGET_API_MAC_CARBON
++    // The system sends no keyUp events without this (SetEventMask).
++    LMSetSysEvtMask(everyEvent);
++#endif
+     InitWindows();
+     InitMenus();
+     TEInit();

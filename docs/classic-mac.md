@@ -54,8 +54,9 @@ full.
 
 ## Limits
 
-- We tested the program only in simulators of the two processors, and not on a
-  real Mac or with the real system. Tell us what you find.
+- We tested the program with the real system in emulators: Mac OS 7.6.1 on a
+  68040, and Mac OS 9.2.1 on a PowerPC. We did not test it on a real Mac. Tell us
+  what you find.
 - There is no sound and no printing.
 - RDP computers use the RDP client of SolidVNC. It has fewer functions than
   the one on new computers.

@@ -104,11 +104,28 @@ tests/classic/smoke.py --core build-ppc/_deps/solidvnc_core-src \
 the screen. The help text of the script lists the steps.
 
 The simulators are not a real system. `tests/classic/gui.py` draws the
-desktop, and the program draws only its windows. Before a release, also try the
-program on a Mac or in an emulator with the real system.
+desktop, and the program draws only its windows. There is no simulator for Mac OS
+X 10.4. CI builds the programs for PowerPC and 32-bit Intel processors, and
+operates only the 64-bit programs of the disk image.
 
-There is no simulator for Mac OS X 10.4. CI builds the programs for PowerPC and
-32-bit Intel processors, and operates only the 64-bit programs of the disk image.
+Thus, before a release, also try the program on a Mac or in QEMU with the real
+system. You need your own install disc. Do not put files of Apple in a repository
+or in CI.
+
+| System | Emulator | How to copy the program |
+| --- | --- | --- |
+| Mac OS 7.6.1 | `qemu-system-m68k -M q800`, with the ROM file of a Quadra 800 | `hcopy -m SolidVNC.bin :SolidVNC` of hfsutils |
+| Mac OS 9.2.1 | `qemu-system-ppc -M mac99,via=pmu` | The same |
+| Mac OS X 10.4 | `qemu-system-ppc -M mac99,via=pmu` | A disk image |
+
+Use `-nic user`. The program then finds the VNC server of your computer at the
+address `10.0.2.2`. Do these steps:
+
+1. Start the program, and connect to a server that has encryption.
+2. Move the mouse until there are sufficient random numbers.
+3. Type small and capital letters in the remote computer.
+4. Make a saved computer. Stop the program, and start it again.
+5. Make sure that the saved computer is there.
 
 ## Test the windows on Windows and macOS
 
