@@ -41,3 +41,18 @@ for processor in arm64 x86_64; do
     "screenshot-rdp-$processor.png" || { echo "FAIL: the RDP picture is not correct"; exit 1; }
   echo "pass: the RDP connection ($processor)"
 done
+
+# Finder shows the window of the image, with its picture. This is the last
+# test, because macOS then also knows the applications on the image.
+image=/Volumes/SolidVNC
+hdiutil attach -quiet -readonly "$1"
+[ "$(readlink "$image/Applications")" = /Applications ]
+[ -s "$image/.DS_Store" ] && [ -s "$image/.background.tiff" ]
+open "$image"
+sleep 8
+screencapture -x screenshot-image.png
+sips -Z 1400 screenshot-image.png >/dev/null
+echo "::group::screenshot-image.png"
+base64 -i screenshot-image.png
+echo "::endgroup::"
+hdiutil detach -quiet -force "$image"

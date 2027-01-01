@@ -8,6 +8,7 @@ programs. `CMakeLists.txt` is the only place for the version number.
 | `.deb`, `.rpm`, `.tar.gz` | `cmake/packaging.cmake` and CPack | Linux |
 | Windows installer | `packaging/windows/build.sh` and NSIS | Linux |
 | macOS disk image | `packaging/macos/build.sh` | macOS |
+| DOS archive | `packaging/dos/build.sh` | Linux |
 
 Each package has the license, and the file `third-party.txt`.
 `cmake/notices.cmake` makes that file from the licenses of the dependencies.
@@ -58,7 +59,22 @@ The directory `programs` has `macos11-arm64`, `macos11-x86_64` and
 [RDP library](building.md#build-with-rdp) for the processor:
 
 ```sh
+python3 -m pip install dmgbuild
 packaging/macos/build.sh programs SolidVNC.dmg
+```
+
+`packaging/macos/disk_image.py` has the positions of the icons. The picture
+`background.png` comes from the
+[brand repository](https://github.com/SolidVNC/brand/tree/main/installers/macos).
+Change it there, and then copy it.
+
+## DOS
+
+The archive also has the license texts of the parts that come from
+clang-retro. Give the directory of clang-retro to the script:
+
+```sh
+packaging/dos/build.sh build ~/.local/opt/clang-retro SolidVNC-DOS.zip
 ```
 
 ## Sign the packages
@@ -74,6 +90,12 @@ certificate, Windows and macOS show a warning about the download.
 
 Never put a key or a password in this repository. CI must get them from the
 secrets of a protected environment.
+
+## The latest build
+
+After a merge to `main`, CI replaces the files of the release `latest`. The
+[shared action](https://github.com/SolidVNC/.github/blob/main/docs/latest-builds.md)
+removes the version from the file names, thus the links stay the same.
 
 ## Make a release
 

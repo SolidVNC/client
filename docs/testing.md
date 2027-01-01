@@ -143,7 +143,8 @@ A pull request builds and tests only the parts that changed:
 | The build files | Everything |
 | Documentation | None |
 
-A merge to `main` builds and tests everything. A tag also makes a
+A merge to `main` builds and tests everything, and then publishes the
+[latest build](packaging.md#the-latest-build). A tag also makes a
 [draft release](packaging.md#make-a-release). CI keeps the MFC library, the
 object files and the downloads for the next run. Each run keeps its
 screenshots for 7 days.
