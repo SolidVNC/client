@@ -266,10 +266,7 @@ in a domain, type `DOMAIN\user`.
 On the Windows computer, **Remote Desktop** must be on. The Home editions of
 Windows do not have this function.
 
-| System of your computer | RDP |
-| --- | --- |
-| Windows XP and later, macOS and Linux | Yes |
-| DOS, Windows 95, 98, ME, NT 4 and 2000 | Yes, without sound, clipboard and a new size of the remote screen |
+All systems can do this, also DOS and Windows 95.
 
 The remote screen gets the size that is the best for your screen when you
 connect. Printers, disks and gateways are not available.
