@@ -89,6 +89,7 @@ const std::vector<OptionInfo>& optionTable() {
         {"full-screen", &ViewerOptions::fullScreen, "Start in full screen"},
         {"clipboard", &ViewerOptions::clipboard, "Share the clipboard text"},
         {"sound", &ViewerOptions::sound, "Play the sound of the other computer here"},
+        {"video", &ViewerOptions::video, "Receive moving pictures of a SolidVNC server as H.264 video"},
         {"chat", &ViewerOptions::chat, "Permit messages to and from the person at a SolidVNC server"},
         {"files", &ViewerOptions::files, "Send files to a SolidVNC server, and receive files that you accept"},
         {"printing", &ViewerOptions::printing, "Let a SolidVNC server print on the usual printer of this computer"},

@@ -196,10 +196,11 @@ bool ConsoleCommandLine::readOption(std::string_view name, Value& value) {
         gateway_ = value.required();
         return true;
     }
-    if (name == "save-files") {
-        saveFiles_ = value.required();
-        if (diskEntry(saveFiles_, true).type != DiskEntryType::Directory) {
-            throw OptionError("There is no directory " + saveFiles_);
+    if (name == "save-files" || name == "policy-files") {
+        std::string& directory = name == "save-files" ? saveFiles_ : policyFiles_;
+        directory = value.required();
+        if (diskEntry(directory, true).type != DiskEntryType::Directory) {
+            throw OptionError("There is no directory " + directory);
         }
         return true;
     }

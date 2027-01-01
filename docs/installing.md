@@ -21,6 +21,9 @@ of the same version on Debian or Ubuntu, add `--reinstall` to the command.
 
 Each package installs the two programs with windows and `solidvnc-cli`.
 
+To lock the settings on many computers, refer to
+[Settings of an administrator](policy.md).
+
 ## Windows
 
 `SolidVNC-VERSION-Setup.exe` is for all versions from Windows 95 to

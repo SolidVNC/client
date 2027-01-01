@@ -6,6 +6,7 @@
 #include "cli/console.h"
 #include "cli/console_viewer.h"
 #include "solidvnc/base/files.h"
+#include "viewer/locked_settings.h"
 #include "viewer/server_address.h"
 
 using namespace solidvnc;
@@ -30,7 +31,7 @@ void printHelp() {
         "%s"
         "\n"
         "Other options:\n"
-        "%s%s%s%s%s%s"
+        "%s%s%s%s%s%s%s"
         "\n"
         "The user name and the password come from the environment variables\n"
         "VNC_USERNAME and VNC_PASSWORD, or the program asks for them. The access\n"
@@ -40,8 +41,22 @@ void printHelp() {
         CommandLine::helpLine("accept-new", "", "Accept a new computer without a question").c_str(),
         CommandLine::helpLine("save-files", " DIR", "Save the files from the other computer here").c_str(),
         CommandLine::helpLine("gateway", " ADDRESS", "The gateway that finds a computer with a code").c_str(),
+        CommandLine::helpLine("policy-files", " DIR", "Make the files for the Group Policy editor of Windows").c_str(),
         CommandLine::helpLine("help", "", "Show this text").c_str(),
         CommandLine::helpLine("version", "", "Show the version").c_str());
+}
+
+/**
+ * Make the files that the Group Policy editor of Windows needs.
+ * @param directory  The directory. The text goes into its directory "en-US", as in Windows.
+ * @throws std::runtime_error  The program cannot write the files.
+ */
+void writePolicyFiles(const std::string& directory) {
+    const policy::Template files = makePolicyTemplate();
+    writeFile(joinPath(directory, "SolidVNC-Client.admx"), files.admx);
+    const std::string texts = joinPath(directory, "en-US");
+    makeDirectory(texts);
+    writeFile(joinPath(texts, "SolidVNC-Client.adml"), files.adml);
 }
 
 /**
@@ -57,11 +72,15 @@ int run(const std::vector<std::string>& arguments) {
         // The user can still connect to an address.
         std::fprintf(stderr, "solidvnc-cli: %s\n", error.what());
     }
-    const SettingsStore store(settingsDirectory());
+    const SettingsStore store(settingsDirectory(), LockedSettings::ofThisComputer());
     ConsoleCommandLine commandLine(store.defaults(), &computers);
     commandLine.parse(arguments);
     if (commandLine.versionWanted()) {
         std::puts("SolidVNC " SOLIDVNC_VERSION);
+        return 0;
+    }
+    if (!commandLine.policyFiles().empty()) {
+        writePolicyFiles(commandLine.policyFiles());
         return 0;
     }
     if (commandLine.helpWanted() || commandLine.connection().address.empty()) {
@@ -69,8 +88,13 @@ int run(const std::vector<std::string>& arguments) {
         return commandLine.helpWanted() ? 0 : 2;
     }
     prepareRandomNumbers();
-    ConsoleViewer viewer(commandLine.connection(), ServerTrust(knownServersPath()), commandLine.timeout(),
-                         commandLine.acceptNew(), commandLine.saveFiles(), commandLine.gateway(store.gateway()));
+    // The administrator has priority over the command line, the saved computers and the files.
+    SavedConnection target = commandLine.connection();
+    GatewaySettings gateway = commandLine.gateway(store.gateway());
+    store.locked().apply(target.options);
+    store.locked().apply(gateway);
+    ConsoleViewer viewer(target, ServerTrust(knownServersPath()), commandLine.timeout(), commandLine.acceptNew(),
+                         commandLine.saveFiles(), std::move(gateway));
     // The server accepts input only after its first picture.
     viewer.waitForPicture();
     for (const auto& action : commandLine.actions()) action->run(viewer);

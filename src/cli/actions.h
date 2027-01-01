@@ -39,6 +39,9 @@ public:
     /** Tell if the program accepts a new server without a question. */
     bool acceptNew() const noexcept { return acceptNew_; }
 
+    /** Get the directory for the files of the Group Policy editor. Empty: do not make them. */
+    const std::string& policyFiles() const noexcept { return policyFiles_; }
+
     /** Get the directory for files from the other computer. Empty: refuse them. */
     const std::string& saveFiles() const noexcept { return saveFiles_; }
 
@@ -58,6 +61,7 @@ private:
     std::vector<std::unique_ptr<Action>> actions_;
     bool acceptNew_ = false;
     std::string saveFiles_;
+    std::string policyFiles_;
     std::string gateway_;
     std::chrono::milliseconds timeout_ = std::chrono::seconds(30);
 };

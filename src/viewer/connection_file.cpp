@@ -85,8 +85,8 @@ bool isConnectionFile(std::string_view path) {
 
 bool isRecording(std::string_view path) { return hasExtension(path, record::kFileExtension); }
 
-SettingsStore::SettingsStore(std::string directory)
-    : directory_(std::move(directory)), gateway_(loadGateway(joinPath(directory_, kGatewayFile))) {
+SettingsStore::SettingsStore(std::string directory, LockedSettings locked)
+    : directory_(std::move(directory)), locked_(std::move(locked)), gateway_(loadGateway(joinPath(directory_, kGatewayFile))) {
     if (const auto text = readFile(joinPath(directory_, kSettingsFile))) {
         try {
             defaults_ = parseConnection(*text).options;
@@ -94,6 +94,8 @@ SettingsStore::SettingsStore(std::string directory)
             // A damaged file must not prevent the start. The defaults replace it.
         }
     }
+    locked_.apply(defaults_);
+    locked_.apply(gateway_);
     if (const auto text = readFile(joinPath(directory_, kRecentFile))) {
         forEachLine(*text, [this](std::string_view line) {
             if (recent_.size() < kMaxRecent) recent_.emplace_back(line);
@@ -103,13 +105,16 @@ SettingsStore::SettingsStore(std::string directory)
 
 void SettingsStore::setDefaults(const ViewerOptions& options) {
     defaults_ = options;
-    writeFile(joinPath(directory_, kSettingsFile), formatConnection({"", options}));
+    locked_.apply(defaults_);
+    writeFile(joinPath(directory_, kSettingsFile), formatConnection({"", defaults_}));
 }
 
 void SettingsStore::setGateway(const GatewaySettings& gateway) {
-    if (gateway == gateway_) return;
-    saveGateway(joinPath(directory_, kGatewayFile), gateway);
-    gateway_ = gateway;
+    GatewaySettings changed = gateway;
+    locked_.apply(changed);
+    if (changed == gateway_) return;
+    saveGateway(joinPath(directory_, kGatewayFile), changed);
+    gateway_ = std::move(changed);
 }
 
 void SettingsStore::addRecent(const std::string& address) {

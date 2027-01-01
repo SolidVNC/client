@@ -24,9 +24,9 @@ public:
     /**
      * Keep the target.
      * @param target   The computer and the settings.
-     * @param gateway  Finds a computer with a code.
+     * @param store    Has the gateway, and the settings that the user cannot change.
      */
-    ViewerFrame(viewer::SavedConnection target, viewer::GatewaySettings gateway);
+    ViewerFrame(viewer::SavedConnection target, const viewer::SettingsStore& store);
 
     /**
      * Show the window, and return when the connection ends.
@@ -129,7 +129,7 @@ private:
     void sendClipboard();
 
     viewer::SavedConnection target_;
-    const viewer::GatewaySettings gateway_;
+    const viewer::SettingsStore& store_;
     std::unique_ptr<viewer::ViewerConnection> connection_;
     std::atomic<bool> newsPosted_{false};  ///< Prevents more than one message in the queue.
     RemoteView view_;

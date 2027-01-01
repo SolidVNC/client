@@ -41,13 +41,15 @@ solidvnc_test(viewer
   viewer/test_gateway.cpp
   viewer/test_keyboard.cpp
   viewer/test_link.cpp
+  viewer/test_locked_settings.cpp
   viewer/test_picture.cpp
   viewer/test_printing.cpp
   viewer/test_recording.cpp
   viewer/test_settings.cpp
   viewer/test_shape.cpp
   viewer/test_sound.cpp
-  viewer/test_thumbnail.cpp)
+  viewer/test_thumbnail.cpp
+  viewer/test_video.cpp)
 target_link_libraries(test_viewer PRIVATE solidvnc::ica solidvnc_zlib)
 solidvnc_test(console cli/test_console.cpp)
 target_link_libraries(test_console PRIVATE solidvnc_zlib)

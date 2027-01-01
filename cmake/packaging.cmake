@@ -44,13 +44,14 @@ set(CPACK_DEBIAN_PACKAGE_SECTION net)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "${CMAKE_BINARY_DIR}")  # The library for RDP.
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "libx11-6, libxext6")
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libxcursor1, libxfixes3, libxinerama1, libxrandr2")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libxcursor1, libxfixes3, libxinerama1, libxrandr2, gstreamer1.0-plugins-bad")  # The last one is for video.
 
 # The names of the packages are not the same in Fedora and openSUSE, thus
 # give the names of the libraries.
 set(CPACK_RPM_FILE_NAME RPM-DEFAULT)
 set(CPACK_RPM_PACKAGE_LICENSE "AGPL-3.0-only")
 set(CPACK_RPM_PACKAGE_REQUIRES "libX11.so.6()(64bit), libXext.so.6()(64bit)")
+set(CPACK_RPM_PACKAGE_SUGGESTS "gstreamer1(element-openh264dec)()(64bit)")
 set(CPACK_RPM_EXCLUDE_FROM_AUTO_FILELIST_ADDITION
   /usr/share/applications /usr/share/mime /usr/share/mime/packages /usr/share/icons /usr/share/icons/hicolor
   /usr/share/icons/hicolor/scalable /usr/share/icons/hicolor/scalable/apps)
