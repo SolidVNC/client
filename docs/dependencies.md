@@ -49,5 +49,6 @@ CMake applies the files in `patches` to MFC:
 | `0006-quiet-windows.patch` | Lets a window on Linux and macOS open without the keyboard, for example for a chat message. |
 | `0007-byte-order.patch` | Makes the property sheets, the file dialogs and the image lists correct on a PowerPC and a 68k processor. Without it, windows have no title bar and the computers have no pictures. |
 | `0008-mac-keyboard.patch` | Makes a window active again when macOS gives the keyboard back to the program. Without it, a dialog sometimes gets no keys. |
+| `0009-mac-key-releases.patch` | Gets the releases of keys from the classic Mac OS. Without it, a letter stays down on the remote computer, and some capital letters become small. |
 
 Remove a patch when MFC contains the change.

@@ -3,6 +3,7 @@
 
 image   The directory with the applications.
 source  The directory of this file.
+icon    The path of the icon of the disk.
 """
 from pathlib import Path
 
@@ -13,7 +14,7 @@ format = "UDZO"
 
 # dmgbuild also uses the file background@2x.png.
 background = str(Path(defines["source"], "background.png"))  # noqa: F821
-icon = str(Path(defines["source"], "solidvnc.icns"))  # noqa: F821
+icon = defines["icon"]  # noqa: F821
 # The picture has 680 x 440 points. The title bar has 28.
 window_rect = ((200, 200), (680, 468))
 icon_size = 112

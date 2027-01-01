@@ -21,6 +21,10 @@ namespace {
 /** The height of the band with the logo, in dialog units. */
 constexpr int kBandHeight = 26;
 
+/** The timer that reads the position of the mouse for the random numbers, and its interval in milliseconds. */
+constexpr UINT_PTR kMouseTimer = 1;
+constexpr UINT kMouseInterval = 20;
+
 /**
  * Save the gateway, and tell the user about a failure.
  * @param store    Keeps the gateway.
@@ -74,11 +78,17 @@ BOOL RandomDialog::OnInitDialog() {
     StyledDialog::OnInitDialog();
     setFont(fonts_.bold, {IDC_RANDOM_LABEL});
     icon_.attach(IDC_RANDOM_ICON, this, Icon::Lock);
+    GetCursorPos(&outside_);
+    SetTimer(kMouseTimer, kMouseInterval, nullptr);
     return TRUE;
 }
 
 BOOL RandomDialog::PreTranslateMessage(MSG* message) {
     const UINT type = message->message;
+    if (type == WM_TIMER && message->wParam == kMouseTimer) {
+        addOutsidePosition();
+        return TRUE;
+    }
     const bool key = type >= WM_KEYFIRST && type <= WM_KEYLAST;
     if (!key && type != WM_MOUSEMOVE) return StyledDialog::PreTranslateMessage(message);
     if (type == WM_KEYDOWN && message->wParam == VK_ESCAPE) {
@@ -86,13 +96,24 @@ BOOL RandomDialog::PreTranslateMessage(MSG* message) {
         return TRUE;
     }
     // A character always comes together with its key, thus it is not a new event.
-    if (type != WM_CHAR && type != WM_SYSCHAR) {
-        const auto value = static_cast<std::uint32_t>(message->wParam ^ message->lParam);
-        const double part = tls::addRandomEvent(value);
-        SendDlgItemMessage(IDC_RANDOM_PROGRESS, PBM_SETPOS, static_cast<WPARAM>(part * 100));
-        if (tls::randomReady()) EndDialog(IDOK);
-    }
+    if (type != WM_CHAR && type != WM_SYSCHAR) add(static_cast<std::uint32_t>(message->wParam ^ message->lParam));
     return TRUE;
+}
+
+void RandomDialog::addOutsidePosition() {
+    CPoint position;
+    CRect dialog;
+    GetCursorPos(&position);
+    GetWindowRect(&dialog);
+    if (position == outside_ || dialog.PtInRect(position)) return;
+    outside_ = position;
+    add(static_cast<std::uint32_t>(MAKELONG(position.x, position.y)));
+}
+
+void RandomDialog::add(std::uint32_t value) {
+    const double part = tls::addRandomEvent(value);
+    SendDlgItemMessage(IDC_RANDOM_PROGRESS, PBM_SETPOS, static_cast<WPARAM>(part * 100));
+    if (tls::randomReady()) EndDialog(IDOK);
 }
 
 BOOL IdentityDialog::OnInitDialog() {

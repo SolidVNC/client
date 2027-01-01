@@ -32,21 +32,25 @@ def hdiutil(*arguments):
     subprocess.run(["hdiutil", *map(str, arguments)], check=True, stdout=subprocess.DEVNULL)
 
 
-def old_records(bounds, icon_size, alias):
+def old_records(bounds, icon_size, text_size, alias):
     """Make the records of the old Finder.
 
     bounds     The place of the window, for example "{{200, 200}, {680, 468}}".
     icon_size  The size of the icons.
+    text_size  The size of the text.
     alias      The data that finds the picture.
-    Return the names and the contents.
+    Return the names, and the types with the contents.
     """
     width, height = (int(number) for number in re.findall(r"\d+", bounds)[2:])
     return {
-        "fwi0": struct.pack(">4H4sI", TOP, LEFT, TOP + height, LEFT + width, b"icnv", 0),
-        "BKGD": struct.pack(">4sII", b"PctB", len(alias), 0),
-        "pict": alias,
+        "fwi0": ("blob", struct.pack(">4H4sI", TOP, LEFT, TOP + height, LEFT + width, b"icnv", 0)),
+        # The window has its own settings. Without this, the Finder ignores the records below.
+        "ICVO": ("bool", True),
+        "BKGD": ("blob", struct.pack(">4sII", b"PctB", len(alias), 0)),
+        "pict": ("blob", alias),
         # The icons keep their position, and have their names below them.
-        "icvo": struct.pack(">4sH4s4s12x", b"icv4", icon_size, b"none", b"botm"),
+        "icvo": ("blob", struct.pack(">4sH4s4s12x", b"icv4", icon_size, b"none", b"botm")),
+        "icvt": ("shor", text_size),
     }
 
 
@@ -64,8 +68,10 @@ def main(image):
             alias = Alias.for_file(str(next(volume.glob(".background*")))).to_bytes()
             with DSStore.open(str(volume / ".DS_Store"), "r+") as store:
                 window = store["."]
-                for name, data in old_records(window["bwsp"]["WindowBounds"], int(window["icvp"]["iconSize"]), alias).items():
-                    window[name] = ("blob", data)
+                icons = window["icvp"]
+                records = old_records(window["bwsp"]["WindowBounds"], int(icons["iconSize"]), int(icons["textSize"]), alias)
+                for name, record in records.items():
+                    window[name] = record
         finally:
             hdiutil("detach", volume)
         hdiutil("convert", copy, "-ov", "-format", "UDZO", "-o", image)
