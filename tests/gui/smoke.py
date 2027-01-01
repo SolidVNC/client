@@ -27,6 +27,8 @@ WIDTH, HEIGHT = 400, 300
 COLORS = [(200, 40, 40), (40, 160, 40), (40, 40, 200), (230, 200, 40)]
 # The color of the band at the top of the start window.
 BAND_COLOR = (214, 228, 255)
+# The maximum time for each step. A test for a slow computer can change this.
+seconds_for_step = 20
 
 
 class Server(threading.Thread):
@@ -116,6 +118,16 @@ class Server(threading.Thread):
 
 class Desktop:
     """The base class for the local screen, mouse and keyboard."""
+
+    def start(self, program, settings):
+        """Start the program.
+
+        Parameters:
+            program   The path of the program.
+            settings  The directory for its settings.
+        """
+        return subprocess.Popen([os.path.abspath(program)], start_new_session=True,
+                                env=dict(os.environ, SOLIDVNC_CONFIG_DIR=settings))
 
     def prepare(self, process, title):
         """Put a window at the front.
@@ -247,14 +259,14 @@ def stop(process):
     process.wait()
 
 
-def eventually(condition, seconds=20):
+def eventually(condition, seconds=None):
     """Wait until a condition is true. Tell if that occurred.
 
     Parameters:
         condition  The function to call.
-        seconds    The maximum time.
+        seconds    The maximum time, or None for the usual time.
     """
-    end = time.time() + seconds
+    end = time.time() + (seconds or seconds_for_step)
     while time.time() < end:
         if condition():
             return True
@@ -300,17 +312,18 @@ def find_colors(picture):
     return result
 
 
-def main(program, output):
+def main(program, output, desktop=None):
     """Do the test. Return the exit code.
 
     Parameters:
         program  The path of the viewer.
         output   The path for the screenshot.
+        desktop  The screen, the mouse and the keyboard, or None for those of this computer.
     """
     server = Server()
     server.start()
     desktops = {"win32": WindowsDesktop, "darwin": MacDesktop}
-    desktop = desktops.get(sys.platform, LinuxDesktop)()
+    desktop = desktop or desktops.get(sys.platform, LinuxDesktop)()
     failures = []
 
     def check(name, good):
@@ -319,7 +332,6 @@ def main(program, output):
             failures.append(name)
 
     with tempfile.TemporaryDirectory() as settings:
-        environment = dict(os.environ, SOLIDVNC_CONFIG_DIR=settings)
         # The start window shows the last computer, and the manager selects the
         # first one. Thus the Return key connects.
         address = f"127.0.0.1::{server.port}"
@@ -329,7 +341,7 @@ def main(program, output):
             if manager else ("recent.txt", address + "\n", "SolidVNC"))
         with open(os.path.join(settings, name), "w", encoding="utf-8") as file:
             file.write(text)
-        process = subprocess.Popen([os.path.abspath(program)], env=environment, start_new_session=True)
+        process = desktop.start(program, settings)
         try:
             # A Mac translates an Intel program at its first start. This is slow.
             visible = eventually(lambda: shows_band(desktop.screenshot()), 60)

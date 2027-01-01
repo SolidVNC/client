@@ -57,8 +57,8 @@ else()
 endif()
 list(JOIN CMAKE_C_COMPILER_LAUNCHER " " mfc_c_launcher)
 list(JOIN CMAKE_CXX_COMPILER_LAUNCHER " " mfc_cxx_launcher)
-list(APPEND mfc_arguments "CC=${mfc_c_launcher} ${CMAKE_C_COMPILER}"
-  "CXX=${mfc_cxx_launcher} ${CMAKE_CXX_COMPILER}")
+list(APPEND mfc_arguments "CC=${mfc_c_launcher} ${CMAKE_C_COMPILER} ${CLANG_RETRO_FLAGS}"
+  "CXX=${mfc_cxx_launcher} ${CMAKE_CXX_COMPILER} ${CLANG_RETRO_FLAGS}")
 
 # Windows 95 has no Unicode functions, thus its library is the ANSI one.
 if(CLANG_RETRO_TARGET STREQUAL "win95")
@@ -73,7 +73,7 @@ endif()
 # The key tells which source and compiler made the library. If the directory
 # has a library with the same key, for example from the cache of CI, use it.
 file(GLOB mfc_patches CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/patches/*.patch")
-set(mfc_key "${mfc_commit} ${CLANG_RETRO_TARGET} ${mfc_processor} ${CMAKE_CXX_COMPILER_VERSION}")
+set(mfc_key "${mfc_commit} ${CLANG_RETRO_TARGET} ${mfc_processor} ${CLANG_RETRO_FLAGS} ${CMAKE_CXX_COMPILER_VERSION}")
 foreach(patch IN LISTS mfc_patches)
   file(SHA256 "${patch}" mfc_hash)
   string(APPEND mfc_key " ${mfc_hash}")

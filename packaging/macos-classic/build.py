@@ -8,7 +8,8 @@ its version, and the license texts.
 usage: build.py --toolchain DIR 68K PPC OUTPUT.bin
 
   DIR         The directory of clang-retro.
-  68K, PPC    The build directories for the two processors.
+  68K, PPC    The directories with solidvnc-manager.bin for the two processors.
+              The second one also has third-party.txt.
   OUTPUT.bin  The path for the MacBinary file.
 """
 import argparse
@@ -93,13 +94,13 @@ def text_resources(text):
     return [(b"TEXT", FIRST + number, part) for number, part in enumerate(parts)]
 
 
-def notices(build, sysroot):
+def notices(programs, sysroot):
     """Collect the license texts.
 
-    build    A build directory, with third-party.txt.
-    sysroot  The directory of clang-retro for the classic Mac OS.
+    programs  The directory with third-party.txt.
+    sysroot   The directory of clang-retro for the classic Mac OS.
     """
-    texts = [path.read_text("utf-8") for path in (SOURCE / "COPYRIGHT.md", SOURCE / "LICENSE", build / "third-party.txt")]
+    texts = [path.read_text("utf-8") for path in (SOURCE / "COPYRIGHT.md", SOURCE / "LICENSE", programs / "third-party.txt")]
     texts += [(sysroot / "share/licenses" / name).read_text("utf-8") for name in LICENSES]
     return f"\n{'=' * 72}\n\n".join(texts)
 
@@ -118,7 +119,7 @@ def main():
     import macres  # It comes from clang-retro.
 
     options.output.parent.mkdir(parents=True, exist_ok=True)
-    program = "src/gui/solidvnc-manager.bin"
+    program = "solidvnc-manager.bin"
     subprocess.run([sys.executable, link / "fatlink.py", "-o", options.output, options.m68k / program,
                     options.ppc / program], check=True)
     _, kind, _, data, fork = macres.read_macbinary(options.output.read_bytes())

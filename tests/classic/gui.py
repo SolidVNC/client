@@ -7,6 +7,8 @@ and saves pictures of the screen. Refer to docs/testing.md.
 
 usage: gui.py [options] program.bin STEP...
 
+Without steps, the program reads one step from each line of the standard input.
+
 The steps are:
   wait SECONDS            Let the program operate.
   shot FILE.png           Save a picture of the screen.
@@ -19,9 +21,12 @@ import argparse
 import importlib.util
 import os
 import pathlib
+import queue
 import re
+import shlex
 import struct
 import sys
+import threading
 import time
 
 from PIL import Image, ImageDraw
@@ -56,6 +61,19 @@ def read_steps(words):
     return steps
 
 
+def supply_steps(words):
+    """Give the steps to Desktop.
+
+    words  The words of all steps. If there are none, read them from the standard input.
+    """
+    for step in read_steps(words):
+        Desktop.steps.put(step)
+    for line in [] if words else sys.stdin:
+        for step in read_steps(shlex.split(line)):
+            Desktop.steps.put(step)
+    Desktop.steps.put(("end",))
+
+
 class Window:
     """A window: its position, its pixels, and if the user can see it."""
 
@@ -77,7 +95,7 @@ class Window:
 class Desktop:
     """A mixin for FakeScreen: windows that the user can see and use."""
 
-    steps = []
+    steps = queue.Queue()
     WIDTH, HEIGHT = 832, 624  # The size of a 16-inch monitor of Apple.
 
     def __init__(self, fake):
@@ -90,7 +108,7 @@ class Desktop:
         self.order = []   # the addresses, from back to front
         self.mouse = (0, 0)
         self.events = []
-        self.steps = list(type(self).steps)
+        self.steps = type(self).steps
         self.ready = 0.0
         self.button = False
         self.traps = {}   # the functions for 68k programs
@@ -246,12 +264,15 @@ class Desktop:
         """Do the next step, if the program had sufficient time for the last one."""
         if time.monotonic() < self.ready:
             return
-        if not self.steps:
+        try:
+            name, *values = self.steps.get_nowait()
+        except queue.Empty:
+            return
+        self.ready = time.monotonic() + 0.3
+        if name == "end":
             print("all steps are done", flush=True)
             os._exit(1 if self.errors else 0)
-        name, *values = self.steps.pop(0)
-        self.ready = time.monotonic() + 0.3
-        if name == "wait":
+        elif name == "wait":
             self.ready = time.monotonic() + float(values[0])
         elif name == "shot":
             self.save(values[0])
@@ -287,7 +308,7 @@ def main():
     parser.add_argument("--settings", help="a directory with files for the folder of the settings")
     parser.add_argument("--timeout", type=int, default=300, help="the time limit in seconds")
     parser.add_argument("program")
-    parser.add_argument("steps", nargs="+")
+    parser.add_argument("steps", nargs="*")
     arguments = parser.parse_args()
     specification = importlib.util.spec_from_file_location("run", arguments.core / "tests/classic/run.py")
     run = importlib.util.module_from_spec(specification)
@@ -295,7 +316,7 @@ def main():
     files = run.read_files(None, None)
     for path in pathlib.Path(arguments.settings).iterdir() if arguments.settings else []:
         files[f"SolidVNC:{path.name}"] = bytearray(path.read_bytes())
-    Desktop.steps = read_steps(arguments.steps)
+    threading.Thread(target=supply_steps, args=(arguments.steps,), daemon=True).start()
     run.simulate(arguments.sysroot / "tools", arguments.program, files, arguments.timeout, Desktop)
 
 
