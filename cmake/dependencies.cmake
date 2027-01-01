@@ -11,7 +11,7 @@ include(FetchContent)
 # To use a local copy, set FETCHCONTENT_SOURCE_DIR_SOLIDVNC_CORE.
 FetchContent_Declare(solidvnc_core
   GIT_REPOSITORY https://github.com/SolidVNC/core.git
-  GIT_TAG 279c08d7a133ff7351ec3b8e14e4e81682ec93c9
+  GIT_TAG 0c88989953c413a121c82d0d9fd66b329d4c0121
   EXCLUDE_FROM_ALL)
 
 # Get the core without its own tests and programs. They have the same options
