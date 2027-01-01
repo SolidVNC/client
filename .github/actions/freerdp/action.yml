@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 name: Get FreeRDP
-description: Build FreeRDP with the script of the core, or get it from the cache. The result is in .freerdp.
+description: Build FreeRDP with the script of the core, or get it from the cache.
 inputs:
   target:
     description: The target, as third_party/freerdp/build.sh of the core needs it.
     required: true
+  directory:
+    description: The directory for the result.
+    default: .freerdp
 runs:
   using: composite
   steps:
@@ -21,9 +24,9 @@ runs:
     - uses: actions/cache@v6
       id: cache
       with:
-        path: .freerdp
+        path: ${{ inputs.directory }}
         key: freerdp-${{ inputs.target }}-${{ runner.arch }}-${{ hashFiles('.core/third_party/freerdp/**') }}
     - name: Build FreeRDP
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      run: .core/third_party/freerdp/build.sh ${{ inputs.target }} .freerdp
+      run: .core/third_party/freerdp/build.sh ${{ inputs.target }} ${{ inputs.directory }}
