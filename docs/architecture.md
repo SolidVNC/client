@@ -50,6 +50,13 @@ to a new gateway, asks the user, and connects again.
 `waitFor()` does a function that needs much time, and `stop()` can end it. The
 gateway and the sign-in in the web browser use it.
 
+## Settings of an administrator
+
+`LockedSettings` has the settings of `solidvnc::policy` that the user cannot
+change. `SettingsStore` uses them for the saved settings. `ViewerApp::connect()`
+and the command-line program apply them again immediately before a connection,
+thus no connection file, saved computer or option can go around them.
+
 ## Sound
 
 `SoundOutput` plays the sound of the server. Each system has a class for its

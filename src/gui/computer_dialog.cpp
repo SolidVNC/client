@@ -55,14 +55,16 @@ private:
 
 }  // namespace
 
-bool editComputer(viewer::SavedConnection& computer, viewer::ComputerList& computers, CWnd* parent) {
+bool editComputer(viewer::SavedConnection& computer, viewer::ComputerList& computers,
+                  const viewer::LockedSettings& locked, CWnd* parent) {
+    locked.apply(computer.options);
     const viewer::SavedConnection* old = computers.find(computer.name);
     const std::string oldName = old == nullptr ? "" : old->name;
     const CString title = old == nullptr ? CString(_T("New computer")) : toCString(oldName);
     while (true) {
         ComputerPage general(computer, computers);
-        DisplayPage display(computer.options);
-        ConnectionPage connection(computer.options, nullptr);
+        DisplayPage display(computer.options, locked);
+        ConnectionPage connection(computer.options, locked, nullptr);
         CPropertySheet sheet(title, parent);
         sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
         sheet.AddPage(&general);

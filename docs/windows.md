@@ -76,6 +76,8 @@ The options are the defaults for each new connection.
 [Settings and files](files.md#options) tells what each option does. To delete
 the list of the last computers, open the **Connection** page.
 
+If a setting is gray, an [administrator](policy.md) locked it.
+
 ## Connect with a code
 
 A SolidVNC server behind a router can have a code. You need no address of that

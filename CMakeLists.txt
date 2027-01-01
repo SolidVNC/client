@@ -45,6 +45,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/connection_file.cpp
   src/viewer/gateway.cpp
   src/viewer/keyboard.cpp
+  src/viewer/locked_settings.cpp
   src/viewer/options.cpp
   src/viewer/page_pdf.cpp
   src/viewer/print_queue.cpp
@@ -64,7 +65,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/view_layout.cpp
   src/viewer/viewer_connection.cpp)
 target_include_directories(solidvnc_viewer PUBLIC src)
-target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb solidvnc::files solidvnc::p2p solidvnc::print solidvnc::record solidvnc::sso
+target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb solidvnc::files solidvnc::p2p solidvnc::policy solidvnc::print solidvnc::record solidvnc::sso
   PRIVATE solidvnc::ica solidvnc::video solidvnc_zlib)
 target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
 if(SOLIDVNC_RDP)

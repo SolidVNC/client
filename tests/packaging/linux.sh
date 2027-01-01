@@ -33,6 +33,18 @@ grep -q "x-scheme-handler/vnc;x-scheme-handler/ica;" /usr/share/applications/sol
 # Containers do not install documents, thus look only at the list.
 $list | grep -q /usr/share/doc/solidvnc/third-party.txt
 
+# A policy with an error must stop the program.
+mkdir -p /etc/solidvnc/policy
+echo 'clip-board = off' >/etc/solidvnc/policy/client.conf
+if solidvnc-cli --version 2>policy.log || ! grep clip-board policy.log; then
+  echo "FAIL: the program ignores an incorrect policy"
+  exit 1
+fi
+echo 'clipboard = off' >/etc/solidvnc/policy/client.conf
+solidvnc-cli --version
+rm -r /etc/solidvnc policy.log
+echo "pass: the policy of the administrator"
+
 Xvfb :9 -screen 0 1024x768x24 >/dev/null 2>&1 &
 server=$!
 trap 'kill $server' EXIT

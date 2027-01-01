@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "viewer/gateway.h"
+#include "viewer/locked_settings.h"
 #include "viewer/options.h"
 
 namespace solidvnc::viewer {
@@ -89,8 +90,12 @@ public:
     /**
      * Read the settings. A file that is not there gives the defaults.
      * @param directory  The directory of the files.
+     * @param locked     The settings that win over the files.
      */
-    explicit SettingsStore(std::string directory);
+    explicit SettingsStore(std::string directory, LockedSettings locked = LockedSettings());
+
+    /** Get the settings that the user cannot change. */
+    const LockedSettings& locked() const noexcept { return locked_; }
 
     /** Get the settings for a new connection. */
     const ViewerOptions& defaults() const noexcept { return defaults_; }
@@ -127,6 +132,7 @@ private:
     void saveRecent() const;
 
     std::string directory_;
+    LockedSettings locked_;
     ViewerOptions defaults_;
     GatewaySettings gateway_;
     std::vector<std::string> recent_;

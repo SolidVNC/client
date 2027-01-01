@@ -41,6 +41,7 @@ solidvnc_test(viewer
   viewer/test_gateway.cpp
   viewer/test_keyboard.cpp
   viewer/test_link.cpp
+  viewer/test_locked_settings.cpp
   viewer/test_picture.cpp
   viewer/test_printing.cpp
   viewer/test_recording.cpp

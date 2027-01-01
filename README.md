@@ -64,6 +64,10 @@ that you connected to before, the program asks you before it continues.
 permits it, you type no password. The server can also ask for a code from
 your telephone.
 
+**A company can lock the settings.** An administrator makes the settings for
+many computers, for example to permit no files. The users see them, but cannot
+change them.
+
 **It is for old and new computers.** One program source is for DOS,
 Windows 95 to Windows 11, Macs from System 7 to macOS, and Linux.
 
@@ -83,6 +87,7 @@ trust.
 - [How to install it](docs/installing.md)
 - [How to use the windows](docs/windows.md)
 - [How to use the settings and the connection files](docs/files.md)
+- [How to lock settings on many computers](docs/policy.md)
 - [How to use it on DOS](docs/dos.md)
 - [How to use it on the classic Mac OS](docs/classic-mac.md)
 - [How to build it](docs/building.md)

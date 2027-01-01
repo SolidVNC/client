@@ -2,7 +2,10 @@
 #include "gui/dialogs.h"
 
 #include <algorithm>
+#include <initializer_list>
+#include <string_view>
 #include <tuple>
+#include <utility>
 
 #include "gui/computer_dialog.h"
 #include "gui/text.h"
@@ -28,6 +31,21 @@ void keepGateway(viewer::SettingsStore& store, const viewer::GatewaySettings& ga
         store.setGateway(gateway);
     } catch (const std::exception& error) {
         AfxMessageBox(toCString(error.what()));
+    }
+}
+
+/**
+ * Disable the controls for the settings that the user cannot change, and tell who locked them.
+ * @param page      The page. It has the text IDC_LOCKED, which is not visible.
+ * @param locked    The settings that the user cannot change.
+ * @param controls  The names of the settings and the numbers of their controls.
+ */
+void lockControls(CWnd& page, const viewer::LockedSettings& locked,
+                  std::initializer_list<std::pair<std::string_view, int>> controls) {
+    for (const auto& [name, control] : controls) {
+        if (!locked.has(name)) continue;
+        page.GetDlgItem(control)->EnableWindow(FALSE);
+        page.GetDlgItem(IDC_LOCKED)->ShowWindow(SW_SHOW);
     }
 }
 
@@ -139,6 +157,13 @@ void OptionsPage::exchangeCheck(CDataExchange* exchange, int control, bool& valu
     value = checked == BST_CHECKED;
 }
 
+BOOL DisplayPage::OnInitDialog() {
+    CPropertyPage::OnInitDialog();
+    lockControls(*this, locked_, {{"scaling", IDC_SCALE_FIT}, {"scaling", IDC_SCALE_ACTUAL},
+                                  {"scaling", IDC_SCALE_RESIZE}, {"full-screen", IDC_FULL_SCREEN}});
+    return TRUE;
+}
+
 void DisplayPage::DoDataExchange(CDataExchange* exchange) {
     CPropertyPage::DoDataExchange(exchange);
     int mode = static_cast<int>(options_.scaling);
@@ -162,6 +187,11 @@ BOOL ConnectionPage::OnInitDialog() {
     GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(store_ != nullptr && !store_->recent().empty());
     // This setting is for all computers, thus the page for one computer does not have it.
     GetDlgItem(IDC_OPEN_LINKS)->ShowWindow(store_ != nullptr && systemLinks_ ? SW_SHOW : SW_HIDE);
+    lockControls(*this, locked_, {{"view-only", IDC_VIEW_ONLY}, {"shared", IDC_SHARED}, {"clipboard", IDC_CLIPBOARD},
+                                  {"sound", IDC_SOUND}, {"video", IDC_VIDEO}, {"chat", IDC_CHAT},
+                                  {"files", IDC_FILES}, {"printing", IDC_PRINTING},
+                                  {"single-sign-on", IDC_SINGLE_SIGN_ON}, {"require-256-bit", IDC_REQUIRE_256_BIT},
+                                  {"preview", IDC_PREVIEW}, {"encoding", IDC_ENCODING}});
     return TRUE;
 }
 
@@ -199,6 +229,12 @@ void ConnectionPage::OnClearRecent() {
     GetDlgItem(IDC_CLEAR_RECENT)->EnableWindow(FALSE);
 }
 
+BOOL GatewayPage::OnInitDialog() {
+    CPropertyPage::OnInitDialog();
+    lockControls(*this, locked_, {{viewer::LockedSettings::kGateway, IDC_GATEWAY_ADDRESS}});
+    return TRUE;
+}
+
 void GatewayPage::DoDataExchange(CDataExchange* exchange) {
     CPropertyPage::DoDataExchange(exchange);
     CString address = toCString(settings_.address);
@@ -219,7 +255,7 @@ void GatewayPage::DoDataExchange(CDataExchange* exchange) {
 bool needGateway(viewer::SettingsStore& store, CWnd* parent) {
     viewer::GatewaySettings gateway = store.gateway();
     if (!gateway.address.empty()) return true;
-    GatewayPage page(gateway);
+    GatewayPage page(gateway, store.locked());
     CPropertySheet sheet(_T("This code needs a gateway"), parent);
     sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
     sheet.AddPage(&page);
@@ -230,10 +266,11 @@ bool needGateway(viewer::SettingsStore& store, CWnd* parent) {
 
 bool showOptions(viewer::ViewerOptions& options, viewer::SettingsStore& store, CWnd* parent) {
     viewer::ViewerOptions changed = options;
-    DisplayPage display(changed);
-    ConnectionPage connection(changed, &store);
+    store.locked().apply(changed);
+    DisplayPage display(changed, store.locked());
+    ConnectionPage connection(changed, store.locked(), &store);
     viewer::GatewaySettings gateway = store.gateway();
-    GatewayPage gatewayPage(gateway);
+    GatewayPage gatewayPage(gateway, store.locked());
     CPropertySheet sheet(_T("Options"), parent);
     sheet.m_psh.dwFlags |= PSH_NOAPPLYNOW;
     sheet.AddPage(&display);
@@ -358,7 +395,7 @@ void LauncherDialog::OnSave() {
     GetDlgItemText(IDC_ADDRESS, text);
     text.Trim();
     viewer::SavedConnection computer = computerFor(fromCString(text));
-    if (!editComputer(computer, computers_, this)) return;
+    if (!editComputer(computer, computers_, store_.locked(), this)) return;
     fillAddresses();
     SetDlgItemText(IDC_ADDRESS, toCString(computer.name));
 }

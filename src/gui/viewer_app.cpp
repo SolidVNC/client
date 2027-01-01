@@ -60,7 +60,12 @@ BOOL ViewerApp::InitInstance() {
     std::thread(TcpStream::prepare).detach();
 #endif
 
-    store_ = std::make_unique<viewer::SettingsStore>(settingsDirectory());
+    try {
+        store_ = std::make_unique<viewer::SettingsStore>(settingsDirectory(), viewer::LockedSettings::ofThisComputer());
+    } catch (const policy::PolicyError& error) {
+        AfxMessageBox(toCString(error.what()));
+        return FALSE;
+    }
     computers_ = std::make_unique<viewer::ComputerList>(viewer::savedComputersPath());
     reloadComputers(*computers_);
     std::vector<std::string> arguments = programArguments();
@@ -130,7 +135,10 @@ bool ViewerApp::connect(const viewer::SavedConnection& target) {
     try {
         const auto server = target.recording ? viewer::ServerAddress{} : viewer::parseServerAddress(target.address);
         if (server.protocol == viewer::Protocol::Code && !needGateway(*store_, nullptr)) return false;
-        ViewerFrame frame(target, store_->gateway());
+        // All connections of the windows come here, thus no file and no option can go around the administrator.
+        viewer::SavedConnection permitted = target;
+        store_->locked().apply(permitted.options);
+        ViewerFrame frame(std::move(permitted), *store_);
         const SessionResult result = frame.run();
         if (result.reason == EndReason::Stopped) {
             // A one-time code is not good for a second connection.

@@ -205,6 +205,7 @@ BEGIN
   AUTORADIOBUTTON "&Actual size, with scroll bars", IDC_SCALE_ACTUAL, 15, 33, 190, 10
   AUTORADIOBUTTON "&Resize the remote screen to the window", IDC_SCALE_RESIZE, 15, 47, 190, 10
   AUTOCHECKBOX "&Start in full screen", IDC_FULL_SCREEN, 7, 74, 200, 10, WS_GROUP | WS_TABSTOP
+  LTEXT "Your administrator selected the gray settings.", IDC_LOCKED, 7, 92, 206, 10, NOT WS_VISIBLE
 END
 
 IDD_CONNECTION_PAGE DIALOGEX 0, 0, 220, 202
@@ -226,6 +227,7 @@ BEGIN
   AUTOCHECKBOX "&Open vnc:// links with SolidVNC", IDC_OPEN_LINKS, 7, 149, 206, 10
   LTEXT "&Encoding:", -1, 7, 168, 40, 10
   COMBOBOX IDC_ENCODING, 50, 166, 70, 110, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+  LTEXT "Your administrator selected the gray settings.", IDC_LOCKED, 128, 166, 85, 18, NOT WS_VISIBLE
   PUSHBUTTON "&Clear the list of last computers", IDC_CLEAR_RECENT, 7, 185, 130, 14
 END
 
@@ -240,6 +242,7 @@ BEGIN
   LTEXT "Access &key:", -1, 7, 63, 44, 10
   EDITTEXT IDC_GATEWAY_KEY, 54, 61, 159, 13, ES_PASSWORD | ES_AUTOHSCROLL
   LTEXT "Not all gateways need an access key.", -1, 54, 77, 159, 10
+  LTEXT "Your administrator selected the gray settings.", IDC_LOCKED, 7, 100, 206, 10, NOT WS_VISIBLE
 END
 
 IDD_COMPUTER_PAGE DIALOGEX 0, 0, 220, 124
