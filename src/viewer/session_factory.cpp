@@ -14,6 +14,7 @@
 #include "solidvnc/rdp/native_session.h"
 #endif
 #include "viewer/computer_name.h"
+#include "viewer/sound_output.h"
 
 namespace solidvnc::viewer {
 namespace {
@@ -33,9 +34,10 @@ std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOpti
     settings.desktopSize = {screen.width & ~1, screen.height};  // RDP needs an even width.
     if (options.require256Bit) settings.minimumKeyBits = kStrongKey;
     settings.clientName = computerName();
+    // A server must not send sound that nobody can hear.
+    settings.sound = options.sound && makeSoundOutput() != nullptr;
 #ifdef SOLIDVNC_RDP
     static_cast<void>(stop);
-    settings.sound = options.sound;
     return std::make_unique<rdp::ClientSession>(server, listener, settings);
 #else
     // FreeRDP is not available for old computers. They also need less data.

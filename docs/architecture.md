@@ -27,8 +27,8 @@ class `Session` of the core, and the protocol makes no difference.
 
 The core has two RDP clients. `SOLIDVNC_RDP` selects `rdp::ClientSession`, which
 uses FreeRDP. Without it, for example for DOS and Windows 95, the program uses
-`rdp::NativeSession`. That is our own code, which has fewer functions now. It
-asks for 16-bit color, because old computers are slow.
+`rdp::NativeSession`. That is our own code, which does not have the newest
+picture encodings yet. It asks for 16-bit color, because old computers are slow.
 
 On Linux and macOS, FreeRDP is in the library `solidvnc-rdp`. FreeRDP and the
 Win32 layer of MFC both have functions with the same names, for example
