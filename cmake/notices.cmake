@@ -32,7 +32,7 @@ function(solidvnc_read_end result file)
   set(${result} "${text}" PARENT_SCOPE)
 endfunction()
 
-# The core gets these four, thus this directory does not have their variables.
+# The core gets these, thus this directory does not have their variables.
 FetchContent_GetProperties(zlib)
 FetchContent_GetProperties(mbedtls)
 FetchContent_GetProperties(zstd)
