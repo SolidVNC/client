@@ -77,9 +77,9 @@ The classic Mac OS has no command line, thus there is no `solidvnc-cli`.
 ## Build with FreeRDP
 
 All programs can connect to Windows Remote Desktop with the RDP client of the
-core. With FreeRDP 3, they also have the sound, the clipboard and a new size
-of the remote screen. Linux and macOS have a package for it. The program then
-needs that package:
+core. With FreeRDP 3, they also have the newest picture encodings, which need
+less data. Linux and macOS have a package for it. The program then needs that
+package:
 
 ```sh
 sudo apt-get install freerdp3-dev  # Ubuntu 24.04 and later
