@@ -14,8 +14,10 @@ add_library(solidvnc_gui STATIC
   viewer_frame.cpp)
 target_link_libraries(solidvnc_gui PUBLIC solidvnc_viewer solidvnc_mfc)
 if(APPLE)
-  target_sources(solidvnc_gui PRIVATE link_receiver.cpp)
+  target_sources(solidvnc_gui PRIVATE system_links_mac.cpp)
   target_link_libraries(solidvnc_gui PUBLIC "-framework CoreServices")
+else()
+  target_sources(solidvnc_gui PRIVATE system_links_other.cpp)
 endif()
 solidvnc_options(solidvnc_gui)
 

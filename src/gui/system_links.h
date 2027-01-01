@@ -8,7 +8,8 @@
 namespace solidvnc::gui {
 
 /**
- * Get the link that made macOS start the program.
+ * Get the link that made macOS start the program. Other systems put it in the
+ * command line, thus there the function gives nothing.
  *
  * macOS does not put a link in the command line. It sends an event after the
  * start, and also when the program already operates. In the second condition,
@@ -19,5 +20,18 @@ namespace solidvnc::gui {
  * @return The link, or nothing if the user started the program.
  */
 std::optional<std::string> receiveLink(const std::function<void()>& takeEvents);
+
+/**
+ * Tell if macOS opens vnc:// links with SolidVNC.
+ * @return Nothing on other systems, because they have their own setting.
+ */
+std::optional<bool> opensLinks();
+
+/**
+ * Select the program for vnc:// links on macOS.
+ * @param on  True for SolidVNC, and false for Screen Sharing of macOS.
+ * @return False if macOS refuses. The application must be on this computer.
+ */
+bool setOpensLinks(bool on);
 
 }  // namespace solidvnc::gui

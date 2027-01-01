@@ -6,9 +6,11 @@ after the answer it must connect to the server of this script.
 
 Usage: python link.py SCREENSHOT.png [APPLICATION]
     APPLICATION  Only for macOS: the path of the .app directory. macOS has its
-                 own program for these links, thus the name is necessary.
+                 own program for these links. Thus the script first selects
+                 SolidVNC in the options window.
 """
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -29,18 +31,55 @@ def programs():
     return [int(number) for number in output.split()]
 
 
-def open_link(port, application):
+def stop_programs():
+    """Stop all quick launchers."""
+    for number in programs():
+        if WINDOWS:
+            subprocess.run(["taskkill", "/F", "/PID", str(number)], check=False)
+        else:
+            os.kill(number, signal.SIGKILL)
+
+
+def select_program(desktop, application, output):
+    """Select SolidVNC for links, with the keyboard, in the options window of macOS.
+
+    Parameters:
+        desktop      The local keyboard.
+        application  The .app directory.
+        output       The path for the screenshot.
+    """
+    subprocess.run(["open", application], check=True)
+    eventually(programs, 60)
+    time.sleep(5)
+    desktop.prepare(SimpleNamespace(pid=programs()[0]), "SolidVNC")
+    time.sleep(1)
+    # Go to Connect, Save, the link to open a file, and the options.
+    for letter in ["Tab"] * 4 + ["space"]:
+        desktop.key(letter)
+    time.sleep(2)
+    desktop.key("Tab", control=True)  # The next page
+    time.sleep(1)
+    # Go to the sixth check box.
+    for letter in ["Tab"] * 5 + ["space"]:
+        desktop.key(letter)
+    time.sleep(1)
+    desktop.screenshot().save(output)
+    desktop.key("Return")
+    time.sleep(2)
+    stop_programs()
+
+
+def open_link(port):
     """Tell the system to open a link to this computer.
 
     Parameters:
-        port         The port of the server.
-        application  The .app directory, or None on Windows.
+        port  The port of the server.
     """
     link = f"vnc://127.0.0.1:{port}/"
     if WINDOWS:
         os.startfile(link)
     else:
-        subprocess.run(["open", "-a", application, link], check=True)
+        subprocess.run(["open", link], check=True)
 
 
 def main(output, application=None):
@@ -60,7 +99,9 @@ def main(output, application=None):
         print(("pass: " if good else "FAIL: ") + name, flush=True)
         failures += not good
 
-    open_link(server.port, application)
+    if application:
+        select_program(desktop, application, output.replace(".png", "-options.png"))
+    open_link(server.port)
     try:
         check("the link starts the program", eventually(programs, 60))
         time.sleep(5)
@@ -72,14 +113,10 @@ def main(output, application=None):
         desktop.key("y")
         check("the answer Yes connects", eventually(lambda: server.updates))
         # macOS gives the next link to the program that already operates.
-        open_link(server.port, application)
+        open_link(server.port)
         check("the next link has its own program", eventually(lambda: len(programs()) == 2))
     finally:
-        for number in programs():
-            if WINDOWS:
-                subprocess.run(["taskkill", "/F", "/PID", str(number)], check=False)
-            else:
-                os.kill(number, 9)
+        stop_programs()
     return 1 if failures else 0
 
 

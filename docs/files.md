@@ -40,7 +40,7 @@ password.
 | --- | --- |
 | Windows | SolidVNC, if no other program had them. To change it, open **Default apps** in the Windows settings. Windows 95 to 2000 have only `vnc://`. |
 | Linux | `xdg-mime default solidvnc-link.desktop x-scheme-handler/vnc` selects SolidVNC. The packages have only `vnc://`. |
-| macOS | macOS opens `vnc://` with its own Screen Sharing. To use SolidVNC for one link, type `open -a "SolidVNC Quick Launcher" vnc://office-pc`. |
+| macOS | macOS opens `vnc://` with its own Screen Sharing. To change it, put the two programs in **Applications**. Then open the options, and select **Open vnc:// links with SolidVNC** on the page **Connection**. Clear it to use Screen Sharing again. |
 
 The system starts `solidvnc --link LINK`. No other arguments are permitted
 with `--link`.

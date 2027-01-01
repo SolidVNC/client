@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 //
-// Only the program for macOS uses this file. Refer to link_receiver.h. Do not
+// The functions of system_links.h for macOS. Do not
 // use MFC here, because its Win32 layer and macOS have functions with the same
 // names.
-#include "gui/link_receiver.h"
+#include "gui/system_links.h"
 
 #include <CoreServices/CoreServices.h>
 
 #include <chrono>
+#include <memory>
 #include <thread>
 
 #include "gui/process.h"
@@ -57,6 +58,12 @@ OSErr onLink(const AppleEvent* event, AppleEvent*, SInt32) {
     return noErr;
 }
 
+/** The protocol of the links. */
+const CFStringRef kProtocol = CFSTR("vnc");
+
+/** The quick launcher, which opens the links. packaging/macos/build.sh has the same name. */
+const CFStringRef kLauncher = CFSTR("io.github.solidvnc.launcher");
+
 /** Learn that the user started the program without a link. */
 OSErr onOpen(const AppleEvent*, AppleEvent*, SInt32) {
     start.complete = true;
@@ -75,6 +82,16 @@ std::optional<std::string> receiveLink(const std::function<void()>& takeEvents) 
     }
     start.complete = true;
     return start.link;
+}
+
+std::optional<bool> opensLinks() {
+    const std::unique_ptr<const __CFString, decltype(&CFRelease)> program(
+        LSCopyDefaultHandlerForURLScheme(kProtocol), &CFRelease);
+    return program && CFStringCompare(program.get(), kLauncher, kCFCompareCaseInsensitive) == kCFCompareEqualTo;
+}
+
+bool setOpensLinks(bool on) {
+    return LSSetDefaultHandlerForURLScheme(kProtocol, on ? kLauncher : CFSTR("com.apple.ScreenSharing")) == noErr;
 }
 
 }  // namespace solidvnc::gui

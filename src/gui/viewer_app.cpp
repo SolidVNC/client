@@ -5,7 +5,7 @@
 #include <shellapi.h>
 
 #include "gui/dialogs.h"
-#include "gui/link_receiver.h"
+#include "gui/system_links.h"
 #include "gui/text.h"
 #include "gui/viewer_frame.h"
 #include "viewer/files.h"
@@ -57,7 +57,6 @@ BOOL ViewerApp::InitInstance() {
     const std::vector<std::string> arguments = programArguments();
     try {
         std::optional<std::string> link = viewer::linkFromArguments(arguments);
-#ifdef __APPLE__
         if (arguments.empty()) {
             GetSystemMetrics(SM_CXSCREEN);  // This starts the connection to the window system.
             link = receiveLink([] {
@@ -65,7 +64,6 @@ BOOL ViewerApp::InitInstance() {
                 PeekMessage(&message, nullptr, 0, 0, PM_NOREMOVE);
             });
         }
-#endif
         if (link) {
             openLink(*link);
             return FALSE;

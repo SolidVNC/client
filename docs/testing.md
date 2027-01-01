@@ -88,7 +88,8 @@ know, and the program stops. With Wine, use a server that has only TLS.
 `tests/packaging` has one script for each system. A script installs the
 package, operates the programs and removes the package. Use the scripts only
 on a computer that you do not need, because they change the system. On
-Windows and macOS, `tests/gui/link.py` also opens a `vnc://` link.
+Windows and macOS, `tests/gui/link.py` also opens a `vnc://` link. On macOS, it first selects
+SolidVNC for these links in the options window.
 
 ```sh
 sh tests/packaging/linux.sh solidvnc_0.1.0_amd64.deb
