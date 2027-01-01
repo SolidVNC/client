@@ -18,6 +18,8 @@ import sys
 import time
 from types import SimpleNamespace
 
+from PIL import Image
+
 from smoke import MacDesktop, Server, WindowsDesktop, eventually
 
 WINDOWS = sys.platform == "win32"
@@ -42,11 +44,12 @@ def stop_programs():
             os.kill(number, signal.SIGKILL)
 
 
-def describe(desktop):
+def describe(desktop, options):
     """Write the state of macOS to the log, to find the cause of a failure.
 
     Parameters:
         desktop  The local screen.
+        options  The picture of the options window.
     """
     script = ('tell application "System Events" to get {name, name of windows} of '
               "(every process whose background only is false)")
@@ -54,11 +57,12 @@ def describe(desktop):
                     ["defaults", "read", "com.apple.LaunchServices/com.apple.launchservices.secure", "LSHandlers"]):
         result = subprocess.run(command, capture_output=True, text=True, check=False)
         print(result.stdout + result.stderr, flush=True)
-    picture = desktop.screenshot().convert("L")
-    picture.thumbnail((800, 800))
-    data = io.BytesIO()
-    picture.quantize(8).save(data, "PNG", optimize=True)
-    print("picture:", base64.b64encode(data.getvalue()).decode(), flush=True)
+    for picture in (Image.open(options), desktop.screenshot()):
+        small = picture.convert("L")
+        small.thumbnail((800, 800))
+        data = io.BytesIO()
+        small.quantize(8).save(data, "PNG", optimize=True)
+        print("picture:", base64.b64encode(data.getvalue()).decode(), flush=True)
 
 
 def select_program(desktop, application, output):
@@ -78,17 +82,13 @@ def select_program(desktop, application, output):
     for letter in ["Tab"] * 4 + ["space"]:
         desktop.key(letter)
     time.sleep(2)
-    desktop.key("Tab", control=True)  # The next page
-    time.sleep(1)
-    # Go to the sixth check box.
-    for letter in ["Tab"] * 5 + ["space"]:
+    # Go to the names of the pages, select the second page, and go to its sixth check box.
+    for letter in ["Tab"] * 4 + ["Right"] + ["Tab"] * 6 + ["space"]:
         desktop.key(letter)
     time.sleep(1)
     desktop.screenshot().save(output)
-    describe(desktop)
     desktop.key("Return")
     time.sleep(2)
-    describe(desktop)
     stop_programs()
 
 
@@ -122,8 +122,9 @@ def main(output, application=None):
         print(("pass: " if good else "FAIL: ") + name, flush=True)
         failures += not good
 
+    options = output.replace(".png", "-options.png")
     if application:
-        select_program(desktop, application, output.replace(".png", "-options.png"))
+        select_program(desktop, application, options)
     open_link(server.port)
     try:
         check("the link starts the program", eventually(programs, 60))
@@ -139,6 +140,8 @@ def main(output, application=None):
         open_link(server.port)
         check("the next link has its own program", eventually(lambda: len(programs()) == 2))
     finally:
+        if failures and application:
+            describe(desktop, options)
         stop_programs()
     return 1 if failures else 0
 

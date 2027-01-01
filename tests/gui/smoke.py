@@ -183,7 +183,6 @@ class MacDesktop(Desktop):
         self.graphics.CGEventCreateKeyboardEvent.restype = ctypes.c_void_p
         self.graphics.CGEventCreateKeyboardEvent.argtypes = [
             ctypes.c_void_p, ctypes.c_uint16, ctypes.c_bool]
-        self.graphics.CGEventSetFlags.argtypes = [ctypes.c_void_p, ctypes.c_uint64]
         self.graphics.CGEventPost.argtypes = [ctypes.c_uint32, ctypes.c_void_p]
         self.graphics.CGMainDisplayID.restype = ctypes.c_uint32
         self.graphics.CGDisplayPixelsWide.restype = ctypes.c_size_t
@@ -211,11 +210,10 @@ class MacDesktop(Desktop):
             self.graphics.CGEventPost(0, event)
             time.sleep(0.2)
 
-    def key(self, letter, control=False):
-        codes = {"a": 0, "y": 16, "Return": 36, "Tab": 48, "space": 49}
+    def key(self, letter):
+        codes = {"a": 0, "y": 16, "Return": 36, "Tab": 48, "space": 49, "Right": 124}
         for down in (True, False):
             event = self.graphics.CGEventCreateKeyboardEvent(None, codes[letter], down)
-            self.graphics.CGEventSetFlags(event, 0x40000 if control else 0)
             self.graphics.CGEventPost(0, event)
             time.sleep(0.1)
 
