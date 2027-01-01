@@ -8,6 +8,8 @@ each change, and these links always get the newest files:
 | --- | --- |
 | Windows 95 to 11 | [SolidVNC-Setup.exe](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC-Setup.exe) |
 | macOS 11 and later | [SolidVNC.dmg](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC.dmg) |
+| Mac OS X 10.4 to macOS 10.15 | [SolidVNC-MacOSX.dmg](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC-MacOSX.dmg) |
+| System 7 to Mac OS 9 | [SolidVNC-Classic-Mac.bin](https://github.com/SolidVNC/client/releases/download/latest/SolidVNC-Classic-Mac.bin) |
 | Debian and Ubuntu | [Intel and AMD](https://github.com/SolidVNC/client/releases/download/latest/solidvnc_amd64.deb), [ARM](https://github.com/SolidVNC/client/releases/download/latest/solidvnc_arm64.deb) |
 | Fedora and openSUSE | [Intel and AMD](https://github.com/SolidVNC/client/releases/download/latest/solidvnc.x86_64.rpm), [ARM](https://github.com/SolidVNC/client/releases/download/latest/solidvnc.aarch64.rpm) |
 | Other Linux systems | [Intel and AMD](https://github.com/SolidVNC/client/releases/download/latest/solidvnc-linux-x86_64.tar.gz), [ARM](https://github.com/SolidVNC/client/releases/download/latest/solidvnc-linux-aarch64.tar.gz) |
@@ -53,6 +55,19 @@ processors.
 
 macOS can ask if SolidVNC may find devices on your local network. Permit it,
 or SolidVNC cannot connect to the computers near you.
+
+### Mac OS X 10.4 to macOS 10.15
+
+`SolidVNC-VERSION-MacOSX.dmg` is for the older systems, on PowerPC and Intel
+processors. Use it as the disk image for macOS 11.
+
+We tested only the 64-bit part, which operates on macOS 10.13 and later. The
+parts for PowerPC and 32-bit Intel processors have no test on a Mac yet.
+
+### Classic Mac OS
+
+`SolidVNC-VERSION-Classic-Mac.bin` is for System 7 to Mac OS 9.
+[How to use it on the classic Mac OS](classic-mac.md) tells how to install it.
 
 ## Linux
 

@@ -306,6 +306,7 @@ def main():
     parser.add_argument("--core", type=pathlib.Path, required=True, help="the source of SolidVNC core")
     parser.add_argument("--sysroot", type=pathlib.Path, default=pathlib.Path(retro, "sysroots", "macos-classic"))
     parser.add_argument("--settings", help="a directory with files for the folder of the settings")
+    parser.add_argument("--first-start", action="store_true", help="the encryption has no random numbers yet")
     parser.add_argument("--timeout", type=int, default=300, help="the time limit in seconds")
     parser.add_argument("program")
     parser.add_argument("steps", nargs="*")
@@ -313,7 +314,7 @@ def main():
     specification = importlib.util.spec_from_file_location("run", arguments.core / "tests/classic/run.py")
     run = importlib.util.module_from_spec(specification)
     specification.loader.exec_module(run)
-    files = run.read_files(None, None)
+    files = {} if arguments.first_start else run.read_files(None, None)
     for path in pathlib.Path(arguments.settings).iterdir() if arguments.settings else []:
         files[f"SolidVNC:{path.name}"] = bytearray(path.read_bytes())
     threading.Thread(target=supply_steps, args=(arguments.steps,), daemon=True).start()

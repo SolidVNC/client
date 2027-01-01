@@ -6,7 +6,6 @@
 | --- | --- | --- |
 | `src/viewer` | All behavior that needs no window | [SolidVNC core](https://github.com/solidvnc/core) |
 | `src/cli` | `solidvnc-cli`, the command-line viewer | `src/viewer` |
-| `src/dos` | The memory allocator for DOS | |
 | `src/gui` | `solidvnc`, the quick launcher, `solidvnc-manager`, the connection manager, and the viewer window | `src/viewer`, MFC |
 
 All programs share the options, the settings, the saved computers, the
@@ -54,8 +53,8 @@ gateway and the sign-in in the web browser use it.
 ## Sound
 
 `SoundOutput` plays the sound of the server. Each system has a class for its
-sound device: `waveOut` on Windows, an audio queue on macOS, and ALSA on
-Linux. DOS has none. If there is no device, `ViewerConnection` tells the
+sound device: `waveOut` on Windows, an audio queue on macOS, an
+audio unit on Mac OS X 10.4, and ALSA on Linux. DOS and the classic Mac OS have none. If there is no device, `ViewerConnection` tells the
 server to keep its sound.
 
 The network thread gives the samples to the device, and never waits for it.
@@ -250,8 +249,27 @@ differences from the other systems are:
   can need some seconds.
 - `RandomDialog` collects random numbers one time. The core tells
   [the reason](https://github.com/solidvnc/core/blob/main/docs/encryption.md#random-numbers-on-dos).
-- `BlockHeap` replaces the memory functions of the C library, which look at
-  each free block. Refer to [Benchmarks](benchmarks.md#memory-on-dos).
+- The core replaces the memory functions of the C library. Refer to its
+  [benchmarks](https://github.com/solidvnc/core/blob/main/docs/benchmarks.md#memory-on-old-systems).
+
+## Old Macs
+
+On the classic Mac OS, MFC draws the windows itself and copies them to the
+screen. The differences from the other systems are:
+
+- The connection manager opens the viewer in the same program, as on DOS. Thus
+  the package has only this program.
+- The threads are cooperative. A thread operates until it waits.
+- `RandomDialog` collects random numbers one time, as on DOS.
+
+`BitmapFormat` describes pixels to Windows functions. The processors 68k and
+PowerPC have the highest byte of a number first, but a Windows bitmap has the
+lowest byte first. `BitmapFormat` gives the position of each color, thus the
+program does not change the pixels.
+
+On Mac OS X 10.4 to 10.14, the programs are the same as on macOS. They use the
+[RDP client of the core](https://github.com/solidvnc/core/blob/main/docs/rdp.md),
+because there is no FreeRDP for these systems.
 
 ## Known limits
 
