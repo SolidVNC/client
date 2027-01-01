@@ -59,7 +59,10 @@ names.
 | `require-256-bit` | `yes`, `no` | `no` | Refuse a server without a certificate and 256-bit encryption |
 | `scaling` | `fit`, `actual`, `resize` | `fit` | Refer to the list below |
 | `preview` | `yes`, `no` | `yes` | Keep a small picture of the screen of a saved computer |
-| `encoding` | `auto`, `tight`, `zrle`, `trle`, `zlib`, `hextile`, `rre`, `raw` | `auto` | How the server sends the picture |
+| `encoding` | `auto`, `zstd`, `tight`, `zrle`, `trle`, `zlib`, `hextile`, `rre`, `raw` | `auto` | How the server sends the picture |
+
+Only SolidVNC servers have the encoding `zstd`. With `auto`, they use it when
+they can. Other servers use a different encoding.
 
 - `fit` makes the picture as large as the window.
 - `actual` shows each remote pixel as one local pixel.

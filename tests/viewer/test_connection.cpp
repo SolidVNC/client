@@ -152,6 +152,26 @@ TEST_CASE("ViewerConnection gives the events and the picture") {
     viewer.connection.flush();
 }
 
+TEST_CASE("Each encoding gives the correct picture") {
+    for (const std::string& name : optionValues(*findOption("encoding"))) {
+        if (name == ViewerOptions{}.encoding) continue;
+        CAPTURE(name);
+        LocalServer server;
+        ViewerOptions options;
+        options.encoding = name;
+        TestViewer viewer(server.address(), options);
+        acceptViewer(server);
+        viewer.next<event::Connected>();
+        const Framebuffer screen = test::blockScreen(kScreen, 5, 1);
+        const Rect full{0, 0, kScreen.width, kScreen.height};
+        const auto encoder = test::makeEncoder(encodingList(name).back());
+        server.send(ServerScript().update(1).pixels(*encoder, screen, full));
+        viewer.nextDamage();
+        CHECK(viewer.connection.picture().read(
+            [&](const Framebuffer& picture) { return test::samePicture(picture, screen); }));
+    }
+}
+
 TEST_CASE("ViewerConnection sends the input in the correct sequence") {
     LocalServer server;
     TestViewer viewer(server.address());

@@ -7,7 +7,7 @@ add_library(solidvnc_client_test_support STATIC
   support/local_server.cpp)
 target_include_directories(solidvnc_client_test_support PUBLIC support ${core_support}
   PRIVATE ${solidvnc_core_SOURCE_DIR}/src/rfb)
-target_link_libraries(solidvnc_client_test_support PUBLIC solidvnc_viewer PRIVATE solidvnc_zlib)
+target_link_libraries(solidvnc_client_test_support PUBLIC solidvnc_viewer PRIVATE solidvnc_zlib solidvnc_zstd)
 if(WIN32)
   target_link_libraries(solidvnc_client_test_support PRIVATE wsock32)
 endif()
