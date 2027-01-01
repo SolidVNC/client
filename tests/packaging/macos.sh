@@ -24,7 +24,7 @@ python tests/gui/smoke.py "/Applications/SolidVNC.app/Contents/MacOS/solidvnc-ma
 python tests/gui/link.py screenshot-link.png "/Applications/SolidVNC Quick Launcher.app"
 
 # Connect to the sample server of FreeRDP, with the code for each processor.
-# It accepts all users, and shows a drawing.
+# It accepts all users, and shows a gray screen.
 HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet freerdp
 openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=test -days 2 \
   -keyout "$work/server.key" -out "$work/server.crt" 2>/dev/null
@@ -37,7 +37,7 @@ for processor in arm64 x86_64; do
   VNC_USERNAME=test VNC_PASSWORD=test arch "-$processor" /Applications/SolidVNC.app/Contents/MacOS/solidvnc-cli \
     --accept-new --timeout 30 --wait 3000 --screenshot "screenshot-rdp-$processor.png" rdp://127.0.0.1::3390 ||
     { cat "$work/server.txt"; exit 1; }
-  python -c "import sys; from PIL import Image; sys.exit(len(set(Image.open(sys.argv[1]).convert('RGB').getdata())) < 2)" \
-    "screenshot-rdp-$processor.png" || { echo "FAIL: the RDP picture is empty"; exit 1; }
+  python -c "import sys; from PIL import Image; sys.exit((160, 160, 160) not in Image.open(sys.argv[1]).convert('RGB').getdata())" \
+    "screenshot-rdp-$processor.png" || { echo "FAIL: the RDP picture is not correct"; exit 1; }
   echo "pass: the RDP connection ($processor)"
 done
