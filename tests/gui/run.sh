@@ -545,6 +545,7 @@ connect_solidvnc() {
 # Parameters:
 #   $1...  The parameters of the server.
 reach_solidvnc() {
+  rm -f address.txt  # Do not read the address of the server before this one.
   "$TEST_SERVER" "$@" >address.txt &
   eventually received address.txt ::
   start "$(cat address.txt)"
