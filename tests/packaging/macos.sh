@@ -19,3 +19,4 @@ done
 "$work/copy/SolidVNC.app/Contents/MacOS/solidvnc-cli" --version
 python tests/gui/smoke.py "$work/copy/SolidVNC Quick Launcher.app/Contents/MacOS/solidvnc" screenshot.png
 python tests/gui/smoke.py "$work/copy/SolidVNC.app/Contents/MacOS/solidvnc-manager" screenshot-manager.png
+python tests/gui/link.py screenshot-link.png "$work/copy/SolidVNC Quick Launcher.app"

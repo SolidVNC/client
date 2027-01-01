@@ -9,8 +9,8 @@
 #          with .exe starts with Wine. The connection manager must be in the
 #          same directory.
 #   $2     The directory for the screenshots.
-#   $3...  Optional. The parts of the test: launcher viewer sizes certificate
-#          manager.
+#   $3...  Optional. The parts of the test: launcher link viewer sizes
+#          certificate manager.
 #          The default is all of these. One more part, rdp, is only for a
 #          program with RDP. It needs the FreeRDP shadow server.
 #
@@ -44,7 +44,7 @@ fi
 # operate at the same time, because each part has its own screens. But Wine
 # can use only one screen at a time.
 if [ $# -ne 1 ]; then
-  [ $# -gt 0 ] || set -- launcher viewer sizes certificate manager
+  [ $# -gt 0 ] || set -- launcher link viewer sizes certificate manager
   logs=$(mktemp -d)
   for part in "$@"; do
     "$0" "$program" "$shots" "$part" >"$logs/$part" 2>&1 &
@@ -274,6 +274,28 @@ test_launcher() {
   check "a link to a last computer connects" eventually window '^Sign in$'
   user key Escape
   user key Return
+}
+
+# Operate a link as the system does.
+test_link() {
+  start --link "vnc://localhost:$port/"
+  check "a link gives a question" eventually window '^SolidVNC$|^solidvnc$'
+  shot link
+  user key Return
+  check "the usual answer is No" eventually ended
+  start --link "vnc://localhost:$port/" --view-only
+  eventually window '^SolidVNC$|^solidvnc$'
+  settle
+  user key Return
+  check "a link with more arguments does not connect" eventually ended
+  start --link "vnc://localhost:$port/"
+  eventually window '^SolidVNC$|^solidvnc$'
+  settle
+  user key alt+y
+  check "the answer Yes connects" eventually window '^Sign in$'
+  user key Escape
+  eventually window '^SolidVNC$'
+  user key Escape
 }
 
 test_viewer() {

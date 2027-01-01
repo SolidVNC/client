@@ -14,6 +14,9 @@ remembers the last computers for you.
 
 <p align="center"><img src="docs/images/launcher.png" alt="The start window, with a field for the computer and links to the last computers" width="490"></p>
 
+**It opens links.** Select a `vnc://` link on a web page, and SolidVNC asks you
+and then connects.
+
 **It works with the VNC servers that you have.** We test each change with a
 TigerVNC server.
 

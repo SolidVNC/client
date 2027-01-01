@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=SolidVNC
+Comment=Connect to the computer in a link
+Exec=solidvnc --link %u
+Icon=solidvnc
+Terminal=false
+NoDisplay=true
+MimeType=@link_types@

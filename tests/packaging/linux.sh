@@ -29,6 +29,7 @@ fi
 
 solidvnc-cli --version
 desktop-file-validate /usr/share/applications/solidvnc*.desktop
+grep -q x-scheme-handler/vnc /usr/share/applications/solidvnc-link.desktop
 # Containers do not install documents, thus look only at the list.
 $list | grep -q /usr/share/doc/solidvnc/third-party.txt
 

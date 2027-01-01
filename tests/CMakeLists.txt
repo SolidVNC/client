@@ -30,6 +30,7 @@ solidvnc_test(viewer
   viewer/test_computer_list.cpp
   viewer/test_connection.cpp
   viewer/test_keyboard.cpp
+  viewer/test_link.cpp
   viewer/test_picture.cpp
   viewer/test_settings.cpp
   viewer/test_shape.cpp

@@ -27,6 +27,12 @@ struct ServerAddress {
  */
 ServerAddress parseServerAddress(std::string_view text);
 
+/**
+ * Write an address in a form that parseServerAddress() reads.
+ * @param address  The address.
+ */
+std::string formatServerAddress(const ServerAddress& address);
+
 /** Tell if this program can connect to RDP servers. It is an option of the build. */
 bool hasRdp() noexcept;
 

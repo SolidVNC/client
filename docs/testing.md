@@ -25,6 +25,7 @@ tests/gui/run.sh build/src/gui/solidvnc screenshots
 | Part | Contents |
 | --- | --- |
 | `launcher` | Type an address and a password, use the list of computers, and save a computer |
+| `link` | A `vnc://` link, its question, and a link with more arguments |
 | `viewer` | Picture, keyboard, mouse, clipboard, menu and full screen |
 | `sizes` | The three scaling modes |
 | `certificate` | An encrypted connection, a new certificate and a changed one |
@@ -86,7 +87,8 @@ know, and the program stops. With Wine, use a server that has only TLS.
 
 `tests/packaging` has one script for each system. A script installs the
 package, operates the programs and removes the package. Use the scripts only
-on a computer that you do not need, because they change the system.
+on a computer that you do not need, because they change the system. On
+Windows and macOS, `tests/gui/link.py` also opens a `vnc://` link.
 
 ```sh
 sh tests/packaging/linux.sh solidvnc_0.1.0_amd64.deb

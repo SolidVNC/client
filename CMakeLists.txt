@@ -33,6 +33,7 @@ add_library(solidvnc_viewer STATIC
   src/viewer/options.cpp
   src/viewer/scaler.cpp
   src/viewer/server_address.cpp
+  src/viewer/server_link.cpp
   src/viewer/server_trust.cpp
   src/viewer/session_factory.cpp
   src/viewer/thumbnail.cpp

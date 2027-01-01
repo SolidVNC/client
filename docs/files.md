@@ -20,6 +20,31 @@ information about `rdp://`.
 You can also give the name of a saved computer, or the path of a connection
 file. If a name has spaces, put it between quotation marks.
 
+## Links
+
+The installer makes SolidVNC the program for links that start with `vnc://`
+and `rdp://`, for example on a web page:
+
+| Link | Connects to |
+| --- | --- |
+| `vnc://office-pc` | Port 5900 |
+| `vnc://office-pc:5901` | Port 5901 |
+| `rdp://office-pc` | Port 3389 |
+| `rdp://full%20address=s:office-pc:3390` | Port 3390. Microsoft uses this form. |
+
+In a link, the number is always a port, and not a display. The program asks
+you before it connects. It ignores all other data in the link, for example a
+password.
+
+| System | The program for the links |
+| --- | --- |
+| Windows | SolidVNC, if no other program had them. To change it, open **Default apps** in the Windows settings. Windows 95 to 2000 have only `vnc://`. |
+| Linux | `xdg-mime default solidvnc-link.desktop x-scheme-handler/vnc` selects SolidVNC. The packages have only `vnc://`. |
+| macOS | macOS opens `vnc://` with its own Screen Sharing. To use SolidVNC for one link, type `open -a "SolidVNC Quick Launcher" vnc://office-pc`. |
+
+The system starts `solidvnc --link LINK`. No other arguments are permitted
+with `--link`.
+
 ## Options
 
 The command line, the connection files and the settings file use the same

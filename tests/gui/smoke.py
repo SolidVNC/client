@@ -211,7 +211,7 @@ class MacDesktop(Desktop):
             time.sleep(0.2)
 
     def key(self, letter):
-        codes = {"a": 0, "Return": 36}
+        codes = {"a": 0, "y": 16, "Return": 36}
         for down in (True, False):
             event = self.graphics.CGEventCreateKeyboardEvent(None, codes[letter], down)
             self.graphics.CGEventPost(0, event)

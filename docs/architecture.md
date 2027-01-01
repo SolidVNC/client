@@ -113,6 +113,13 @@ To use the appearance in a new window that is not a dialog:
 2. In `OnCreate`, call `fonts_.create(messageFont())`.
 3. Set `band_`. Put your own controls after `bandLogoWidth()`.
 
+## Links
+
+Windows and Linux put a link in the command line, after `--link`.
+`parseLink()` reads it. macOS sends an event, and `receiveLink()` waits for
+it at the start of the program. For each subsequent link, the program starts
+itself again.
+
 ## Keyboard
 
 The core sends X11 key symbols. `keyboard.cpp` changes the Windows key codes

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #include "viewer/server_address.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -35,6 +36,17 @@ ServerAddress parseServerAddress(std::string_view text) {
         if (prefix == info.prefix) return {info.protocol, parseEndpoint(text.substr(end + 3), info.port)};
     }
     throw std::invalid_argument("An address can start only with vnc:// or rdp://.");
+}
+
+std::string formatServerAddress(const ServerAddress& address) {
+    const auto& info = *std::find_if(kProtocols.begin(), kProtocols.end(),
+                                     [&](const ProtocolInfo& item) { return item.protocol == address.protocol; });
+    std::string text;
+    if (info.protocol != kProtocols[0].protocol) text = info.prefix;
+    const std::string& host = address.endpoint.host;
+    text += host.find(':') == std::string::npos ? host : "[" + host + "]";
+    if (address.endpoint.port != info.port) text += "::" + std::to_string(address.endpoint.port);
+    return text;
 }
 
 bool hasRdp() noexcept {

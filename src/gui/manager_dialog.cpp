@@ -6,6 +6,7 @@
 
 #include "gui/computer_dialog.h"
 #include "gui/dialogs.h"
+#include "gui/process.h"
 #include "gui/text.h"
 #include "gui/viewer_app.h"
 #include "viewer/files.h"
@@ -40,13 +41,6 @@ constexpr int kNoPicture = 0;
  */
 std::string countText(std::size_t count) {
     return std::to_string(count) + (count == 1 ? " computer" : " computers");
-}
-
-/** Get the path of this program. */
-std::string programPath() {
-    TCHAR path[1024] = {};
-    GetModuleFileName(nullptr, path, static_cast<DWORD>(std::size(path) - 1));
-    return fromCString(path);
 }
 
 }  // namespace
@@ -433,20 +427,10 @@ void ManagerDialog::OnConnect() {
 }
 
 void ManagerDialog::connect(const std::string& computer) {
-    const std::string program = programPath();
-    CString line = toCString(viewer::quoteArgument(program) + " " + viewer::quoteArgument(computer));
-    STARTUPINFO start{};
-    start.cb = sizeof start;
-    PROCESS_INFORMATION process{};
-    const BOOL good = CreateProcess(toCString(program), line.GetBuffer(), nullptr, nullptr, FALSE, 0, nullptr,
-                                    nullptr, &start, &process);
-    line.ReleaseBuffer();
-    if (!good) {
+    if (!startProgram({computer})) {
         AfxMessageBox(_T("The program cannot open the viewer window."));
         return;
     }
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
     const viewer::SavedConnection* saved = computers_.find(computer);
     if (saved != nullptr && std::find(opened_.begin(), opened_.end(), saved->address) == opened_.end()) {
         opened_.push_back(saved->address);

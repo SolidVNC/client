@@ -50,6 +50,12 @@ make_application() {
   done
   sed -e "s/@NAME@/$name/; s/@IDENTIFIER@/$identifier/; s/@PROGRAM@/$program/; s/@VERSION@/$version/" \
     "$source/packaging/macos/Info.plist.in" >"$contents/Info.plist"
+  # Only the quick launcher opens links.
+  if [ "$program" = solidvnc ]; then
+    plutil -insert CFBundleURLTypes -json \
+      '[{"CFBundleURLName": "SolidVNC link", "CFBundleTypeRole": "Viewer", "CFBundleURLSchemes": ["vnc"]}]' \
+      "$contents/Info.plist"
+  fi
   cp "$source/packaging/macos/solidvnc.icns" "$source/LICENSE" "$source/COPYRIGHT.md" \
     "$programs/third-party.txt" "$contents/Resources/"
   sign "$image/$name.app"
