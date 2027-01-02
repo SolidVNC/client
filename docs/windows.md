@@ -263,7 +263,11 @@ with **Open a file** in the quick launcher.
 To connect to a Windows computer with its own remote desktop function (RDP),
 type `rdp://` before the address, for example `rdp://office-pc`. Use the
 user name and the password of your account on that computer. For an account
-in a domain, type `DOMAIN\user`.
+in a domain, type `DOMAIN\user`. On Windows and Linux, the program then uses
+Kerberos if the domain has it.
+
+If an administrator has a group of servers with one address, the program
+connects to the server that the group selects.
 
 On the Windows computer, **Remote Desktop** must be on. The Home editions of
 Windows do not have this function.
@@ -272,6 +276,7 @@ All systems can do this, also DOS and Windows 95.
 
 The remote screen gets the size that is the best for your screen when you
 connect. Printers, disks and gateways are not available.
+Old computers use fewer colors, because this is faster.
 
 Your computer plays the sound of the Windows computer. To keep the sound on
 the Windows computer, clear **Play the sound of a Windows Remote Desktop

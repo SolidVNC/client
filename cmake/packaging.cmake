@@ -8,13 +8,6 @@ include(GNUInstallDirs)
 set(doc "${CMAKE_INSTALL_DATADIR}/doc/solidvnc")
 set(packaging "${PROJECT_SOURCE_DIR}/packaging")
 install(TARGETS solidvnc solidvnc-manager solidvnc-cli RUNTIME)
-if(SOLIDVNC_RDP)
-  # Only these programs use the library, thus it has a directory of its own.
-  set(private "${CMAKE_INSTALL_LIBDIR}/solidvnc")
-  install(TARGETS solidvnc_client_rdp LIBRARY DESTINATION "${private}")
-  file(RELATIVE_PATH path "/${CMAKE_INSTALL_BINDIR}" "/${private}")
-  set_target_properties(solidvnc solidvnc-manager solidvnc-cli PROPERTIES INSTALL_RPATH "$ORIGIN/${path}")
-endif()
 # The system starts the program in this file for a link. The menu does not show it.
 install(FILES "${packaging}/linux/solidvnc-link.desktop" "${packaging}/linux/solidvnc.desktop" "${packaging}/linux/solidvnc-manager.desktop"
   DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
@@ -42,7 +35,6 @@ set(CPACK_GENERATOR DEB RPM TGZ)
 set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 set(CPACK_DEBIAN_PACKAGE_SECTION net)
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS_PRIVATE_DIRS "${CMAKE_BINARY_DIR}")  # The library for RDP.
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "libx11-6, libxext6")
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libxcursor1, libxfixes3, libxinerama1, libxrandr2, gstreamer1.0-plugins-bad")  # The last one is for video.
 

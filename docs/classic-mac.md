@@ -58,7 +58,6 @@ full.
   68040, and Mac OS 9.2.1 on a PowerPC. We did not test it on a real Mac. Tell us
   what you find.
 - There is no sound and no printing.
-- RDP computers use the RDP client of SolidVNC. It has fewer functions than
-  the one on new computers.
+- RDP computers show 65,000 colors, because this is faster.
 - There is no command-line program.
 - A 68k Mac is slow. Select a smaller remote screen, or the scaling `actual`.

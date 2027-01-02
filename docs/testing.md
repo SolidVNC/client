@@ -39,7 +39,7 @@ tests/gui/run.sh build/src/gui/solidvnc screenshots
 | `manager` | Add, find, change and delete saved computers, and connect to them |
 
 One more part, `rdp`, tests an RDP connection. It is not in the default list,
-because it needs a program with RDP and the server of FreeRDP:
+because it needs the server of FreeRDP:
 
 ```sh
 sudo apt-get install freerdp3-shadow-x11
@@ -172,8 +172,8 @@ on a computer that you do not need, because they change the system. On
 Windows and macOS, `tests/gui/link.py` also opens a `vnc://` link. On macOS, it first selects
 SolidVNC for these links in the options window.
 
-The scripts for Linux and macOS also connect to an RDP server of FreeRDP. On
-Linux, they do this only on Debian and Ubuntu, if the system has that server.
+On Debian and Ubuntu, the script for Linux also connects to an RDP server of
+FreeRDP, if the system has that server.
 
 ```sh
 sh tests/packaging/linux.sh solidvnc_0.1.0_amd64.deb

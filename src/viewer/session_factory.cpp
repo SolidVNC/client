@@ -7,13 +7,9 @@
 #include "solidvnc/base/error.h"
 #include "solidvnc/base/tcp_stream.h"
 #include "solidvnc/ica/client_session.h"
+#include "solidvnc/rdp/client_session.h"
 #include "solidvnc/rfb/client_session.h"
 #include "solidvnc/video/video_codec.h"
-#ifdef SOLIDVNC_RDP
-#include "solidvnc/rdp/client_session.h"
-#else
-#include "solidvnc/rdp/native_session.h"
-#endif
 #include "viewer/computer_name.h"
 #include "viewer/sound_output.h"
 
@@ -37,17 +33,14 @@ std::unique_ptr<Session> makeRdpSession(const Endpoint& server, const ViewerOpti
     settings.clientName = computerName();
     // A server must not send sound that nobody can hear.
     settings.sound = options.sound && makeSoundOutput() != nullptr;
-#ifdef SOLIDVNC_RDP
-    static_cast<void>(stop);
-    return std::make_unique<rdp::ClientSession>(server, listener, settings);
-#else
-    // FreeRDP is not available for telephones and old computers. The old ones also need less data.
-#if !defined(__ANDROID__) && !defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)
-    settings.colorBits = 16;
+#ifdef SOLIDVNC_SLOW_COMPUTER
+    settings.colorBits = 16;  // This needs less data and less time.
 #endif
-    return std::make_unique<rdp::NativeSession>(TcpStream::connect(server, kConnectTime, &stop), server.host,
-                                                listener, settings);
-#endif
+    // The server can send the user to a different computer, thus the session makes the connections.
+    const auto connect = [&stop](const Endpoint& endpoint) {
+        return TcpStream::connect(endpoint, kConnectTime, &stop);
+    };
+    return std::make_unique<rdp::ClientSession>(server, connect, listener, settings);
 }
 
 /**

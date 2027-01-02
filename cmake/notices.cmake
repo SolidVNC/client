@@ -51,16 +51,6 @@ solidvnc_add_notice("EFF large word list"
 License: Creative Commons Attribution 4.0 International,\n\
 https://creativecommons.org/licenses/by/4.0/\n\
 SolidVNC changed only the format of the list.")
-if(SOLIDVNC_RDP AND (SOLIDVNC_FREERDP_ROOT OR SOLIDVNC_RDP_LIBRARY))
-  # The programs contain these. For other builds, the system supplies them.
-  solidvnc_add_notice("FreeRDP (changed by SolidVNC)"
-    "Copyright the FreeRDP contributors, https://www.freerdp.com\n\
-License: Apache-2.0. The text is in the notice of Mbed TLS.")
-  solidvnc_add_notice("OpenSSL"
-    "Copyright 1998-2026 The OpenSSL Project Authors, https://www.openssl.org\n\
-Copyright 1995-1998 Eric A. Young, Tim J. Hudson\n\
-License: Apache-2.0. The text is in the notice of Mbed TLS.")
-endif()
 if(SOLIDVNC_GUI)
   file(READ "${mfc_SOURCE_DIR}/LICENSE" text)
   solidvnc_add_notice("clang-retro MFC (changed by SolidVNC)" "${text}")

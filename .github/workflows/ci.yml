@@ -68,7 +68,7 @@ jobs:
       matrix:
         include:
           - { name: gcc, cc: gcc, cxx: g++, packages: gstreamer1.0-plugins-base gstreamer1.0-plugins-bad, options: -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_BENCH=ON }
-          - { name: clang-asan, cc: clang, cxx: clang++, packages: freerdp3-dev, options: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_RDP=ON -DSOLIDVNC_SANITIZE=address,undefined' }
+          - { name: clang-asan, cc: clang, cxx: clang++, options: '-DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_SANITIZE=address,undefined' }
           - { name: clang-tsan, cc: clang, cxx: clang++, options: -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSOLIDVNC_SANITIZE=thread }
     name: unit tests (${{ matrix.name }})
     env:
@@ -108,18 +108,17 @@ jobs:
           packages: >-
             clang llvm libx11-dev tigervnc-standalone-server tigervnc-tools
             tigervnc-common xvfb xterm openbox xdotool xclip x11-utils
-            hsetroot imagemagick openssl fonts-liberation freerdp3-dev freerdp3-shadow-x11
+            hsetroot imagemagick openssl fonts-liberation freerdp3-shadow-x11
             libasound2t64 cups-daemon cups-client
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
-            -DSOLIDVNC_RDP=ON -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
+            -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build --target solidvnc solidvnc-manager solidvnc-cli test_server
       - name: Test the windows
         run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat files sound printing recording questions gateway no-manager
         env:
           TEST_SERVER: build/tests/test_server
-      # The programs must find their library for RDP after the installation.
       - name: Test the installed program
         run: |
           DESTDIR=$PWD/installed cmake --install build --prefix /usr
@@ -131,59 +130,9 @@ jobs:
           path: screenshots
           retention-days: 7
 
-  # The RDP libraries for the macOS programs. Only a Mac can build FreeRDP for
-  # them. GitHub has few free Macs, thus one builds for the two processors.
-  rdp-macos:
-    needs: changes
-    if: needs.changes.outputs.gui == 'true'
-    name: RDP library (macOS)
-    runs-on: macos-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/prepare
-        with:
-          name: rdp-macos
-      - name: Install Ninja
-        run: command -v ninja || brew install --quiet ninja
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
-      - uses: ./.github/actions/freerdp
-        with:
-          target: macos11-arm64
-          directory: .freerdp/macos11-arm64
-      - uses: ./.github/actions/freerdp
-        with:
-          target: macos11-x86_64
-          directory: .freerdp/macos11-x86_64
-      - name: Build
-        run: |
-          for target in macos11-arm64 macos11-x86_64; do
-            # Each processor has its own objects of the other libraries.
-            export FETCHCONTENT_BASE_DIR="$PWD/.deps/$target"
-            cmake -B "build/$target" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
-              -DSOLIDVNC_GUI=OFF -DSOLIDVNC_TESTS=OFF \
-              -DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_SHARED=ON "-DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp/$target" \
-              "-DCMAKE_OSX_ARCHITECTURES=${target#macos11-}" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-            cmake --build "build/$target" --target solidvnc_client_rdp
-            mkdir -p "libraries/$target"
-            cp "build/$target/libsolidvnc-rdp.dylib" "libraries/$target/"
-            strip -x "libraries/$target/libsolidvnc-rdp.dylib"
-          done
-      - name: Examine the libraries that they need
-        run: |
-          otool -L libraries/*/libsolidvnc-rdp.dylib | tee needs.txt
-          ! grep -E 'freerdp|winpr|libssl|libcrypto|/opt/|/usr/local/' needs.txt
-      - uses: actions/upload-artifact@v7
-        with:
-          name: rdp-macos11
-          path: libraries
-          if-no-files-found: error
-          retention-days: 7
-
   # Windows 95 to 11 and macOS, with the clang-retro compiler.
   retro:
-    needs: [changes, rdp-macos]
+    needs: changes
     if: needs.changes.outputs.gui == 'true'
     runs-on: ubuntu-24.04
     strategy:
@@ -191,10 +140,10 @@ jobs:
       matrix:
         include:
           - { target: win95, sysroot: win9x-msvcrt }
-          - { target: winxp, sysroot: win2k-xp, rdp: freerdp }
-          - { target: win7-x64, sysroot: win-vista-x64, rdp: freerdp }
-          - { target: macos11-arm64, sysroot: macos11, rdp: library }
-          - { target: macos11-x86_64, sysroot: macos11, rdp: library }
+          - { target: winxp, sysroot: win2k-xp }
+          - { target: win7-x64, sysroot: win-vista-x64 }
+          - { target: macos11-arm64, sysroot: macos11 }
+          - { target: macos11-x86_64, sysroot: macos11 }
     name: clang-retro (${{ matrix.target }})
     steps:
       - uses: actions/checkout@v7
@@ -216,24 +165,11 @@ jobs:
       - name: Install clang-retro
         if: steps.toolchain.outputs.cache-hit != 'true'
         run: curl -fsSL --retry 3 https://clang-retro.github.io/install.sh | sh -s -- ${{ matrix.sysroot }}
-      - uses: ./.github/actions/freerdp
-        if: matrix.rdp == 'freerdp'
-        with:
-          target: ${{ matrix.target }}
-      - uses: actions/download-artifact@v8
-        if: matrix.rdp == 'library'
-        with:
-          name: rdp-macos11
-          path: .rdp
       - name: Build
         run: |
-          case '${{ matrix.rdp }}' in
-            freerdp) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" ;;
-            library) rdp="-DSOLIDVNC_RDP=ON -DSOLIDVNC_RDP_LIBRARY=$PWD/.rdp/${{ matrix.target }}/libsolidvnc-rdp.dylib" ;;
-          esac
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
             -DCMAKE_TOOLCHAIN_FILE=cmake/clang-retro.cmake \
-            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc ${rdp:-}
+            -DCLANG_RETRO_TARGET=${{ matrix.target }} -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
       # MFC has functions with Unicode names that the program does not use.
       - name: Examine the imports for Windows 95
@@ -248,8 +184,7 @@ jobs:
           mkdir programs
           cp build/third-party.txt programs/
           cp build/solidvnc-cli* build/src/gui/solidvnc{,-manager}{,.exe} \
-            build/tests/test_viewer* build/tests/test_console* \
-            '.rdp/${{ matrix.target }}/libsolidvnc-rdp.dylib' programs/ 2>/dev/null || true
+            build/tests/test_viewer* build/tests/test_console* programs/ 2>/dev/null || true
           ls -l programs
       - uses: actions/upload-artifact@v7
         with:
@@ -540,19 +475,14 @@ jobs:
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends sudo git ca-certificates clang-16 llvm-16 \
-            make perl cmake python3 file rpm libx11-dev
+            make cmake python3 file rpm libx11-dev
       - uses: actions/checkout@v7
       - uses: ./.github/actions/prepare
         with:
           name: package-${{ matrix.name }}
-      # The system has no FreeRDP 3, thus the packages contain it.
-      - uses: ./.github/actions/freerdp
-        with:
-          target: linux
       - name: Build
         run: |
           cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON \
-            -DSOLIDVNC_RDP=ON "-DSOLIDVNC_FREERDP_ROOT=$PWD/.freerdp" \
             -DSOLIDVNC_TESTS=OFF -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build
           cd build
@@ -687,16 +617,10 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           name: native-${{ matrix.os }}
-      - name: Install FreeRDP
-        if: runner.os == 'macOS'
-        run: brew install --quiet freerdp
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
       - name: Build
         shell: bash
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF \
-            -DSOLIDVNC_RDP=${{ runner.os == 'macOS' }}
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DSOLIDVNC_WERROR=ON -DSOLIDVNC_GUI=OFF
           cmake --build build --config Release --parallel
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
@@ -706,7 +630,7 @@ jobs:
   # One result for the branch rules. A job that did not run is not a failure.
   result:
     if: always()
-    needs: [changes, unit, linux, rdp-macos, retro, retro-test, dos, native, package-linux, package-linux-test,
+    needs: [changes, unit, linux, retro, retro-test, dos, native, package-linux, package-linux-test,
       package-windows, package-windows-test, package-macos,
       old-mac, package-classic-mac, package-macosx]
     runs-on: ubuntu-24.04
