@@ -142,6 +142,10 @@ class Desktop:
         from PIL import ImageGrab
         return ImageGrab.grab().convert("RGB")
 
+    def windows(self):
+        """Get a list of all windows on the screen as text, or an empty text if this is not possible."""
+        return ""
+
     def scale(self, picture):
         """Get the number of pixels for each unit of the mouse position."""
         return 1
@@ -211,6 +215,15 @@ class MacDesktop(Desktop):
 
         # The window can be on the screen before System Events knows the program.
         assert eventually(bring_to_front), "macOS does not know the program."
+
+    def windows(self):
+        script = """
+            ObjC.import("CoreGraphics");
+            const list = ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0));
+            ObjC.deepUnwrap(list).map(w => [w.kCGWindowOwnerName, w.kCGWindowLayer,
+                                            JSON.stringify(w.kCGWindowBounds)].join(" ")).join("\\n");"""
+        return subprocess.run(["osascript", "-l", "JavaScript", "-e", script],
+                              capture_output=True, text=True, timeout=30, check=False).stdout
 
     def scale(self, picture):
         display = self.graphics.CGMainDisplayID()
@@ -355,11 +368,21 @@ def main(program, output, desktop=None):
             check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
             time.sleep(2)
             desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
-            time.sleep(1)
-            picture = desktop.screenshot()
+            picture, places = None, []
+
+            def shows_picture():
+                """Tell if the remote picture is on the screen, and keep the screenshot."""
+                nonlocal picture, places
+                picture = desktop.screenshot()
+                places = find_colors(picture)
+                return all(places)
+
+            started = time.time()
+            visible = eventually(shows_picture)
             picture.save(output)
-            places = find_colors(picture)
-            check("the remote picture is on the screen", all(places))
+            check("the remote picture is on the screen", visible)
+            print(f"The picture came after {time.time() - started:.1f} seconds." if visible
+                  else "The windows from front to back:\n" + desktop.windows())
             if all(places):
                 scale = desktop.scale(picture)
                 x, y = places[0]

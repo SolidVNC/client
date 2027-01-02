@@ -45,6 +45,15 @@ std::string countText(std::size_t count) {
     return std::to_string(count) + (count == 1 ? " computer" : " computers");
 }
 
+/**
+ * Get the command line for the viewer window.
+ * @param computer  The name of a saved computer, or an address.
+ * @param wake      True to start the computer over the network first.
+ */
+std::vector<std::string> viewerArguments(const std::string& computer, bool wake) {
+    return wake ? std::vector<std::string>{"--wake", computer} : std::vector<std::string>{computer};
+}
+
 }  // namespace
 
 void GroupList::DrawItem(DRAWITEMSTRUCT* item) {
@@ -102,6 +111,7 @@ BEGIN_MESSAGE_MAP(ManagerDialog, StyledDialog)
     ON_NOTIFY(LVN_KEYDOWN, IDC_COMPUTERS, OnListKey)
     ON_NOTIFY(NM_DBLCLK, IDC_COMPUTERS, OnListDoubleClick)
     ON_COMMAND(ID_MANAGER_CONNECT, OnConnect)
+    ON_COMMAND(ID_MANAGER_WAKE, OnWake)
     ON_COMMAND(ID_MANAGER_NEW, OnNew)
     ON_COMMAND(ID_MANAGER_EDIT, OnEdit)
     ON_COMMAND(ID_MANAGER_DELETE, OnDelete)
@@ -426,12 +436,16 @@ void ManagerDialog::OnConnect() {
     if (const viewer::SavedConnection* computer = selected()) connect(computer->name);
 }
 
+void ManagerDialog::OnWake() {
+    if (const viewer::SavedConnection* computer = selected()) connect(computer->name, true);
+}
+
 #ifdef SOLIDVNC_SIMPLE_SYSTEM
-void ManagerDialog::connect(const std::string& computer) {
+void ManagerDialog::connect(const std::string& computer, bool wake) {
     // DOS runs only one program, and a program for the classic Mac OS can start
     // only one time. Thus the viewer uses this one.
     ShowWindow(SW_HIDE);
-    static_cast<ViewerApp*>(AfxGetApp())->connectTo(computer);
+    static_cast<ViewerApp*>(AfxGetApp())->connectTo(viewerArguments(computer, wake));
     ShowWindow(SW_SHOW);
     // The pointer keeps the shape of the remote computer until it moves.
     SetCursor(AfxGetApp()->LoadStandardCursor(IDC_ARROW));
@@ -439,8 +453,8 @@ void ManagerDialog::connect(const std::string& computer) {
     PostMessage(kReturnedMessage);
 }
 #else
-void ManagerDialog::connect(const std::string& computer) {
-    if (!startProgram({computer})) {
+void ManagerDialog::connect(const std::string& computer, bool wake) {
+    if (!startProgram(viewerArguments(computer, wake))) {
         AfxMessageBox(_T("The program cannot open the viewer window."));
         return;
     }
@@ -486,6 +500,7 @@ void ManagerDialog::OnDelete() {
     try {
         computers_.remove(computer.name);
         thumbnails_.remove(computer.address);
+        wakeList_.remember(viewer::parseServerAddress(computer.address).endpoint, {});
         pictures_.erase(computer.address);
     } catch (const std::exception& error) {
         AfxMessageBox(toCString(error.what()));
@@ -529,6 +544,9 @@ void ManagerDialog::OnInitMenuPopup(CMenu* menu, UINT index, BOOL system) {
     for (const UINT command : {ID_MANAGER_CONNECT, ID_MANAGER_EDIT, ID_MANAGER_DELETE}) {
         menu->EnableMenuItem(command, state);
     }
+    const viewer::SavedConnection* const computer = selected();
+    const bool canWake = computer != nullptr && !wakeList_.cards(viewer::parseServerAddress(computer->address).endpoint).empty();
+    menu->EnableMenuItem(ID_MANAGER_WAKE, MF_BYCOMMAND | (canWake ? MF_ENABLED : MF_GRAYED));
     const bool details = (list_.GetStyle() & LVS_TYPEMASK) == LVS_REPORT;
     menu->CheckMenuRadioItem(ID_MANAGER_PICTURES, ID_MANAGER_DETAILS,
                              details ? ID_MANAGER_DETAILS : ID_MANAGER_PICTURES, MF_BYCOMMAND);

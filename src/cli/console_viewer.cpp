@@ -11,6 +11,7 @@
 #include "viewer/text_lines.h"
 #include "viewer/transfer_list.h"
 #include "viewer/unicode.h"
+#include "viewer/wake_list.h"
 
 namespace solidvnc::viewer {
 
@@ -22,7 +23,7 @@ ConsoleViewer::ConsoleViewer(const SavedConnection& target, ServerTrust trust,
           const std::scoped_lock lock(mutex_);
           woken_ = true;
           changed_.notify_all();
-      }, ViewerConnection::kUsualScreen, {.downloads = saveFiles, .gateway = std::move(gateway)}) {}
+      }, ViewerConnection::kUsualScreen, {.downloads = saveFiles, .gateway = std::move(gateway), .wakeList = wakeListPath()}) {}
 
 bool ConsoleViewer::process(Clock::time_point end) {
     {
@@ -41,6 +42,11 @@ bool ConsoleViewer::process(Clock::time_point end) {
         throw Error(result_->reason, printable(result_->message));
     }
     return true;
+}
+
+void ConsoleViewer::waitForStart() {
+    // The connection has its own time limit for this.
+    while (!answered_ && !result_) process(Clock::time_point::max());
 }
 
 void ConsoleViewer::waitForPicture() {
@@ -98,11 +104,13 @@ void ConsoleViewer::close() {
 }
 
 void ConsoleViewer::handle(const event::Connected&) {
+    answered_ = true;
     std::puts("Connected.");
     if (const auto path = connection_.path()) std::printf("Path: %s\n", pathText(*path));
 }
 
 void ConsoleViewer::handle(const event::SecurityKnown& event) {
+    answered_ = true;
     const SecurityInfo& security = event.security;
     if (security.encryptionBits > 0) {
         std::printf("Security: %s, %d-bit encryption\n", security.name.c_str(), security.encryptionBits);
@@ -250,6 +258,13 @@ void ConsoleViewer::handle(const event::OtherRecording& event) {
 
 void ConsoleViewer::handle(const event::Bell&) { std::puts("Bell"); }
 
-void ConsoleViewer::handle(const event::Ended& event) { result_ = event.result; }
+void ConsoleViewer::handle(const event::Waking&) {
+    std::puts("Starting the computer. This can take two minutes.");
+}
+
+void ConsoleViewer::handle(const event::Ended& event) {
+    result_ = event.result;
+    if (event.canWake) std::fputs("If the computer sleeps, use --wake to start it.\n", stderr);
+}
 
 }  // namespace solidvnc::viewer

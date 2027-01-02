@@ -19,6 +19,7 @@
 #include "viewer/session_factory.h"
 #include "viewer/session_recording.h"
 #include "viewer/sound_output.h"
+#include "viewer/wake_list.h"
 
 namespace solidvnc::viewer {
 namespace {
@@ -100,6 +101,9 @@ constexpr std::size_t kMaxDamage = 512;
 /** The smallest encryption key for a computer that the gateway found. This also makes an identity necessary. */
 constexpr int kCodeKeyBits = 128;
 
+/** The time between two attempts to connect to a computer that starts. */
+constexpr std::chrono::seconds kWakePause{2};
+
 }  // namespace
 
 void SharedPicture::update(const Framebuffer& picture, const std::vector<Rect>& damage) {
@@ -148,6 +152,7 @@ public:
         : server_(target.recording ? ServerAddress{} : parseServerAddress(target.address)), playing_(target.recording), source_(target.address), options_(target.options),
           screen_(screen), downloads_(std::move(parts.downloads)), trust_(std::move(trust)), signOn_(std::move(parts.signOn)),
           printer_(std::move(parts.printer)), gateway_(std::move(parts.gateway)),
+          wakeList_(std::move(parts.wakeList)), wakeTime_(parts.wakeTime), wakeFirst_(target.wake),
           wake_(std::move(wake)), viewOnly_(target.options.viewOnly) {
         encodingList(options_.encoding);  // This call examines the name.
         if (server_.protocol == Protocol::Code) parseGatewayAddress(gateway_.address);
@@ -431,6 +436,16 @@ public:
 
     void onBell() override { post(event::Bell{}); }
 
+    void onNetworkCards(const std::vector<NetworkCard>& cards) override {
+        // The gateway does not send the packets to the network of the computer.
+        if (server_.protocol == Protocol::Code) return;
+        try {
+            wakeList_.remember(server_.endpoint, cards);
+        } catch (const std::exception&) {
+            // The session is more important than this file.
+        }
+    }
+
     void onSound(const SoundFormat& format, std::span<const std::int16_t> samples) override {
         recording_.addSound(format, samples);
         if (sound_) sound_->play(format, samples);
@@ -599,7 +614,46 @@ private:
             connecting_ = false;
             if (stopping_) result = {EndReason::Stopped, ""};
         }
-        post(event::Ended{std::move(result)});
+        post(event::Ended{std::move(result), canWake_});
+    }
+
+    /** Connect to the computer, and remember if the program can start it after a failure. */
+    std::unique_ptr<Session> connectToAddress() {
+        try {
+            return makeSession(server_, options_, screen_, *this, stopping_);
+        } catch (const NetworkError&) {
+            canWake_ = !wakeList_.cards(server_.endpoint).empty();
+            throw;
+        }
+    }
+
+    /** Start the computer, and try to connect until it answers. */
+    std::unique_ptr<Session> wakeAndConnect() {
+        const std::vector<NetworkCard> cards = wakeList_.cards(server_.endpoint);
+        if (cards.empty()) {
+            throw NetworkError("The program does not know how to start this computer. Connect to its SolidVNC server "
+                               "one time while the computer is on.");
+        }
+        const auto end = std::chrono::steady_clock::now() + wakeTime_;
+        wakeComputer(cards);
+        post(event::Waking{});
+        while (true) {
+            try {
+                auto session = connectToAddress();
+                wakeFirst_ = false;  // A second sign-in does not need this.
+                return session;
+            } catch (const NetworkError& error) {
+                if (std::chrono::steady_clock::now() >= end) {
+                    throw NetworkError("The computer did not start in time. " + std::string(error.what()));
+                }
+            }
+            std::unique_lock lock(mutex_);
+            changed_.wait_for(lock, kWakePause, [this] { return stopping_.load(); });
+            if (stopping_) throw CancelledError("The user stopped the connection.");
+            lock.unlock();
+            // The network can lose a packet, and a computer that is on ignores it.
+            wakeComputer(cards);
+        }
     }
 
     /** Connect to the server, or open the recording. */
@@ -612,7 +666,7 @@ private:
             }
             return makeVncSession(std::move(stream), options_, *this, kCodeKeyBits);
         }
-        if (!playing_) return makeSession(server_, options_, screen_, *this, stopping_);
+        if (!playing_) return wakeFirst_ ? wakeAndConnect() : connectToAddress();
         auto player = std::make_unique<record::Player>(record::openRecording(source_), *this);
         connected();
         return player;
@@ -795,6 +849,10 @@ private:
     const std::shared_ptr<SingleSignOn> signOn_;
     const PrinterFactory printer_;
     const GatewaySettings gateway_;
+    const WakeList wakeList_;
+    const std::chrono::milliseconds wakeTime_;
+    bool wakeFirst_;        ///< Start the computer before the program connects.
+    bool canWake_ = false;  ///< The computer did not answer, and its network cards are known.
     // Only the network thread uses these.
     bool ticketUsed_ = false;     ///< The program sent a Kerberos ticket.
     bool ticketRefused_ = false;  ///< The server did not accept it.

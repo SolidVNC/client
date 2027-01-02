@@ -195,6 +195,24 @@ At the end of a connection, `ViewerFrame` gives the last picture to
 address gives the name of the file, thus a new name for the computer keeps
 the picture. The manager reads a picture only when it must show it.
 
+## Start a computer
+
+`WakeList` keeps the network cards of each computer in `wake-list.txt`. The key
+is the address with the port, as for the certificates. Two computers behind one
+router thus do not mix their cards.
+
+`ViewerConnection` does the work for all programs:
+
+- It saves the cards when `onNetworkCards()` gives them.
+- After a failed attempt to connect, `event::Ended::canWake` tells if there are
+  cards for the computer. The program can then ask the user.
+- If `SavedConnection::wake` is set, it sends the packets and posts
+  `event::Waking`. Then it tries to connect every two seconds. It sends the
+  packets again before each attempt, because a network can lose them.
+
+The two minutes are in `LocalParts::wakeTime`. A computer can refuse the
+connection while it starts, thus a refusal does not stop the attempts.
+
 ## Server certificates
 
 `ServerTrust` keeps the certificates that the user accepted. The program

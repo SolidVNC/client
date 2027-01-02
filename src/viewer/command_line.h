@@ -115,6 +115,7 @@ private:
     const ComputerList* computers_;
     SavedConnection connection_;
     std::vector<std::pair<const OptionInfo*, std::string>> overrides_;
+    bool wake_ = false;
     bool help_ = false;
     bool version_ = false;
 };

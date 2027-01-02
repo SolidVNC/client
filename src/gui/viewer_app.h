@@ -4,6 +4,8 @@
 #include <afxwin.h>
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "viewer/command_line.h"
 
@@ -22,9 +24,9 @@ public:
     /**
      * Connect to a computer as the command line does, and show the result to
      * the user. The function returns when the connection ends.
-     * @param computer  The name of a saved computer, or an address.
+     * @param arguments  The arguments, for example the name of a saved computer.
      */
-    void connectTo(const std::string& computer);
+    void connectTo(const std::vector<std::string>& arguments);
 
 protected:
     /**

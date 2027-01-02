@@ -119,10 +119,10 @@ bool ViewerApp::readCommandLine(viewer::CommandLine& commandLine,
     return true;
 }
 
-void ViewerApp::connectTo(const std::string& computer) {
+void ViewerApp::connectTo(const std::vector<std::string>& arguments) {
     viewer::CommandLine commandLine(store_->defaults(), computers_.get());
     try {
-        commandLine.parse({computer});
+        commandLine.parse(arguments);
     } catch (const viewer::OptionError& error) {
         AfxMessageBox(toCString(error.what()));
         return;
@@ -138,14 +138,23 @@ bool ViewerApp::connect(const viewer::SavedConnection& target) {
         // All connections of the windows come here, thus no file and no option can go around the administrator.
         viewer::SavedConnection permitted = target;
         store_->locked().apply(permitted.options);
-        ViewerFrame frame(std::move(permitted), *store_);
-        const SessionResult result = frame.run();
-        if (result.reason == EndReason::Stopped) {
-            // A one-time code is not good for a second connection.
-            if (!viewer::hasOneTimeCode(server)) store_->addRecent(target.label());
-            return true;
+        while (true) {
+            ViewerFrame frame(permitted, *store_);
+            const SessionResult result = frame.run();
+            if (result.reason == EndReason::Stopped) {
+                // A one-time code is not good for a second connection.
+                if (!viewer::hasOneTimeCode(server)) store_->addRecent(target.label());
+                return true;
+            }
+            if (!frame.canWake()) {
+                AfxMessageBox(toCString(result.message));
+                return false;
+            }
+            const CString question = toCString(result.message + "\n\nThe computer can be off, or it sleeps. "
+                                                                "Do you want to start it over the network?");
+            if (AfxMessageBox(question, MB_YESNO | MB_ICONQUESTION) != IDYES) return false;
+            permitted.wake = true;
         }
-        AfxMessageBox(toCString(result.message));
     } catch (const std::exception& error) {
         AfxMessageBox(toCString(error.what()));
     }

@@ -95,6 +95,7 @@ int run(const std::vector<std::string>& arguments) {
     store.locked().apply(gateway);
     ConsoleViewer viewer(target, ServerTrust(knownServersPath()), commandLine.timeout(), commandLine.acceptNew(),
                          commandLine.saveFiles(), std::move(gateway));
+    if (target.wake) viewer.waitForStart();
     // The server accepts input only after its first picture.
     viewer.waitForPicture();
     for (const auto& action : commandLine.actions()) action->run(viewer);

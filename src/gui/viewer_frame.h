@@ -35,6 +35,9 @@ public:
      */
     SessionResult run();
 
+    /** Tell if the computer did not answer, and the program can start it. */
+    bool canWake() const noexcept { return canWake_; }
+
 protected:
     BOOL PreCreateWindow(CREATESTRUCT& create) override;
     BOOL PreTranslateMessage(MSG* message) override;
@@ -88,6 +91,7 @@ private:
     void handle(const viewer::event::RecordingChanged& event);
     void handle(const viewer::event::OtherRecording& event);
     void handle(const viewer::event::Bell&);
+    void handle(const viewer::event::Waking&);
     void handle(const viewer::event::Ended& event);
 
     /** Save a small picture of the screen for the connection manager, if the user wants it. */
@@ -149,6 +153,7 @@ private:
     std::optional<SessionResult> result_;
     WINDOWPLACEMENT windowed_{};  ///< The position before full screen.
     bool connected_ = false;
+    bool canWake_ = false;
     bool canChat_ = false;
     bool sized_ = false;
     bool fullScreen_ = false;
