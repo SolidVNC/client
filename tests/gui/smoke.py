@@ -355,11 +355,21 @@ def main(program, output, desktop=None):
             check("the viewer connects and asks for the picture", eventually(lambda: server.updates))
             time.sleep(2)
             desktop.prepare(process, "smoke test - SolidVNC (F8 opens the menu)")
-            time.sleep(1)
-            picture = desktop.screenshot()
+            picture, places = None, []
+
+            def shows_picture():
+                """Tell if the remote picture is on the screen, and keep the screenshot."""
+                nonlocal picture, places
+                picture = desktop.screenshot()
+                places = find_colors(picture)
+                return all(places)
+
+            # A busy computer can need some seconds.
+            started = time.time()
+            visible = eventually(shows_picture)
             picture.save(output)
-            places = find_colors(picture)
-            check("the remote picture is on the screen", all(places))
+            check("the remote picture is on the screen", visible)
+            print(f"The picture came after {time.time() - started:.1f} seconds.")
             if all(places):
                 scale = desktop.scale(picture)
                 x, y = places[0]
