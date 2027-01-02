@@ -83,8 +83,8 @@ BEGIN_MESSAGE_MAP(ViewerFrame, CFrameWnd)
     ON_UPDATE_COMMAND_UI(ID_VIEWER_RECORD, OnUpdateRecord)
 END_MESSAGE_MAP()
 
-ViewerFrame::ViewerFrame(viewer::SavedConnection target, viewer::GatewaySettings gateway)
-    : target_(std::move(target)), gateway_(std::move(gateway)),
+ViewerFrame::ViewerFrame(viewer::SavedConnection target, const viewer::SettingsStore& store)
+    : target_(std::move(target)), store_(store),
       chat_(this, [this](const std::string& text) { connection_->sendChat(text); }), files_(this),
       notice_(*this), player_(*this) {}
 
@@ -107,7 +107,7 @@ SessionResult ViewerFrame::run() {
     try {
         viewer::ServerTrust trust(viewer::knownServersPath());
         viewer::LocalParts parts;
-        parts.gateway = gateway_;
+        parts.gateway = store_.gateway();
         connection_ = std::make_unique<viewer::ViewerConnection>(target_, std::move(trust), [this, window = m_hWnd] {
             if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
         }, largestPicture(), std::move(parts));
@@ -473,10 +473,14 @@ void ViewerFrame::OnInfo() {
 void ViewerFrame::OnUpdateFullScreen(CCmdUI* item) { item->SetCheck(fullScreen_ ? 1 : 0); }
 
 void ViewerFrame::OnUpdateScaling(CCmdUI* item) {
+    item->Enable(!store_.locked().has("scaling"));
     item->SetRadio(item->m_nID == kScalingCommands[static_cast<int>(target_.options.scaling)]);
 }
 
-void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) { item->SetCheck(target_.options.viewOnly ? 1 : 0); }
+void ViewerFrame::OnUpdateViewOnly(CCmdUI* item) {
+    item->Enable(!store_.locked().has("view-only"));
+    item->SetCheck(target_.options.viewOnly ? 1 : 0);
+}
 
 void ViewerFrame::OnUpdateSendKeys(CCmdUI* item) { item->Enable(!target_.options.viewOnly && !target_.recording); }
 

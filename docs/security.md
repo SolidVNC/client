@@ -16,11 +16,13 @@ use **Report a vulnerability** on the
 | A chat message | The window replaces control characters. It moves all lines after the first one to the right, thus a message cannot imitate a different person. The window does not take the keyboard, thus a password for the remote screen does not go into the chat. |
 | A file from the server | The program saves no file before the user accepts it. The core refuses a name that leaves the download directory, and never replaces a file. A connection file cannot select the directory. |
 | A print job from the server | The server can print without a question, but only while the option `printing` is on. The core refuses a job with a format for printer commands. CUPS reads PDF files with a different account than that of the user. The client examines that a PDF job is a PDF file. On Windows, it accepts only pictures of the pages. |
+| A video from the server | The H.264 functions of the system read the data. The core examines the size and the length first. To stop this, set the option `video` to `no`. |
 | A question during the sign-in | The window tells that the text comes from the server, and warns about passwords of other services. It replaces control characters. |
 | The address of an account service | It must start with `https://`, and its name must have only usual characters. If not, the program does not offer the service. The window shows the name before the web browser opens. |
 | A recording | The core examines its data as it does for a server, and has a fuzz test for it. |
 | The gateway | It does not see the screen or a password, because the connection to the other computer has its own encryption. The program refuses a computer with a code if it shows no identity. Thus an incorrect gateway cannot connect you to a different computer without a question or a warning. |
 | Connection files | A file can give only a computer and options. It cannot open a recording, start a program, contain a password or switch off `require-256-bit`. |
+| Settings of an administrator | Only an administrator can write them. If the program cannot read or understand them, it does not start. They limit the programs of SolidVNC, and not a different program that the user installs. |
 | Links | Any web page can have a link. The program asks the user before it connects, and the usual answer is No. It uses only the computer and the port. It refuses a link that adds arguments to the command line. |
 | The directory of a connection file | On Windows XP and later, the programs do not load libraries from the current directory. |
 

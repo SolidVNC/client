@@ -13,6 +13,10 @@ ctest --test-dir build --output-on-failure
 the functions that only SolidVNC computers have. `gateway_computer.h` connects
 this server to the small gateway from the tests of the core.
 
+The test of the video needs the H.264 functions of the system. Without them, it
+does nothing. To make this a failure, set `SOLIDVNC_NEEDS_VIDEO=1`. On Ubuntu,
+install the packages `gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-bad`.
+
 ## Test the windows with TigerVNC
 
 `tests/gui/run.sh` operates the program as a user does. It has its own

@@ -336,7 +336,9 @@ void ManagerDialog::addEmptyPicture() {
 }
 
 int ManagerDialog::pictureNumber(const viewer::SavedConnection& computer) {
-    if (!computer.options.preview) return kNoPicture;
+    viewer::ViewerOptions options = computer.options;
+    store_.locked().apply(options);
+    if (!options.preview) return kNoPicture;
     const auto [entry, isNew] = pictures_.try_emplace(computer.address, kNoPicture);
     if (isNew) {
         if (const auto picture = thumbnails_.load(computer.address)) entry->second = setPicture(-1, *picture);
@@ -458,7 +460,7 @@ void ManagerDialog::OnNew() {
     viewer::SavedConnection computer{names_.empty() ? searchText() : "", store_.defaults()};
     const auto& group = groups_[static_cast<std::size_t>(std::max(0, groupList_.GetCurSel()))];
     computer.group = group.value_or("");
-    if (!editComputer(computer, computers_, this)) return;
+    if (!editComputer(computer, computers_, store_.locked(), this)) return;
     if (names_.empty()) clearSearch();
     fillGroups();
     fillComputers(computer.name);
@@ -468,7 +470,7 @@ void ManagerDialog::OnEdit() {
     const viewer::SavedConnection* old = selected();
     if (old == nullptr) return;
     viewer::SavedConnection computer = *old;
-    if (!editComputer(computer, computers_, this)) return;
+    if (!editComputer(computer, computers_, store_.locked(), this)) return;
     fillGroups();
     fillComputers(computer.name);
 }

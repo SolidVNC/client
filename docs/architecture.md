@@ -51,6 +51,13 @@ to a new gateway, asks the user, and connects again.
 `waitFor()` does a function that needs much time, and `stop()` can end it. The
 gateway and the sign-in in the web browser use it.
 
+## Settings of an administrator
+
+`LockedSettings` has the settings of `solidvnc::policy` that the user cannot
+change. `SettingsStore` uses them for the saved settings. `ViewerApp::connect()`
+and the command-line program apply them again immediately before a connection,
+thus no connection file, saved computer or option can go around them.
+
 ## Sound
 
 `SoundOutput` plays the sound of the server. Each system has a class for its
@@ -63,6 +70,14 @@ The network thread gives the samples to the device, and never waits for it.
 The sound starts after 80 ms of silence, thus a small delay of the network
 makes no gap. If the device has more than 400 ms, `SoundOutput` ignores new
 samples, thus the sound does not stay behind the picture.
+
+## Video
+
+`makeVncSession()` gives the H.264 functions of the system to the core if the
+option is on. The first call can load GStreamer, which needs 0.7 seconds on a
+new computer and 0.01 seconds later. Thus the network thread does it. The
+[core](https://github.com/solidvnc/core/blob/main/docs/video.md) decodes the
+video into the usual picture.
 
 ## Chat
 

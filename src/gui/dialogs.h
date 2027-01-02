@@ -148,8 +148,10 @@ public:
      * Make a page.
      * @param page     The number of the dialog resource.
      * @param options  The settings that the page shows and changes.
+     * @param locked   The settings that the user cannot change.
      */
-    OptionsPage(UINT page, viewer::ViewerOptions& options) : CPropertyPage(page), options_(options) {}
+    OptionsPage(UINT page, viewer::ViewerOptions& options, const viewer::LockedSettings& locked)
+        : CPropertyPage(page), options_(options), locked_(locked) {}
 
 protected:
     /**
@@ -161,14 +163,22 @@ protected:
     static void exchangeCheck(CDataExchange* exchange, int control, bool& value);
 
     viewer::ViewerOptions& options_;
+    const viewer::LockedSettings& locked_;
 };
 
 /** The settings for the size of the picture. */
 class DisplayPage : public OptionsPage {
 public:
-    explicit DisplayPage(viewer::ViewerOptions& options) : OptionsPage(IDD_DISPLAY_PAGE, options) {}
+    /**
+     * Make the page.
+     * @param options  The settings.
+     * @param locked   The settings that the user cannot change.
+     */
+    DisplayPage(viewer::ViewerOptions& options, const viewer::LockedSettings& locked)
+        : OptionsPage(IDD_DISPLAY_PAGE, options, locked) {}
 
 protected:
+    BOOL OnInitDialog() override;
     void DoDataExchange(CDataExchange* exchange) override;
 };
 
@@ -178,11 +188,12 @@ public:
     /**
      * Make the page.
      * @param options  The settings.
+     * @param locked   The settings that the user cannot change.
      * @param store    Has the list of the last computers. If it is null, the page does not show
      *     the button for this list.
      */
-    ConnectionPage(viewer::ViewerOptions& options, viewer::SettingsStore* store)
-        : OptionsPage(IDD_CONNECTION_PAGE, options), store_(store) {}
+    ConnectionPage(viewer::ViewerOptions& options, const viewer::LockedSettings& locked, viewer::SettingsStore* store)
+        : OptionsPage(IDD_CONNECTION_PAGE, options, locked), store_(store) {}
 
     /** Select the program for links, if the user changed it. Call this after the user pushed OK. */
     void applyLinks() const;
@@ -205,14 +216,18 @@ public:
     /**
      * Make the page.
      * @param settings  The gateway that the page shows and changes.
+     * @param locked    The settings that the user cannot change.
      */
-    explicit GatewayPage(viewer::GatewaySettings& settings) : CPropertyPage(IDD_GATEWAY_PAGE), settings_(settings) {}
+    GatewayPage(viewer::GatewaySettings& settings, const viewer::LockedSettings& locked)
+        : CPropertyPage(IDD_GATEWAY_PAGE), settings_(settings), locked_(locked) {}
 
 protected:
+    BOOL OnInitDialog() override;
     void DoDataExchange(CDataExchange* exchange) override;
 
 private:
     viewer::GatewaySettings& settings_;
+    const viewer::LockedSettings& locked_;
 };
 
 /**

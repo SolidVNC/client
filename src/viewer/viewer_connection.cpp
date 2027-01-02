@@ -424,6 +424,7 @@ public:
     }
 
     void onChat(const std::string& text, const std::string& sender) override {
+        const std::scoped_lock lock(chatMutex_);  // Refer to sendChat().
         recording_.addChat(text, sender);
         post(event::ChatReceived{text, sender});
     }
@@ -711,6 +712,19 @@ private:
     }
 
     /**
+     * Send a chat message, and tell the interface.
+     * @param session  The session.
+     * @param chat     The message.
+     */
+    void sendChat(Session& session, const ChatInput& chat) {
+        // A quick answer must not come before the message in the window and in the recording.
+        const std::scoped_lock lock(chatMutex_);
+        const bool sent = sendInput(session, chat);
+        if (sent) recording_.addChat(chat.text, "Viewer");
+        post(event::ChatSent{chat.text, sent});
+    }
+
+    /**
      * Send the input from the queue until the session ends. A slow network
      * stops only this thread.
      * @param session  The session.
@@ -725,11 +739,8 @@ private:
             sending_ = true;
             lock.unlock();
             if (const auto* recording = std::get_if<RecordingInput>(&input)) record(session, *recording);
-            const bool sent = sendInput(session, input);
-            if (const auto* chat = std::get_if<ChatInput>(&input)) {
-                if (sent) recording_.addChat(chat->text, "Viewer");
-                post(event::ChatSent{chat->text, sent});
-            }
+            if (const auto* chat = std::get_if<ChatInput>(&input)) sendChat(session, *chat);
+            else sendInput(session, input);
             lock.lock();
             sending_ = false;
             changed_.notify_all();
@@ -790,6 +801,7 @@ private:
     bool otherMethods_ = false;   ///< The server has more methods than Kerberos.
     std::thread thread_;
 
+    std::mutex chatMutex_;  ///< Keeps the sequence of the chat messages.
     std::mutex wakeMutex_;
     Wake wake_;
 
