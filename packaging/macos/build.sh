@@ -68,11 +68,6 @@ make_application() {
   local name=$1 identifier=$2 program=$3 contents="$image/$1.app/Contents" file
   shift 2
   mkdir -p "$contents/MacOS" "$contents/Resources"
-  if compgen -G "$programs/*/libsolidvnc-rdp.dylib" >/dev/null; then
-    mkdir "$contents/Frameworks"
-    join libsolidvnc-rdp.dylib "$contents/Frameworks"
-    sign "$contents/Frameworks/libsolidvnc-rdp.dylib"
-  fi
   for file in "$@"; do
     join "$file" "$contents/MacOS"
     [ "$file" = "$program" ] || sign "$contents/MacOS/$file"

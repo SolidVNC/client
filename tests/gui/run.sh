@@ -12,8 +12,8 @@
 #   $3...  Optional. The parts of the test: launcher link viewer sizes
 #          certificate manager.
 #          The default is all of these. Three more parts are not for all
-#          programs: rdp needs a program with RDP and the FreeRDP shadow
-#          server, no-manager needs the program for Linux. The parts chat,
+#          programs: rdp needs the FreeRDP shadow server, and no-manager needs the
+#          program for Linux. The parts chat,
 #          files, sound, printing, recording, questions and gateway need the
 #          program TEST_SERVER. The parts files, sound and printing also need the
 #          program for Linux.

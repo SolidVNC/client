@@ -3,6 +3,5 @@ build*/
 .ccache/
 .mfc/
 .core/
-.freerdp/
 screenshots/
 __pycache__/

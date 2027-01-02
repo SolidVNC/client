@@ -11,7 +11,7 @@ include(FetchContent)
 # To use a local copy, set FETCHCONTENT_SOURCE_DIR_SOLIDVNC_CORE.
 FetchContent_Declare(solidvnc_core
   GIT_REPOSITORY https://github.com/SolidVNC/core.git
-  GIT_TAG 022d6de86815f3a01cfdd9b7fdc7cfb97baddf76
+  GIT_TAG 24246ba39c7977e6184cce2ba8cccb79359fd2df
   EXCLUDE_FROM_ALL)
 
 # Get the core without its own tests and programs. They have the same options
@@ -20,9 +20,6 @@ function(solidvnc_get_core)
   foreach(option TESTS TOOLS BENCH FUZZ)
     set(SOLIDVNC_${option} OFF)
   endforeach()
-  if(SOLIDVNC_RDP_LIBRARY)
-    set(SOLIDVNC_RDP OFF)  # The library has this part of the core.
-  endif()
   FetchContent_MakeAvailable(solidvnc_core)
 endfunction()
 solidvnc_get_core()

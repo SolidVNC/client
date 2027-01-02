@@ -4,7 +4,6 @@ project(solidvnc-client VERSION 0.1.0 LANGUAGES C CXX)
 
 option(SOLIDVNC_TESTS "Build the tests" ON)
 option(SOLIDVNC_GUI "Build the program with windows" ON)
-option(SOLIDVNC_RDP "Use FreeRDP 3 for RDP servers" OFF)
 option(SOLIDVNC_BENCH "Build the benchmarks" OFF)
 option(SOLIDVNC_WERROR "Stop the build on a compiler warning" OFF)
 set(SOLIDVNC_SANITIZE "" CACHE STRING "Sanitizers for all targets, for example address,undefined")
@@ -18,23 +17,10 @@ if(WIN32 AND NOT CLANG_RETRO_TARGET STREQUAL "win95")
   add_compile_definitions(UNICODE _UNICODE)
 endif()
 
-# Refer to cmake/rdp.cmake for these two.
-include(CMakeDependentOption)
-cmake_dependent_option(SOLIDVNC_RDP_SHARED "Put RDP in a library of its own" "${SOLIDVNC_GUI}"
-  "SOLIDVNC_RDP;NOT WIN32" OFF)
-set(SOLIDVNC_RDP_LIBRARY "" CACHE FILEPATH "The RDP library for macOS, from a Mac")
-if(SOLIDVNC_RDP_SHARED)
-  set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-endif()
-
 string(REGEX MATCH "-msdos" solidvnc_dos "${CLANG_RETRO_TRIPLE}")
 # These are the targets of cmake/old-mac.cmake.
 string(REGEX MATCH "^(m68k|powerpc)-apple-macos9?$" solidvnc_classic_mac "${CLANG_RETRO_TRIPLE}")
 string(REGEX MATCH "^(m68k|powerpc)-apple-macos9?$|-apple-macosx" solidvnc_old_mac "${CLANG_RETRO_TRIPLE}")
-if((solidvnc_dos OR solidvnc_old_mac) AND SOLIDVNC_RDP)
-  message(FATAL_ERROR "FreeRDP is not available for this system. Set SOLIDVNC_RDP to OFF.")
-endif()
-
 include(cmake/dependencies.cmake)
 
 add_library(solidvnc_viewer STATIC
@@ -66,15 +52,10 @@ add_library(solidvnc_viewer STATIC
   src/viewer/viewer_connection.cpp)
 target_include_directories(solidvnc_viewer PUBLIC src)
 target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb solidvnc::files solidvnc::p2p solidvnc::policy solidvnc::print solidvnc::record solidvnc::sso
-  PRIVATE solidvnc::ica solidvnc::video solidvnc_zlib)
+  PRIVATE solidvnc::ica solidvnc::rdp solidvnc::video solidvnc_zlib)
 target_compile_definitions(solidvnc_viewer PUBLIC SOLIDVNC_VERSION="${PROJECT_VERSION}")
-if(SOLIDVNC_RDP)
-  include(cmake/rdp.cmake)
-  target_link_libraries(solidvnc_viewer PRIVATE solidvnc_client_rdp)
-  target_compile_definitions(solidvnc_viewer PRIVATE SOLIDVNC_RDP)
-else()
-  # The RDP client of the core, for the systems that do not have FreeRDP.
-  target_link_libraries(solidvnc_viewer PRIVATE solidvnc::rdp_native)
+if(solidvnc_dos OR solidvnc_old_mac OR CLANG_RETRO_TARGET STREQUAL "win95")
+  target_compile_definitions(solidvnc_viewer PRIVATE SOLIDVNC_SLOW_COMPUTER)
 endif()
 # Each system has its own sound device and its own printers.
 if(WIN32)

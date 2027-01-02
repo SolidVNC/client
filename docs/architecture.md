@@ -25,17 +25,15 @@ layer that gives the Windows functions with X11 or Cocoa.
 `makeSession()` makes the session for it. After that, all code uses the base
 class `Session` of the core, and the protocol makes no difference.
 
-The core has two RDP clients. `SOLIDVNC_RDP` selects `rdp::ClientSession`, which
-uses FreeRDP. Without it, for example for DOS and Windows 95, the program uses
-`rdp::NativeSession`. That is our own code. On telephones it asks for 32-bit
-color, and then a server can use the graphics pipeline with RemoteFX and
-ClearCodec. On old computers it asks for 16-bit color, because they are slow.
+The RDP client is `rdp::ClientSession` of the core. Its
+[documentation](https://github.com/solidvnc/core/blob/main/docs/rdp.md) gives
+its functions. It asks for 32-bit color, and then a server can use the graphics
+pipeline with RemoteFX and ClearCodec. With `SOLIDVNC_SLOW_COMPUTER`, which is for
+DOS, Windows 95 to 2000 and old Macs, it asks for 16-bit color. The server then
+sends less data.
 
-On Linux and macOS, FreeRDP is in the library `solidvnc-rdp`. FreeRDP and the
-Win32 layer of MFC both have functions with the same names, for example
-`CloseHandle`. In one program, each part would call the functions of the
-other part. `cmake/rdp.cmake` keeps them apart. The library in a package
-contains FreeRDP and OpenSSL, and shows only the names of SolidVNC.
+The session makes its own connections, because a server can send the user to a
+different computer.
 
 ## Codes
 
@@ -284,9 +282,7 @@ PowerPC have the highest byte of a number first, but a Windows bitmap has the
 lowest byte first. `BitmapFormat` gives the position of each color, thus the
 program does not change the pixels.
 
-On Mac OS X 10.4 to 10.14, the programs are the same as on macOS. They use the
-[RDP client of the core](https://github.com/solidvnc/core/blob/main/docs/rdp.md),
-because there is no FreeRDP for these systems.
+On Mac OS X 10.4 to 10.14, the programs are the same as on macOS.
 
 ## Known limits
 
