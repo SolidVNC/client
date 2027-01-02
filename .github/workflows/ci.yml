@@ -576,7 +576,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
-      - name: Test the programs for each processor
+      - name: Test the windows for each processor
         run: |
           python -m pip install -q dmgbuild==2.0.0 pillow
           for file in programs/retro-*; do mv "$file" "programs/${file#programs/retro-}"; done
@@ -586,15 +586,6 @@ jobs:
             python tests/gui/smoke.py "programs/$target/solidvnc" "screenshot-$target.png"
             python tests/gui/smoke.py "programs/$target/solidvnc-manager" "screenshot-manager-$target.png"
           done
-          # The unit tests are last. They send packets to the local network, thus macOS
-          # shows a question about this, and the question covers the windows.
-          for target in macos11-arm64 macos11-x86_64; do
-            "programs/$target/test_viewer"
-            "programs/$target/test_console"
-            "programs/$target/solidvnc-cli" --version
-          done
-        env:
-          SOLIDVNC_NEEDS_VIDEO: 1
       - name: Make the disk image
         run: |
           cp programs/macos11-arm64/third-party.txt programs/
@@ -606,6 +597,17 @@ jobs:
           retention-days: 7
       - name: Test the disk image
         run: tests/packaging/macos.sh packages/*.dmg
+      # These tests are last. They send packets to the local network, thus macOS
+      # shows a question about this, and the question covers the windows.
+      - name: Unit tests for each processor
+        run: |
+          for target in macos11-arm64 macos11-x86_64; do
+            "programs/$target/test_viewer"
+            "programs/$target/test_console"
+            "programs/$target/solidvnc-cli" --version
+          done
+        env:
+          SOLIDVNC_NEEDS_VIDEO: 1
 
   # The compilers of the systems. They build all but the windows.
   native:
