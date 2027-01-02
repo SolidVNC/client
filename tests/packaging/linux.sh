@@ -55,7 +55,7 @@ if command -v apt-get >/dev/null && apt-get install -y -qq --no-install-recommen
   echo "sam:::3b1b47e42e0463276e3ded6cef349f93:::" >"$home/sam"
   DISPLAY=:9 HOME=$home freerdp-shadow-cli3 /port:3390 /bind-address:127.0.0.1 /sec:nla "/sam-file:$home/sam" &
   rdp=$!
-  trap 'kill $rdp; kill $server || cat xvfb.log' EXIT
+  trap 'kill $rdp || :; kill $server || cat xvfb.log' EXIT
   sleep 3
   # A wrong password must not open the connection.
   if VNC_USERNAME=sam VNC_PASSWORD=wrong solidvnc-cli --accept-new --timeout 20 --wait 100 rdp://127.0.0.1::3390; then
