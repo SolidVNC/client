@@ -583,11 +583,15 @@ jobs:
           for target in macos11-arm64 macos11-x86_64; do
             echo "== $target"
             chmod +x "programs/$target"/*
+            python tests/gui/smoke.py "programs/$target/solidvnc" "screenshot-$target.png"
+            python tests/gui/smoke.py "programs/$target/solidvnc-manager" "screenshot-manager-$target.png"
+          done
+          # The unit tests are last. They send packets to the local network, thus macOS
+          # shows a question about this, and the question covers the windows.
+          for target in macos11-arm64 macos11-x86_64; do
             "programs/$target/test_viewer"
             "programs/$target/test_console"
             "programs/$target/solidvnc-cli" --version
-            python tests/gui/smoke.py "programs/$target/solidvnc" "screenshot-$target.png"
-            python tests/gui/smoke.py "programs/$target/solidvnc-manager" "screenshot-manager-$target.png"
           done
         env:
           SOLIDVNC_NEEDS_VIDEO: 1
