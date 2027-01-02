@@ -9,6 +9,7 @@ BEGIN
   POPUP "&File"
   BEGIN
     MENUITEM "&Connect\tEnter", ID_MANAGER_CONNECT
+    MENUITEM "&Start and connect", ID_MANAGER_WAKE
     MENUITEM SEPARATOR
     MENUITEM "&New computer...\tCtrl+N", ID_MANAGER_NEW
     MENUITEM "&Edit...\tF2", ID_MANAGER_EDIT
@@ -33,6 +34,7 @@ BEGIN
   POPUP "Computer"
   BEGIN
     MENUITEM "&Connect", ID_MANAGER_CONNECT
+    MENUITEM "&Start and connect", ID_MANAGER_WAKE
     MENUITEM SEPARATOR
     MENUITEM "&New computer...", ID_MANAGER_NEW
     MENUITEM "&Edit...", ID_MANAGER_EDIT

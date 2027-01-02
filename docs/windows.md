@@ -116,6 +116,26 @@ not the same as before.
 
 The program does not ask again until the certificate changes.
 
+## Start a computer that is off
+
+![The question after a computer did not answer](images/wake.png)
+
+A SolidVNC server tells the client how to start its computer. The client can
+do this after one usual connection. If the computer does not answer later, the
+program asks if you want to start it. Then it tries to connect until the
+computer answers, for up to two minutes. To stop, close the window.
+
+In the connection manager, you can also use the right mouse button and select
+**Start and connect**. The entry is gray if the program does not know how to
+start the computer.
+
+- Wake-on-LAN must be on in the other computer. Refer to
+  [Start a sleeping computer](https://github.com/SolidVNC/server/blob/main/docs/waking.md)
+  of the server.
+- The two computers must be in one network, or the network must send the
+  packets to the other computer. Most routers do not do this.
+- You cannot start a computer that you connect to with a code.
+
 ## Sign in
 
 Most servers ask for a user name and a password, or only for a password. A

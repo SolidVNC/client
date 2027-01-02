@@ -10,7 +10,7 @@
 #          same directory.
 #   $2     The directory for the screenshots.
 #   $3...  Optional. The parts of the test: launcher link viewer sizes
-#          certificate manager.
+#          certificate manager wake.
 #          The default is all of these. Three more parts are not for all
 #          programs: rdp needs the FreeRDP shadow server, and no-manager needs the
 #          program for Linux. The parts chat,
@@ -51,7 +51,7 @@ fi
 # operate at the same time, because each part has its own screens. But Wine
 # can use only one screen at a time.
 if [ $# -ne 1 ]; then
-  [ $# -gt 0 ] || set -- launcher link viewer sizes certificate manager
+  [ $# -gt 0 ] || set -- launcher link viewer sizes certificate manager wake
   logs=$(mktemp -d)
   for part in "$@"; do
     "$0" "$program" "$shots" "$part" >"$logs/$part" 2>&1 &
@@ -480,6 +480,47 @@ test_manager() {
   check "the list has its address" received $list '^address = saved-pc'
   settle
   shot launcher-saved
+  user key Escape
+}
+
+# A computer that is off is a server that does not operate yet. The packets do
+# not leave this computer, because their address is for local use only.
+test_wake() {
+  kill $server
+  wait $server 2>/dev/null
+  start "localhost::$port"
+  check "an unknown computer gives a message" eventually window '^solidvnc'
+  settle
+  user key Return
+  check "the program does not offer to start it" eventually window '^SolidVNC$'
+  settle
+  user key Escape
+  eventually ended
+
+  echo "localhost::$port = 02-00-00-00-00-01 127.255.255.255" >config/wake-list.txt
+  start "localhost::$port"
+  check "a known computer gives a question" eventually window '^solidvnc'
+  shot wake-question
+  user key Return
+  eventually window '^localhost'
+  shot waking
+  check "the program waits for the computer" not ended
+  start_server -SecurityTypes VncAuth
+  check "the program connects when the computer is on" eventually window '^Sign in$'
+  settle
+  user key Escape
+  eventually window '^SolidVNC$'
+  settle
+  user key Escape
+  eventually ended
+
+  printf '[Office]\naddress = localhost::%s\n' "$port" >config/computers.txt
+  start_manager
+  user key alt+f
+  shot manager-wake
+  user key s
+  check "the manager can start a computer" eventually window '^Sign in$'
+  settle
   user key Escape
 }
 

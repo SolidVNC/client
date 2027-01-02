@@ -43,11 +43,13 @@ void CommandLine::parse(const std::vector<std::string>& arguments) {
     }
     // An option wins over a connection file, also when the file comes later.
     for (const auto& [info, value] : overrides_) setOption(connection_.options, *info, value);
+    connection_.wake = wake_;
 }
 
 bool CommandLine::readOption(std::string_view name, Value& value) {
     if (name == "help") return help_ = true;
     if (name == "version") return version_ = true;
+    if (name == "wake") return wake_ = true;
     const OptionInfo* info = findOption(name);
     if (info == nullptr) return false;
     const bool isSwitch = std::holds_alternative<bool ViewerOptions::*>(info->member);
@@ -81,7 +83,7 @@ std::string CommandLine::helpLine(std::string_view name, std::string_view value,
 }
 
 std::string CommandLine::optionHelp() {
-    std::string text;
+    std::string text = helpLine("wake", "", "Start the computer over the network first");
     for (const OptionInfo& info : optionTable()) {
         const bool isSwitch = std::holds_alternative<bool ViewerOptions::*>(info.member);
         text += helpLine(info.name, isSwitch ? "[=yes|no]" : " VALUE", info.help);

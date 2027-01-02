@@ -30,6 +30,12 @@ public:
     ViewerConnection& connection() noexcept { return connection_; }
 
     /**
+     * Wait until the other computer answers, without the time limit of the other functions.
+     * @throws Error  The computer did not start.
+     */
+    void waitForStart();
+
+    /**
      * Wait until the picture is there and does not change.
      *
      * A screen with a video always changes. Thus the function accepts such
@@ -94,6 +100,7 @@ private:
     void handle(const event::Printed& event);
     void handle(const event::OtherRecording& event);
     void handle(const event::Bell&);
+    void handle(const event::Waking&);
     void handle(const event::Ended& event);
 
     /**
@@ -111,6 +118,7 @@ private:
     std::chrono::milliseconds timeout_;
     bool acceptNew_;
     bool saveFiles_;  ///< Accept all files from the other computer.
+    bool answered_ = false;  ///< The other computer started the sign-in.
     bool hasPicture_ = false;
     bool chat_ = false;     ///< The other computer permits chat.
     bool canSend_ = false;  ///< The other computer accepts files.

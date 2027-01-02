@@ -116,7 +116,7 @@ jobs:
             -DSOLIDVNC_MFC_BUILD=$PWD/.mfc
           cmake --build build --target solidvnc solidvnc-manager solidvnc-cli test_server
       - name: Test the windows
-        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager rdp chat files sound printing recording questions gateway no-manager
+        run: tests/gui/run.sh build/src/gui/solidvnc screenshots launcher link viewer sizes certificate manager wake rdp chat files sound printing recording questions gateway no-manager
         env:
           TEST_SERVER: build/tests/test_server
       - name: Test the installed program

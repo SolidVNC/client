@@ -13,6 +13,7 @@
 #include "gui/style.h"
 #include "viewer/computer_list.h"
 #include "viewer/thumbnail.h"
+#include "viewer/wake_list.h"
 
 namespace solidvnc::gui {
 
@@ -64,6 +65,7 @@ protected:
     afx_msg void OnListKey(NMHDR* header, LRESULT* result);
     afx_msg void OnListDoubleClick(NMHDR* header, LRESULT* result);
     afx_msg void OnConnect();
+    afx_msg void OnWake();
     afx_msg void OnNew();
     afx_msg void OnEdit();
     afx_msg void OnDelete();
@@ -123,8 +125,9 @@ private:
      * OS have only one process, thus the manager waits there until the
      * connection ends.
      * @param computer  The name of a saved computer, or an address.
+     * @param wake      True to start the computer over the network first.
      */
-    void connect(const std::string& computer);
+    void connect(const std::string& computer, bool wake = false);
 
     /**
      * Remember that a viewer can make a new picture of a computer.
@@ -153,6 +156,7 @@ private:
     const viewer::SettingsStore& store_;
     viewer::ComputerList& computers_;
     viewer::ThumbnailStore thumbnails_;
+    const viewer::WakeList wakeList_{viewer::wakeListPath()};
     GroupList groupList_;
     SearchBox search_;
     CListCtrl list_;

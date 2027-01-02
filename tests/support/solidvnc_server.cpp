@@ -41,6 +41,7 @@ void SolidVncServer::serve(std::unique_ptr<Stream> stream) {
         const std::scoped_lock lock(mutex_);
         session_ = std::make_unique<rfb::ServerSession>(std::move(stream), screen_, credentials_, *this, options);
         joinFiles(files_, session_->files(), "the client", true);
+        session_->setNetworkCards(rules_.cards);
         changed_.notify_all();
     }
     session_->run();

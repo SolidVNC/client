@@ -29,6 +29,7 @@ struct SavedConnection {
     std::string name{};   ///< The name in the list of saved computers, or empty.
     std::string group{};  ///< The group in this list, or empty.
     bool recording = false;  ///< The address is the path of a recording. Only the user can set this, and no file.
+    bool wake = false;       ///< Start the computer over the network first. Only the user can set this, and no file.
 
     /** Get the text that identifies the computer for the user. */
     const std::string& label() const noexcept { return name.empty() ? address : name; }

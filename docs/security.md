@@ -22,6 +22,7 @@ use **Report a vulnerability** on the
 | The gateway | It does not see the screen or a password, because the connection to the other computer has its own encryption. The program refuses a computer with a code if it shows no identity. Thus an incorrect gateway cannot connect you to a different computer without a question or a warning. |
 | Connection files | A file can give only a computer and options. It cannot open a recording, start a program, contain a password or switch off `require-256-bit`. |
 | Settings of an administrator | Only an administrator can write them. If the program cannot read or understand them, it does not start. They limit the programs of SolidVNC, and not a different program that the user installs. |
+| The network cards of a server | The client uses them only to send small packets that start a computer, and only after the user asks for this. Each server has a maximum of 8 cards. A connection file, a saved computer or a link cannot give cards or start a computer. |
 | Links | Any web page can have a link. The program asks the user before it connects, and the usual answer is No. It uses only the computer and the port. It refuses a link that adds arguments to the command line. |
 | The directory of a connection file | On Windows XP and later, the programs do not load libraries from the current directory. |
 

@@ -22,6 +22,9 @@ SolidVNC server and a gateway, for example that of your company.
 **It opens links.** Select a `vnc://` link on a web page, and SolidVNC asks you
 and then connects.
 
+**It can start a computer that is off.** When a computer with a SolidVNC server
+does not answer, the program offers to start it, and then connects.
+
 **You can write to the person at the other computer.** When that computer has
 a SolidVNC server, open the chat from the menu.
 

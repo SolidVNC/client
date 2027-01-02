@@ -49,7 +49,8 @@ add_library(solidvnc_viewer STATIC
   src/viewer/unicode.cpp
   src/viewer/vector_shape.cpp
   src/viewer/view_layout.cpp
-  src/viewer/viewer_connection.cpp)
+  src/viewer/viewer_connection.cpp
+  src/viewer/wake_list.cpp)
 target_include_directories(solidvnc_viewer PUBLIC src)
 target_link_libraries(solidvnc_viewer PUBLIC solidvnc::rfb solidvnc::files solidvnc::p2p solidvnc::policy solidvnc::print solidvnc::record solidvnc::sso
   PRIVATE solidvnc::ica solidvnc::rdp solidvnc::video solidvnc_zlib)

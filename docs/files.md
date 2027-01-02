@@ -184,10 +184,22 @@ directory.
 | `known-servers.txt` | The certificates that you accepted |
 | `computers.txt` | The saved computers |
 | `manager.txt` | The view that you selected in the connection manager |
+| `wake-list.txt` | The network cards of the computers, to [start](windows.md#start-a-computer-that-is-off) them |
 | `thumbnails` | The small pictures of the saved computers |
 
 If you delete `known-servers.txt`, the program asks again about each server.
-You can delete `thumbnails` at any time.
+You can delete `thumbnails` and `wake-list.txt` at any time.
+
+`wake-list.txt` has one line for each computer, with a comma between two
+network cards:
+
+```
+office-pc::5900 = 00-1A-2B-3C-4D-5E 192.168.1.255
+```
+
+The second address is the broadcast address of the network. The program writes
+the line when a SolidVNC server tells its cards, and removes it when the server
+has none. A connection file, a saved computer and a link cannot have cards.
 
 ## The command-line viewer
 
@@ -201,6 +213,10 @@ solidvnc-cli --type ls --key enter --wait 500 --screenshot screen.png office-pc:
 The user name comes from the environment variable `VNC_USERNAME`, and the
 password from `VNC_PASSWORD`. If a variable is missing, the program asks for
 its value. `--help` shows all steps.
+
+To start a computer that is off, use `--wake`. The program then tries to
+connect for up to two minutes. `--timeout` starts when the computer answers.
+`solidvnc` and `solidvnc-manager` also have this option.
 
 To connect with a code, use the gateway of the settings, or give a different
 one with `--gateway ADDRESS`. The environment variable `SOLIDVNC_GATEWAY_KEY`

@@ -37,6 +37,7 @@ tests/gui/run.sh build/src/gui/solidvnc screenshots
 | `sizes` | The three scaling modes |
 | `certificate` | An encrypted connection, a new certificate and a changed one |
 | `manager` | Add, find, change and delete saved computers, and connect to them |
+| `wake` | Start a computer that is off, from the message and from the connection manager |
 
 One more part, `rdp`, tests an RDP connection. It is not in the default list,
 because it needs the server of FreeRDP:

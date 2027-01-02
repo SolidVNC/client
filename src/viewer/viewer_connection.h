@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-SolidVNC-Commercial
 #pragma once
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -120,8 +121,14 @@ struct RecordingChanged {
 /** The other computer started or ended a recording of the session. Show this to the user all of the time. */
 struct OtherRecording { bool on; };
 struct Bell {};
+/** The computer got the packets that start it. The program now tries to connect until it answers. */
+struct Waking {};
 /** The last event. */
-struct Ended { SessionResult result; };
+struct Ended {
+    SessionResult result;
+    /** The computer did not answer, and the program can start it. Refer to SavedConnection::wake. */
+    bool canWake = false;
+};
 }  // namespace event
 
 using Event = std::variant<event::Connected, event::SecurityKnown, event::IdentityKnown,
@@ -130,7 +137,7 @@ using Event = std::variant<event::Connected, event::SecurityKnown, event::Identi
                            event::SizeChanged, event::CursorChanged, event::ClipboardChanged,
                            event::ChatChanged, event::ChatReceived, event::ChatSent, event::FilesChanged,
                            event::TransfersChanged, event::Printed, event::RecordingChanged, event::OtherRecording,
-                           event::Bell, event::Ended>;
+                           event::Bell, event::Waking, event::Ended>;
 
 /** The condition of a recording that the viewer plays. */
 struct Playback {
@@ -146,6 +153,8 @@ struct LocalParts {
     std::shared_ptr<SingleSignOn> signOn = std::make_shared<SingleSignOn>();
     PrinterFactory printer = makePrinterOutput;
     GatewaySettings gateway = {};  ///< Finds the computers with a code.
+    std::string wakeList = {};     ///< The file with the network cards of the computers. If it is empty, there is none.
+    std::chrono::milliseconds wakeTime = std::chrono::minutes(2);  ///< The maximum time until a computer is on.
 };
 
 /**

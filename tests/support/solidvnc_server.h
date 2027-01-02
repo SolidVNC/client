@@ -24,6 +24,7 @@ struct SignInRules {
     int connections = 1;                ///< The number of clients, one after the other.
     /** Waits for a client, and gives null at the end. Without it, the clients use TCP. */
     std::function<std::unique_ptr<Stream>()> accept{};
+    std::vector<NetworkCard> cards{};          ///< The network cards that the server tells to the clients.
     const video::VideoCodec* video = nullptr;  ///< Sends video to the clients. Null is for no video.
 };
 

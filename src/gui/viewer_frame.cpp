@@ -15,6 +15,7 @@
 #include "solidvnc/record/recording_file.h"
 #include "viewer/text_lines.h"
 #include "viewer/thumbnail.h"
+#include "viewer/wake_list.h"
 
 namespace solidvnc::gui {
 namespace {
@@ -108,6 +109,7 @@ SessionResult ViewerFrame::run() {
         viewer::ServerTrust trust(viewer::knownServersPath());
         viewer::LocalParts parts;
         parts.gateway = store_.gateway();
+        parts.wakeList = viewer::wakeListPath();
         connection_ = std::make_unique<viewer::ViewerConnection>(target_, std::move(trust), [this, window = m_hWnd] {
             if (!newsPosted_.exchange(true)) ::PostMessage(window, kNewsMessage, 0, 0);
         }, largestPicture(), std::move(parts));
@@ -320,8 +322,13 @@ void ViewerFrame::handle(const viewer::event::OtherRecording& event) {
 
 void ViewerFrame::handle(const viewer::event::Bell&) { MessageBeep(MB_OK); }
 
+void ViewerFrame::handle(const viewer::event::Waking&) {
+    view_.setMessage(toCString("Starting " + target_.address + ". This can take two minutes..."));
+}
+
 void ViewerFrame::handle(const viewer::event::Ended& event) {
     result_ = event.result;
+    canWake_ = event.canWake;
     if (question_ != nullptr) question_->EndDialog(IDCANCEL);
     EndModalLoop(IDOK);
 }
