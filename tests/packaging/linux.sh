@@ -33,9 +33,10 @@ grep -q "x-scheme-handler/vnc;x-scheme-handler/ica;" /usr/share/applications/sol
 # Containers do not install documents, thus look only at the list.
 $list | grep -q /usr/share/doc/solidvnc/third-party.txt
 
-Xvfb :9 -screen 0 1024x768x24 >/dev/null 2>&1 &
+# Without -noreset, the server starts again each time that its last program stops.
+Xvfb :9 -screen 0 1024x768x24 -noreset >xvfb.log 2>&1 &
 server=$!
-trap 'kill $server' EXIT
+trap 'kill $server || cat xvfb.log' EXIT
 sleep 2
 for program in solidvnc solidvnc-manager; do
   DISPLAY=:9 "$program" &
@@ -54,7 +55,7 @@ if command -v apt-get >/dev/null && apt-get install -y -qq --no-install-recommen
   echo "sam:::3b1b47e42e0463276e3ded6cef349f93:::" >"$home/sam"
   DISPLAY=:9 HOME=$home freerdp-shadow-cli3 /port:3390 /bind-address:127.0.0.1 /sec:nla "/sam-file:$home/sam" &
   rdp=$!
-  trap 'kill $rdp $server' EXIT
+  trap 'kill $rdp; kill $server || cat xvfb.log' EXIT
   sleep 3
   # A wrong password must not open the connection.
   if VNC_USERNAME=sam VNC_PASSWORD=wrong solidvnc-cli --accept-new --timeout 20 --wait 100 rdp://127.0.0.1::3390; then
